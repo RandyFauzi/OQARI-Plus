@@ -16,6 +16,11 @@ class SchemaCompatibility
         return $this->columns[$table] ??= Schema::getColumnListing($table);
     }
 
+    public function hasColumn(string $table, string $column): bool
+    {
+        return in_array($column, $this->columns($table), true);
+    }
+
     /**
      * @param  list<string>|null  $features
      * @return array<string, list<string>>

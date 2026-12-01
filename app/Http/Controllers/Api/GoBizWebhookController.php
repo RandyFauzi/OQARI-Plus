@@ -14,9 +14,14 @@ class GoBizWebhookController extends Controller
 {
     public function handle(Request $request)
     {
-        Log::info('GoBiz Webhook Received', $request->all());
+        $secret = (string) config('services.gobiz.webhook_secret', '');
+        $signature = (string) $request->header('X-GoBiz-Signature', '');
+        if ($secret === '' || $signature === '' || ! hash_equals(hash_hmac('sha256', $request->getContent(), $secret), $signature)) {
+            return response()->json(['message' => 'Invalid signature'], 401);
+        }
 
-        // Validate basic payload structure from GoBiz
+        Log::info('GoBiz Webhook Received', ['notification_type' => $request->input('notification_type'), 'outlet_id' => $request->input('outlet_id')]);
+
         $payload = $request->all();
 
         if (! isset($payload['notification_type'])) {
@@ -30,7 +35,7 @@ class GoBizWebhookController extends Controller
         return response()->json(['success' => true]);
     }
 
-    protected function processNewOrder(array $payload)
+    protected function processNewOrder(array $payload): void
     {
         $outletId = $payload['outlet_id'] ?? null;
         if (! $outletId) {
@@ -45,45 +50,51 @@ class GoBizWebhookController extends Controller
         }
 
         $orderData = $payload['order'] ?? [];
-        if (empty($orderData)) {
+        if (empty($orderData) || empty($orderData['order_id'])) {
             return;
         }
 
-        $goBizOrderId = $orderData['order_id'];
+        $goBizOrderId = (string) $orderData['order_id'];
 
-        // Prevent duplicate
         $existingOrder = Order::where('shop_id', $shop->id)
-            ->where('customer_name', 'LIKE', "GoFood - {$goBizOrderId}")
+            ->where('customer_name', "GoFood - {$goBizOrderId}")
             ->first();
 
         if ($existingOrder) {
             return;
         }
 
+        $totalPrice = (float) ($orderData['total_price'] ?? 0);
+
         $order = Order::create([
             'shop_id' => $shop->id,
-            'table_id' => null, // Delivery order
+            'table_id' => null,
             'customer_name' => "GoFood - {$goBizOrderId}",
             'customer_phone' => null,
-            'status' => 'PENDING',
-            'total_amount' => $orderData['total_price'] ?? 0,
+            'payment_method' => 'OTHER',
+            'fulfillment_type' => 'DELIVERY',
+            'order_status' => 'CONFIRMED',
+            'payment_status' => 'PAID',
+            'subtotal' => $totalPrice,
+            'grand_total' => $totalPrice,
+            'amount_paid' => $totalPrice,
         ]);
 
         $items = $orderData['items'] ?? [];
         foreach ($items as $item) {
-            // partner_item_id is our product ID
             $productId = $item['partner_item_id'] ?? null;
-            $product = Product::find($productId);
+            $product = $productId ? Product::where('shop_id', $shop->id)->find($productId) : null;
+            $qty = max(1, (int) ($item['quantity'] ?? 1));
+            $itemSubtotal = (float) ($item['total_price'] ?? 0);
 
             OrderItem::create([
                 'order_id' => $order->id,
-                'product_id' => $productId,
-                'qty' => $item['quantity'] ?? 1,
-                'subtotal' => $item['total_price'] ?? 0,
+                'product_id' => $product?->id,
+                'product_name' => $product?->name ?? (string) ($item['name'] ?? 'GoFood Item'),
+                'quantity' => $qty,
+                'unit_price' => $qty > 0 ? $itemSubtotal / $qty : 0,
+                'subtotal' => $itemSubtotal,
             ]);
         }
-
-        // Ensure Live Order websocket is triggered here if you have an Event,
-        // e.g. broadcast(new \App\Events\OrderCreated($order));
     }
 }

@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-CbHpJEnj.css",
+    "file": "assets/app-2u03YYeX.css",
     "name": "app",
     "names": [
       "app.css"
@@ -8,8 +8,26 @@
     "src": "resources/css/app.css",
     "isEntry": true
   },
+  "resources/js/admin/dashboard-app.js": {
+    "file": "assets/dashboard-app-DLM9ds8X.js",
+    "name": "dashboard-app",
+    "src": "resources/js/admin/dashboard-app.js",
+    "isEntry": true
+  },
+  "resources/js/admin/pos-app.js": {
+    "file": "assets/pos-app-CsNpvmL9.js",
+    "name": "pos-app",
+    "src": "resources/js/admin/pos-app.js",
+    "isEntry": true
+  },
+  "resources/js/admin/pos-offline.js": {
+    "file": "assets/pos-offline-tLfCBTKG.js",
+    "name": "pos-offline",
+    "src": "resources/js/admin/pos-offline.js",
+    "isEntry": true
+  },
   "resources/js/app.js": {
-    "file": "assets/app-BcOSj3_i.js",
+    "file": "assets/app-GKZ4dRaO.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

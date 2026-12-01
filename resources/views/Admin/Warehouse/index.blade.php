@@ -7,92 +7,76 @@
             'unit' => $m->unit_label,
             'stock' => (float) ($warehouseBalances[$m->id] ?? 0),
         ])->values();
+        $branchPayload = $branches->map(fn ($b) => [
+            'id' => (string) $b->id,
+            'name' => $b->name,
+            'is_primary' => (bool) $b->is_primary,
+        ])->values();
         $totalReadyItems = $materials->filter(fn ($m) => (float) ($warehouseBalances[$m->id] ?? 0) > 0)->count();
         $totalValuation = $materials->sum(fn ($m) => (float) ($warehouseBalances[$m->id] ?? 0) * (float) $m->cost_per_unit);
         $hasDispatchErrors = $errors->hasAny(['branch_id', 'items', 'items.*', 'notes', 'request_id']) || old('items') !== null;
         $initialItems = collect(old('items', [['raw_material_id' => '', 'quantity' => '']]))
-            ->map(fn ($row) => [
+            ->values()
+            ->map(fn ($row, $idx) => [
+                'key' => 'row-' . $idx . '-' . \Illuminate\Support\Str::random(4),
                 'raw_material_id' => (string) ($row['raw_material_id'] ?? ''),
                 'quantity' => (string) ($row['quantity'] ?? ''),
-                'open' => false,
-                'search' => '',
             ])
-            ->values()
             ->all();
-        $branchPayload = $branches->map(fn ($b) => [
-            'id' => (string) $b->id,
-            'name' => $b->name,
-            'address' => $b->address ?? '',
-        ])->values();
     @endphp
 
     <div class="space-y-6" x-data="{
         activeTab: 'stock',
         search: '',
         dispatchModalOpen: @js($hasDispatchErrors),
-        branchOpen: false,
-        branchSearch: '',
+        branchesEnabled: @js((bool) $shop->branches_enabled),
         branches: @js($branchPayload),
         branchId: @js((string) old('branch_id', $branches->first()?->id ?? '')),
         notes: @js((string) old('notes', '')),
         requestId: @js((string) old('request_id', (string) \Illuminate\Support\Str::uuid())),
         materials: @js($materialPayload),
         rows: @js($initialItems),
-        formError: '',
+        clientError: '',
+        submitting: false,
+        nextKey() {
+            return 'row-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        },
         openDispatchModal(prefillMaterialId = '') {
             this.requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : this.requestId;
-            this.formError = '';
-            this.branchOpen = false;
+            this.clientError = '';
+            this.submitting = false;
             if (prefillMaterialId) {
-                this.rows = [{ raw_material_id: String(prefillMaterialId), quantity: '', open: false, search: '' }];
+                this.rows = [{ key: this.nextKey(), raw_material_id: String(prefillMaterialId), quantity: '' }];
             } else if (!this.rows.length) {
-                this.rows = [{ raw_material_id: '', quantity: '', open: false, search: '' }];
-            } else {
-                this.rows.forEach(r => { r.open = false; });
+                this.rows = [{ key: this.nextKey(), raw_material_id: '', quantity: '' }];
             }
             this.dispatchModalOpen = true;
         },
+        closeDispatchModal() {
+            this.dispatchModalOpen = false;
+            this.$dispatch('close-warehouse-dropdowns');
+        },
         addRow() {
-            this.rows.forEach(r => { r.open = false; });
-            this.rows.push({ raw_material_id: '', quantity: '', open: false, search: '' });
+            this.rows.push({ key: this.nextKey(), raw_material_id: '', quantity: '' });
         },
         removeRow(index) {
             if (this.rows.length > 1) {
                 this.rows.splice(index, 1);
             }
         },
-        selectedBranch() {
-            return this.branches.find(b => b.id === String(this.branchId)) || null;
-        },
-        filteredBranches() {
-            const q = (this.branchSearch || '').trim().toLowerCase();
-            if (!q) return this.branches;
-            return this.branches.filter(b => b.name.toLowerCase().includes(q) || (b.address || '').toLowerCase().includes(q));
-        },
-        filteredMaterials(q) {
-            const term = (q || '').trim().toLowerCase();
-            if (!term) return this.materials;
-            return this.materials.filter(m => m.name.toLowerCase().includes(term) || m.unit.toLowerCase().includes(term));
+        branchById(id) {
+            return this.branches.find(b => b.id === String(id)) || null;
         },
         materialById(id) {
             return this.materials.find(m => m.id === String(id)) || null;
         },
+        isMaterialUsedElsewhere(materialId, currentIndex) {
+            if (!materialId) return false;
+            return this.rows.some((r, idx) => idx !== currentIndex && String(r.raw_material_id) === String(materialId));
+        },
         availableStock(id) {
             const mat = this.materialById(id);
             return mat ? mat.stock : 0;
-        },
-        validateDispatchSubmit(event) {
-            this.formError = '';
-            if (this.branches.length > 0 && !this.branchId) {
-                this.formError = 'Pilih outlet tujuan terlebih dahulu.';
-                event.preventDefault();
-                return;
-            }
-            const missingMaterial = this.rows.some(r => !r.raw_material_id || !(Number(r.quantity) > 0));
-            if (missingMaterial) {
-                this.formError = 'Lengkapi pilihan bahan baku dan jumlah keluar pada setiap baris.';
-                event.preventDefault();
-            }
         },
         formatQty(val) {
             const num = Number(val || 0);
@@ -102,8 +86,27 @@
         matchesSearch(name) {
             if (!this.search.trim()) return true;
             return name.toLowerCase().includes(this.search.trim().toLowerCase());
+        },
+        submitDispatchForm(e) {
+            if (this.submitting) {
+                e.preventDefault();
+                return;
+            }
+            if (this.branchesEnabled && !this.branchId) {
+                e.preventDefault();
+                this.clientError = 'Pilih outlet tujuan terlebih dahulu.';
+                return;
+            }
+            const missingMaterial = this.rows.some(r => !r.raw_material_id);
+            if (missingMaterial) {
+                e.preventDefault();
+                this.clientError = 'Pilih bahan baku pada setiap baris sebelum konfirmasi.';
+                return;
+            }
+            this.clientError = '';
+            this.submitting = true;
         }
-    }" @keydown.escape.window="dispatchModalOpen = false; branchOpen = false; rows.forEach(r => r.open = false)">
+    }" @keydown.escape.window="closeDispatchModal()">
 
         {{-- Page Header --}}
         <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -342,148 +345,341 @@
 
         {{-- POPUP MODAL: Catat Barang Keluar (Pengambilan Outlet) --}}
         <div x-show="dispatchModalOpen" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="warehouse-dispatch-title">
-            <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" @click="dispatchModalOpen = false"></div>
+            <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" @click="closeDispatchModal()"></div>
 
             <div class="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-2xl">
-                <div class="flex items-start justify-between gap-3 border-b border-[#e9ebf0] px-6 py-4">
-                    <div class="flex items-start gap-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#fff6f0] text-[#df5826]">
-                            <i class="fas fa-truck-ramp-box text-[15px]" aria-hidden="true"></i>
-                        </span>
-                        <div>
-                            <h2 id="warehouse-dispatch-title" class="text-[17px] font-bold text-[#111827]">Pengambilan Barang ke Outlet</h2>
-                            <p class="mt-0.5 text-[12px] text-[#7f837e]">Setelah dikonfirmasi, stok Gudang Utama berkurang dan stok bahan di outlet tujuan langsung bertambah.</p>
-                        </div>
+                <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                    <div>
+                        <h2 id="warehouse-dispatch-title" class="text-[17px] font-bold text-[#111827]">Pengambilan Barang ke Outlet</h2>
+                        <p class="mt-0.5 text-[12px] text-[#7f837e]">Setelah dikonfirmasi, stok Gudang Utama berkurang dan stok bahan di outlet tujuan langsung bertambah.</p>
                     </div>
-                    <button type="button" @click="dispatchModalOpen = false" class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                    <button type="button" @click="closeDispatchModal()" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
                         <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
 
-                <form method="POST" action="{{ route('admin.warehouse.dispatch') }}" @submit="validateDispatchSubmit($event)" class="flex flex-1 flex-col overflow-hidden">
+                <form method="POST" action="{{ route('admin.warehouse.dispatch') }}" @submit="submitDispatchForm($event)" class="flex flex-1 flex-col overflow-hidden">
                     @csrf
                     <input type="hidden" name="request_id" :value="requestId">
 
-                    <div class="flex-1 space-y-5 overflow-y-auto p-6">
-                        <div x-show="formError" x-cloak class="rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12px] font-medium text-red-700" x-text="formError"></div>
+                    <div class="flex-1 space-y-4 overflow-y-auto p-6" @scroll="$dispatch('close-warehouse-dropdowns')">
+                        <div x-show="clientError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
+                            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                            <span x-text="clientError"></span>
+                        </div>
 
                         @if($shop->branches_enabled)
-                            <div class="relative space-y-1.5" @click.outside="branchOpen = false">
-                                <label class="block text-[12px] font-semibold text-[#111827]">Outlet Tujuan <span class="text-rose-500">*</span></label>
+                            <div x-data="{
+                                    open: false,
+                                    query: '',
+                                    pos: { top: 0, bottom: 0, left: 0, width: 300, dropUp: false },
+                                    get popoverStyle() {
+                                        return this.pos.dropUp
+                                            ? `position: fixed; bottom: calc(100vh - ${this.pos.bottom}px); left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`
+                                            : `position: fixed; top: ${this.pos.top}px; left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`;
+                                    },
+                                    get filtered() {
+                                        const q = this.query.trim().toLowerCase();
+                                        if (!q) return branches;
+                                        return branches.filter(b => b.name.toLowerCase().includes(q));
+                                    },
+                                    updatePos() {
+                                        if (!this.$refs.branchTrigger) return;
+                                        const rect = this.$refs.branchTrigger.getBoundingClientRect();
+                                        const dropUp = (window.innerHeight - rect.bottom) < 280 && rect.top > 280;
+                                        const width = Math.max(rect.width, 280);
+                                        const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                        this.pos = {
+                                            top: Math.round(rect.bottom + 6),
+                                            bottom: Math.round(rect.top - 6),
+                                            left: Math.round(left),
+                                            width: Math.round(width),
+                                            dropUp,
+                                        };
+                                    },
+                                    toggle() {
+                                        if (this.open) { this.open = false; return; }
+                                        this.$dispatch('close-warehouse-dropdowns');
+                                        this.updatePos();
+                                        this.open = true;
+                                        this.$nextTick(() => this.$refs.branchSearchInput?.focus());
+                                    },
+                                    select(b) {
+                                        branchId = b.id;
+                                        this.open = false;
+                                        this.query = '';
+                                        clientError = '';
+                                    }
+                                }"
+                                @close-warehouse-dropdowns.window="open = false">
+                                <label class="block text-[12px] font-semibold text-[#111827]">Outlet Tujuan <span class="text-red-500">*</span></label>
                                 <input type="hidden" name="branch_id" :value="branchId">
-                                <button type="button" @click="branchOpen = !branchOpen; rows.forEach(r => r.open = false)"
-                                        class="flex h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3.5 text-left text-[13px] transition"
-                                        :class="branchOpen ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
-                                    <span class="flex min-w-0 items-center gap-2">
-                                        <i class="fas fa-store text-[12px] text-[#df5826] shrink-0" aria-hidden="true"></i>
-                                        <span class="truncate" :class="selectedBranch() ? 'font-semibold text-[#111827]' : 'text-[#7f837e]'"
-                                              x-text="selectedBranch() ? selectedBranch().name : 'Pilih outlet tujuan'"></span>
+
+                                <button type="button"
+                                        x-ref="branchTrigger"
+                                        @click.stop="toggle()"
+                                        class="mt-1.5 flex h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-[#f8f9fa] px-3.5 text-left text-[13px] transition-all outline-none shadow-2xs"
+                                        :class="open ? 'border-[#df5826] bg-white ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300 hover:bg-white'">
+                                    <span class="flex min-w-0 items-center gap-2 truncate">
+                                        <template x-if="branchById(branchId)">
+                                            <span class="flex items-center gap-2 truncate font-medium text-[#111827]">
+                                                <i class="fas fa-store text-[11px] text-[#df5826] shrink-0" aria-hidden="true"></i>
+                                                <span class="truncate" x-text="branchById(branchId).name"></span>
+                                            </span>
+                                        </template>
+                                        <template x-if="!branchById(branchId)">
+                                            <span class="flex items-center gap-2 text-[#9ca3af] text-[12.5px]">
+                                                <i class="fas fa-store text-gray-400 text-xs" aria-hidden="true"></i>
+                                                <span>-- Pilih Outlet Tujuan --</span>
+                                            </span>
+                                        </template>
                                     </span>
-                                    <i class="fas fa-chevron-down text-[11px] text-[#7f837e] transition-transform shrink-0"
-                                       :class="branchOpen ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
+                                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors"
+                                          :class="open ? 'bg-[#fff6f0] text-[#df5826]' : 'text-gray-400'">
+                                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
+                                    </span>
                                 </button>
 
-                                <div x-show="branchOpen" x-cloak
-                                     class="absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-xl">
-                                    @if($branches->count() > 5)
-                                        <div class="border-b border-[#f1f3f5] p-2">
-                                            <div class="flex items-center gap-2 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 focus-within:border-[#df5826] focus-within:bg-white">
-                                                <i class="fas fa-search text-[11px] text-gray-400"></i>
-                                                <input type="text" x-model="branchSearch" placeholder="Cari outlet..."
-                                                       class="w-full border-none bg-transparent text-[12px] text-[#111827] outline-none">
+                                <template x-teleport="body">
+                                    <div x-show="open"
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1 scale-[0.98]"
+                                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                         x-transition:leave-end="opacity-0 translate-y-1 scale-[0.98]"
+                                         x-cloak
+                                         @click.outside="if (!$refs.branchTrigger?.contains($event.target)) { open = false; query = ''; }"
+                                         @keydown.escape.window="open = false"
+                                         :style="popoverStyle"
+                                         class="rounded-[16px] border border-[#e5e7eb] bg-white p-3 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.28),0_6px_20px_rgba(15,23,42,0.08)] font-sans">
+                                        <div class="mb-2 flex items-center justify-between border-b border-[#f1f3f5] pb-2 text-[11px]">
+                                            <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#111827]">
+                                                <i class="fas fa-store text-[#df5826]" aria-hidden="true"></i>
+                                                <span>Daftar Outlet</span>
                                             </div>
+                                            <span class="rounded-full border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-0.5 text-[10px] font-semibold text-[#7f837e]"
+                                                  x-text="filtered.length + ' outlet'"></span>
                                         </div>
-                                    @endif
-                                    <div class="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
-                                        <template x-for="branch in filteredBranches()" :key="branch.id">
-                                            <button type="button" @click="branchId = branch.id; branchOpen = false; branchSearch = ''"
-                                                    class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-left text-[12.5px] transition"
-                                                    :class="String(branchId) === branch.id ? 'bg-[#fff6f0] font-semibold text-[#df5826]' : 'text-[#111827] hover:bg-[#f8f9fa]'">
-                                                <div class="min-w-0">
-                                                    <div class="truncate" x-text="branch.name"></div>
-                                                    <div x-show="branch.address" class="truncate text-[11px] font-normal text-[#7f837e]" x-text="branch.address"></div>
-                                                </div>
-                                                <i x-show="String(branchId) === branch.id" class="fas fa-check text-[11px] text-[#df5826] shrink-0"></i>
+
+                                        <div class="relative mb-2.5">
+                                            <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400" aria-hidden="true"></i>
+                                            <input type="text"
+                                                   x-ref="branchSearchInput"
+                                                   x-model="query"
+                                                   placeholder="Cari outlet..."
+                                                   style="padding-left: 36px; padding-right: 32px;"
+                                                   class="w-full rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa] py-2 text-[12px] text-[#111827] placeholder:text-[#9ca3af] outline-none transition-all focus:border-[#df5826] focus:bg-white focus:ring-2 focus:ring-[#df5826]/10">
+                                            <button type="button"
+                                                    x-show="query.length > 0"
+                                                    @click="query = ''; $refs.branchSearchInput?.focus()"
+                                                    class="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] text-gray-400 transition hover:bg-gray-200 hover:text-gray-600">
+                                                <i class="fas fa-times" aria-hidden="true"></i>
                                             </button>
-                                        </template>
+                                        </div>
+
+                                        <div class="custom-scroll max-h-48 space-y-1 overflow-y-auto pr-1" x-show="filtered.length > 0">
+                                            <template x-for="b in filtered" :key="b.id">
+                                                <button type="button"
+                                                        @click="select(b)"
+                                                        class="group flex w-full cursor-pointer items-center justify-between rounded-[10px] border px-3 py-2 text-left text-[12px] transition-all"
+                                                        :class="String(branchId) === b.id ? 'border-[#ffdec9] bg-[#fff6f0] font-semibold text-[#df5826]' : 'border-transparent text-[#374151] hover:bg-gray-50'">
+                                                    <span class="flex items-center gap-2.5 truncate">
+                                                        <span class="h-2 w-2 shrink-0 rounded-full transition-transform group-hover:scale-125"
+                                                              :class="String(branchId) === b.id ? 'bg-[#df5826]' : 'bg-gray-300'"></span>
+                                                        <span class="truncate" x-text="b.name"></span>
+                                                    </span>
+                                                    <span x-show="String(branchId) === b.id"
+                                                          class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#df5826] text-[9px] text-white">
+                                                        <i class="fas fa-check" aria-hidden="true"></i>
+                                                    </span>
+                                                </button>
+                                            </template>
+                                        </div>
+
+                                        <div x-show="filtered.length === 0" class="py-4 text-center text-[12px] text-[#7f837e]">
+                                            Outlet tidak ditemukan.
+                                        </div>
                                     </div>
-                                </div>
+                                </template>
                             </div>
                         @endif
 
-                        <div class="space-y-3">
+                        <div class="space-y-2.5">
                             <div class="flex items-center justify-between">
-                                <span class="text-[12px] font-semibold text-[#111827]">Daftar Barang yang Diambil <span class="text-rose-500">*</span></span>
-                                <button type="button" @click="addRow()" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#fff6f0] px-2.5 py-1 text-[12px] font-semibold text-[#df5826] hover:bg-[#ffe9db] transition">
-                                    <i class="fas fa-plus text-[10px]" aria-hidden="true"></i>
-                                    <span>Tambah Baris Bahan</span>
+                                <span class="text-[12px] font-semibold text-[#111827]">Daftar Barang yang Diambil <span class="text-red-500">*</span></span>
+                                <button type="button" @click="addRow()" class="cursor-pointer text-[12px] font-semibold text-[#df5826] hover:underline">
+                                    + Tambah Baris Bahan
                                 </button>
                             </div>
 
-                            <template x-for="(row, index) in rows" :key="index">
-                                <div class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-3.5 space-y-2.5">
-                                    <div class="grid gap-3 sm:grid-cols-12 sm:items-end">
-                                        <div class="relative space-y-1 sm:col-span-7" @click.outside="row.open = false">
+                            <template x-for="(row, index) in rows" :key="row.key">
+                                <div class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-3 space-y-2">
+                                    <div class="grid gap-2.5 sm:grid-cols-12 sm:items-end">
+                                        <div class="sm:col-span-7"
+                                             x-data="{
+                                                 open: false,
+                                                 query: '',
+                                                 pos: { top: 0, bottom: 0, left: 0, width: 320, dropUp: false },
+                                                 get popoverStyle() {
+                                                     return this.pos.dropUp
+                                                         ? `position: fixed; bottom: calc(100vh - ${this.pos.bottom}px); left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`
+                                                         : `position: fixed; top: ${this.pos.top}px; left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`;
+                                                 },
+                                                 get filtered() {
+                                                     const q = this.query.trim().toLowerCase();
+                                                     if (!q) return materials;
+                                                     return materials.filter(m => m.name.toLowerCase().includes(q) || m.unit.toLowerCase().includes(q));
+                                                 },
+                                                 updatePos() {
+                                                     if (!this.$refs.matTrigger) return;
+                                                     const rect = this.$refs.matTrigger.getBoundingClientRect();
+                                                     const dropUp = (window.innerHeight - rect.bottom) < 300 && rect.top > 300;
+                                                     const width = Math.max(rect.width, 300);
+                                                     const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                                     this.pos = {
+                                                         top: Math.round(rect.bottom + 6),
+                                                         bottom: Math.round(rect.top - 6),
+                                                         left: Math.round(left),
+                                                         width: Math.round(width),
+                                                         dropUp,
+                                                     };
+                                                 },
+                                                 toggle() {
+                                                     if (this.open) { this.open = false; return; }
+                                                     this.$dispatch('close-warehouse-dropdowns');
+                                                     this.updatePos();
+                                                     this.open = true;
+                                                     this.$nextTick(() => this.$refs.matSearchInput?.focus());
+                                                 },
+                                                 select(mat) {
+                                                     row.raw_material_id = mat.id;
+                                                     this.open = false;
+                                                     this.query = '';
+                                                     clientError = '';
+                                                 }
+                                             }"
+                                             @close-warehouse-dropdowns.window="open = false">
                                             <label class="block text-[11px] font-semibold text-[#53565a]">Bahan Baku</label>
                                             <input type="hidden" :name="'items[' + index + '][raw_material_id]'" :value="row.raw_material_id">
-                                            <button type="button" @click="const wasOpen = row.open; rows.forEach(r => r.open = false); branchOpen = false; row.open = !wasOpen"
-                                                    class="flex h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3 text-left text-[12.5px] transition"
-                                                    :class="row.open ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
-                                                <span class="truncate" :class="materialById(row.raw_material_id) ? 'font-medium text-[#111827]' : 'text-[#7f837e]'"
-                                                      x-text="materialById(row.raw_material_id) ? materialById(row.raw_material_id).name : 'Pilih bahan baku'"></span>
-                                                <i class="fas fa-chevron-down text-[10px] text-[#7f837e] transition-transform shrink-0"
-                                                   :class="row.open ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
+
+                                            <button type="button"
+                                                    x-ref="matTrigger"
+                                                    @click.stop="toggle()"
+                                                    class="mt-1 flex h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3 text-left text-[12.5px] transition-all outline-none shadow-2xs"
+                                                    :class="open ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
+                                                <span class="flex min-w-0 items-center gap-2 truncate">
+                                                    <template x-if="materialById(row.raw_material_id)">
+                                                        <span class="flex items-center gap-1.5 truncate font-medium text-[#111827]">
+                                                            <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#df5826]"></span>
+                                                            <span class="truncate" x-text="materialById(row.raw_material_id).name"></span>
+                                                            <span class="shrink-0 text-[11px] font-normal text-[#7f837e]"
+                                                                  x-text="'(' + formatQty(materialById(row.raw_material_id).stock) + ' ' + materialById(row.raw_material_id).unit + ')'"></span>
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="!materialById(row.raw_material_id)">
+                                                        <span class="flex items-center gap-2 text-[#9ca3af] text-[12px]">
+                                                            <i class="fas fa-boxes-stacked text-gray-400 text-xs" aria-hidden="true"></i>
+                                                            <span>-- Pilih Bahan --</span>
+                                                        </span>
+                                                    </template>
+                                                </span>
+                                                <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors"
+                                                      :class="open ? 'bg-[#fff6f0] text-[#df5826]' : 'text-gray-400'">
+                                                    <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
+                                                </span>
                                             </button>
 
-                                            <div x-show="row.open" x-cloak
-                                                 class="absolute left-0 right-0 top-[calc(100%+4px)] z-40 overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-xl">
-                                                <div class="border-b border-[#f1f3f5] p-2">
-                                                    <div class="flex items-center gap-2 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 focus-within:border-[#df5826] focus-within:bg-white">
-                                                        <i class="fas fa-search text-[11px] text-gray-400"></i>
-                                                        <input type="text" x-model="row.search" placeholder="Cari bahan baku..."
-                                                               class="w-full border-none bg-transparent text-[12px] text-[#111827] outline-none">
+                                            <template x-teleport="body">
+                                                <div x-show="open"
+                                                     x-transition:enter="transition ease-out duration-150"
+                                                     x-transition:enter-start="opacity-0 translate-y-1 scale-[0.98]"
+                                                     x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                                     x-transition:leave="transition ease-in duration-100"
+                                                     x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                                     x-transition:leave-end="opacity-0 translate-y-1 scale-[0.98]"
+                                                     x-cloak
+                                                     @click.outside="if (!$refs.matTrigger?.contains($event.target)) { open = false; query = ''; }"
+                                                     @keydown.escape.window="open = false"
+                                                     :style="popoverStyle"
+                                                     class="rounded-[16px] border border-[#e5e7eb] bg-white p-3 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.28),0_6px_20px_rgba(15,23,42,0.08)] font-sans">
+                                                    <div class="mb-2 flex items-center justify-between border-b border-[#f1f3f5] pb-2 text-[11px]">
+                                                        <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#111827]">
+                                                            <i class="fas fa-boxes-stacked text-[#df5826]" aria-hidden="true"></i>
+                                                            <span>Daftar Bahan Baku</span>
+                                                        </div>
+                                                        <span class="rounded-full border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-0.5 text-[10px] font-semibold text-[#7f837e]"
+                                                              x-text="filtered.length + ' bahan'"></span>
+                                                    </div>
+
+                                                    <div class="relative mb-2.5">
+                                                        <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400" aria-hidden="true"></i>
+                                                        <input type="text"
+                                                               x-ref="matSearchInput"
+                                                               x-model="query"
+                                                               placeholder="Cari nama atau satuan bahan..."
+                                                               style="padding-left: 36px; padding-right: 32px;"
+                                                               class="w-full rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa] py-2 text-[12px] text-[#111827] placeholder:text-[#9ca3af] outline-none transition-all focus:border-[#df5826] focus:bg-white focus:ring-2 focus:ring-[#df5826]/10">
+                                                        <button type="button"
+                                                                x-show="query.length > 0"
+                                                                @click="query = ''; $refs.matSearchInput?.focus()"
+                                                                class="absolute right-2.5 top-1/2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] text-gray-400 transition hover:bg-gray-200 hover:text-gray-600">
+                                                            <i class="fas fa-times" aria-hidden="true"></i>
+                                                        </button>
+                                                    </div>
+
+                                                    <div class="custom-scroll max-h-52 space-y-1 overflow-y-auto pr-1" x-show="filtered.length > 0">
+                                                        <template x-for="mat in filtered" :key="mat.id">
+                                                            <button type="button"
+                                                                    @click="select(mat)"
+                                                                    class="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-[12px] transition-all"
+                                                                    :class="String(row.raw_material_id) === mat.id ? 'border-[#ffdec9] bg-[#fff6f0] font-semibold text-[#df5826]' : 'border-transparent text-[#374151] hover:bg-gray-50'">
+                                                                <span class="flex min-w-0 items-center gap-2.5 truncate">
+                                                                    <span class="h-2 w-2 shrink-0 rounded-full transition-transform group-hover:scale-125"
+                                                                          :class="String(row.raw_material_id) === mat.id ? 'bg-[#df5826]' : 'bg-gray-300'"></span>
+                                                                    <span class="truncate" x-text="mat.name"></span>
+                                                                </span>
+                                                                <span class="flex shrink-0 items-center gap-1.5">
+                                                                    <span x-show="isMaterialUsedElsewhere(mat.id, index)"
+                                                                          class="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Dipilih</span>
+                                                                    <span class="rounded-md px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums"
+                                                                          :class="mat.stock <= 0 ? 'bg-red-50 text-red-600' : 'bg-[#f8f9fa] text-[#53565a]'"
+                                                                          x-text="formatQty(mat.stock) + ' ' + mat.unit"></span>
+                                                                    <span x-show="String(row.raw_material_id) === mat.id"
+                                                                          class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#df5826] text-[9px] text-white">
+                                                                        <i class="fas fa-check" aria-hidden="true"></i>
+                                                                    </span>
+                                                                </span>
+                                                            </button>
+                                                        </template>
+                                                    </div>
+
+                                                    <div x-show="filtered.length === 0" class="py-4 text-center text-[12px] text-[#7f837e]">
+                                                        Bahan baku tidak ditemukan.
                                                     </div>
                                                 </div>
-                                                <div class="max-h-48 overflow-y-auto p-1.5 space-y-0.5">
-                                                    <template x-for="mat in filteredMaterials(row.search)" :key="mat.id">
-                                                        <button type="button" @click="row.raw_material_id = mat.id; row.open = false; row.search = ''"
-                                                                class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-left text-[12px] transition"
-                                                                :class="String(row.raw_material_id) === mat.id ? 'bg-[#fff6f0] font-semibold text-[#df5826]' : 'text-[#111827] hover:bg-[#f8f9fa]'">
-                                                            <div class="min-w-0">
-                                                                <div class="truncate" x-text="mat.name"></div>
-                                                                <div class="text-[11px] font-normal" :class="mat.stock > 0 ? 'text-[#7f837e]' : 'text-red-500'"
-                                                                     x-text="'Stok Gudang: ' + formatQty(mat.stock) + ' ' + mat.unit"></div>
-                                                            </div>
-                                                            <i x-show="String(row.raw_material_id) === mat.id" class="fas fa-check text-[11px] text-[#df5826] shrink-0"></i>
-                                                        </button>
-                                                    </template>
-                                                    <p x-show="filteredMaterials(row.search).length === 0" class="px-3 py-3 text-center text-[11.5px] text-[#7f837e]">Bahan tidak ditemukan.</p>
-                                                </div>
-                                            </div>
+                                            </template>
                                         </div>
 
-                                        <div class="space-y-1 sm:col-span-4">
-                                            <label class="block text-[11px] font-semibold text-[#53565a] whitespace-nowrap">Jumlah Keluar</label>
-                                            <div class="flex h-[40px] items-center overflow-hidden rounded-[10px] border border-[#e9ebf0] bg-white focus-within:border-[#df5826] focus-within:ring-2 focus-within:ring-[#df5826]/15">
-                                                <input type="number" step="0.000001" min="0.000001" :max="availableStock(row.raw_material_id) || null"
-                                                       :name="'items[' + index + '][quantity]'" x-model="row.quantity" required placeholder="0"
-                                                       class="h-full w-full border-0 bg-transparent px-3 text-[13px] font-semibold text-[#111827] focus:outline-none focus:ring-0">
-                                                <span x-show="materialById(row.raw_material_id)"
-                                                      class="shrink-0 border-l border-[#f1f3f5] bg-[#f8f9fa] px-2.5 py-2 text-[11px] font-semibold text-[#53565a]"
-                                                      x-text="materialById(row.raw_material_id)?.unit || ''"></span>
-                                            </div>
+                                        <div class="sm:col-span-4">
+                                            <label class="block text-[11px] font-semibold text-[#53565a]">
+                                                Jumlah Keluar <span x-show="materialById(row.raw_material_id)" x-text="'(' + (materialById(row.raw_material_id)?.unit || '') + ')'"></span>
+                                            </label>
+                                            <input type="number" step="0.000001" min="0.000001" :max="availableStock(row.raw_material_id) || null"
+                                                   :name="'items[' + index + '][quantity]'" x-model="row.quantity" required placeholder="0"
+                                                   class="mt-1 block h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
                                         </div>
 
                                         <div class="sm:col-span-1 flex justify-end">
                                             <button type="button" @click="removeRow(index)" x-show="rows.length > 1"
-                                                    class="flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-[10px] border border-red-200 bg-white text-red-600 transition hover:bg-red-50" title="Hapus baris">
+                                                    class="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[10px] border border-red-200 bg-white text-red-600 hover:bg-red-50" title="Hapus baris">
                                                 <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
                                             </button>
                                         </div>
                                     </div>
 
-                                    <p x-show="row.raw_material_id" class="flex flex-wrap items-center gap-x-2 text-[11.5px] text-[#53565a]">
-                                        <span>Stok Gudang: <strong class="text-[#111827]" x-text="formatQty(availableStock(row.raw_material_id)) + ' ' + (materialById(row.raw_material_id)?.unit || '')"></strong></span>
+                                    <p x-show="row.raw_material_id" class="text-[11px] text-[#53565a]">
+                                        Tersedia di Gudang: <strong x-text="formatQty(availableStock(row.raw_material_id)) + ' ' + (materialById(row.raw_material_id)?.unit || '')"></strong>
                                         <template x-if="Number(row.quantity) > 0">
                                             <span>
                                                 · Sisa setelah keluar:
@@ -496,23 +692,23 @@
                             </template>
                         </div>
 
-                        <div class="space-y-1.5">
+                        <div>
                             <label for="dispatch-notes" class="block text-[12px] font-semibold text-[#111827]">Catatan / Nama Pengambil (Opsional)</label>
                             <input id="dispatch-notes" type="text" name="notes" x-model="notes" maxlength="250"
                                    placeholder="Contoh: Diambil oleh Budi untuk stok minggu ini"
-                                   class="block h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12.5px] text-[#111827] placeholder-[#7f837e] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
+                                   class="mt-1.5 block h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
                         </div>
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 border-t border-[#e9ebf0] bg-[#f8f9fa] px-6 py-4">
-                        <button type="button" @click="dispatchModalOpen = false"
-                                class="h-[40px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[13px] font-semibold text-[#53565a] transition hover:bg-gray-50">
+                        <button type="button" @click="closeDispatchModal()"
+                                class="h-[40px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[13px] font-semibold text-[#53565a] hover:bg-gray-50">
                             Batal
                         </button>
-                        <button type="submit"
-                                class="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00]">
+                        <button type="submit" :disabled="submitting"
+                                class="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:opacity-60">
                             <i class="fas fa-check text-[12px]" aria-hidden="true"></i>
-                            <span>Konfirmasi &amp; Keluarkan Stok</span>
+                            <span x-text="submitting ? 'Menyimpan...' : 'Konfirmasi & Keluarkan Stok'"></span>
                         </button>
                     </div>
                 </form>

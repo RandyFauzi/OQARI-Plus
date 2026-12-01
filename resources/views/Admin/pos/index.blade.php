@@ -17,7 +17,16 @@
             branchesEnabled: @js((bool) (auth()->user()?->shop?->branches_enabled))
         };
     </script>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#df5826">
+    @vite(['resources/css/app.css', 'resources/js/admin/pos-offline.js', 'resources/js/admin/pos-app.js', 'resources/js/app.js'])
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+    </script>
     <style>
         [x-cloak] { display: none !important; }
         .hide-scroll::-webkit-scrollbar { display: none; }
@@ -121,6 +130,26 @@
         {{-- Topbar Datetime (Standardized Sparta Component) --}}
         <x-topbar-datetime />
 
+        {{-- Online / Offline Status Pill --}}
+        <div :class="isOnline ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-300 text-amber-800 animate-pulse'"
+             class="h-[34px] px-2.5 rounded-[9px] border text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+             :title="isOnline ? 'Koneksi internet aktif' : 'Mode Offline — transaksi disimpan lokal dan akan sinkron otomatis saat online'">
+            <span class="w-2 h-2 rounded-full" :class="isOnline ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+            <span class="hidden md:inline" x-text="isOnline ? 'Online' : 'Offline'"></span>
+        </div>
+
+        {{-- Offline Queue Badge --}}
+        <button type="button"
+                x-show="offlineQueue.length > 0 || offlineNeedsReauth"
+                x-cloak
+                @click="offlineQueueModal.show = true"
+                :class="offlineNeedsReauth ? 'bg-red-50 border-red-300 text-red-700 hover:bg-red-100' : 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'"
+                class="h-[34px] px-2.5 rounded-[9px] border text-[11px] font-bold inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer">
+            <i class="fas" :class="offlineSyncing ? 'fa-spinner fa-spin' : (offlineNeedsReauth ? 'fa-lock' : 'fa-cloud-upload-alt')"></i>
+            <span class="hidden sm:inline" x-text="offlineNeedsReauth ? 'Login Ulang' : 'Antrean'"></span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-white/90 text-[#1e211f]" x-text="offlineQueue.length"></span>
+        </button>
+
         {{-- Minimized Cart Shortcut (Desktop & Tablet) --}}
         <button type="button" x-show="isCartMinimized" x-cloak @click="isCartMinimized = false"
                 class="hidden lg:inline-flex items-center gap-1.5 h-[34px] px-2.5 rounded-[9px] bg-[#fff6f0] border border-[#df5826] text-[#df5826] text-[11px] font-bold shadow-xs hover:bg-[#ffece0] transition cursor-pointer">
@@ -142,7 +171,9 @@
                 <span class="hidden sm:inline">Touch</span>
             </button>
         </div>
-        <a href="{{ route('admin.register.index') }}" class="h-[34px] px-2.5 sm:px-[10px] rounded-[9px] bg-white border border-[#e6e5e0] hover:border-[#df5826] text-[11px] font-semibold text-[#1e211f] inline-flex items-center gap-1.5 transition shrink-0">
+        <a href="{{ route('admin.register.index') }}"
+           @click="if (offlineQueue.length > 0 && !confirm('Masih ada ' + offlineQueue.length + ' transaksi offline yang belum tersinkronisasi ke server. Yakin ingin membuka halaman Tutup Shift?')) { $event.preventDefault(); }"
+           class="h-[34px] px-2.5 sm:px-[10px] rounded-[9px] bg-white border border-[#e6e5e0] hover:border-[#df5826] text-[11px] font-semibold text-[#1e211f] inline-flex items-center gap-1.5 transition shrink-0">
             <i class="fas fa-cash-register text-[#df5826] sm:hidden" aria-hidden="true"></i>
             <span class="hidden sm:inline">Kas &amp; Tutup Shift</span>
             <span class="sm:hidden">Shift</span>
@@ -1106,6 +1137,12 @@
             <i class="fas fa-check text-3xl"></i>
         </div>
         <p class="text-[12px] font-bold text-[#289e5c] uppercase tracking-wider mb-1">Transaksi Berhasil</p>
+        <template x-if="successScreen.isOffline">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10.5px] font-bold mb-2">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <span>Disimpan Offline • Menunggu Sinkronisasi</span>
+        </div>
+        </template>
         <p class="text-[28px] font-bold text-[#111827] mb-3">Rp<span x-text="formatRp(successScreen.total)"></span></p>
         <template x-if="successScreen.change > 0">
         <div class="bg-[#fff6f0] border border-[#f5d5c6] rounded-[12px] px-5 py-2.5 inline-block mb-5">
@@ -1127,6 +1164,87 @@
             </button>
             <button type="button" @click="newOrder()" class="flex-1 py-2.5 px-3 bg-gradient-to-b from-[#f06428] to-[#df5826] border border-[#df5826] rounded-[10px] text-white text-[12px] font-bold shadow-sm transition hover:opacity-95">
                 Pesanan Baru
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- ═══════════════════════════════════════════════════════════ --}}
+{{-- OFFLINE QUEUE & SYNC MODAL                                  --}}
+{{-- ═══════════════════════════════════════════════════════════ --}}
+<div x-show="offlineQueueModal.show" x-cloak x-transition
+    class="fixed inset-0 z-50 bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-[#e6e5e0] rounded-[24px] p-6 max-w-lg w-full shadow-2xl relative"
+         @click.outside="offlineQueueModal.show = false">
+        <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+                <h3 class="text-[18px] font-bold text-[#111827] leading-tight">Antrean Transaksi Offline</h3>
+                <p class="text-[12px] text-[#53565a] mt-0.5">
+                    Transaksi offline tersimpan aman di browser ini dan disinkronkan berurutan saat online.
+                </p>
+            </div>
+            <button type="button" @click="offlineQueueModal.show = false"
+                    class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center shrink-0">
+                <i class="fas fa-times text-xs"></i>
+            </button>
+        </div>
+
+        <template x-if="offlineNeedsReauth">
+            <div class="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-red-900 text-[12px] flex items-start justify-between gap-3">
+                <div>
+                    <p class="font-bold">Sesi login telah berakhir</p>
+                    <p class="text-[11px] text-red-700 mt-0.5">Buka halaman login di tab baru, masuk kembali, lalu tekan Sinkronkan Sekarang.</p>
+                </div>
+                <a href="{{ route('login') }}" target="_blank" rel="noopener"
+                   class="px-2.5 py-1.5 rounded-[8px] bg-red-600 text-white text-[11px] font-bold shrink-0 hover:bg-red-700">
+                    Login Ulang
+                </a>
+            </div>
+        </template>
+
+        <div class="max-h-[300px] overflow-y-auto space-y-2 mb-4 pr-1">
+            <template x-if="offlineQueue.length === 0">
+                <div class="py-8 text-center text-[12px] text-[#8b8e93]">
+                    Semua transaksi offline sudah tersinkronisasi ke server.
+                </div>
+            </template>
+            <template x-for="item in offlineQueue" :key="item.request_id">
+                <div class="p-3 rounded-[12px] border border-[#e6e5e0] bg-[#fafaf8] flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[12px] font-bold text-[#111827]" x-text="item.local_receipt_no"></span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                  :class="item.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'"
+                                  x-text="item.status === 'failed' ? 'Gagal Validasi' : 'Menunggu'"></span>
+                        </div>
+                        <p class="text-[11px] text-[#53565a] mt-0.5">
+                            <span x-text="item.summary?.customer_name || 'Walk-in'"></span> •
+                            <span x-text="item.summary?.payment_method || 'CASH'"></span> •
+                            <span class="font-bold text-[#111827]" x-text="'Rp' + formatRp(item.summary?.total || 0)"></span>
+                        </p>
+                        <template x-if="item.last_error">
+                            <p class="text-[10.5px] text-red-600 mt-1 break-words" x-text="item.last_error"></p>
+                        </template>
+                    </div>
+                    <button type="button"
+                            x-show="item.receipt"
+                            @click="printOfflineReceipt({ ...item.receipt, local_receipt_no: item.local_receipt_no }, 'customer')"
+                            class="px-2.5 py-1.5 rounded-[8px] bg-white border border-[#d8dce2] hover:bg-gray-100 text-[11px] font-semibold text-[#111827] shrink-0">
+                        <i class="fas fa-print"></i> Struk
+                    </button>
+                </div>
+            </template>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#e6e5e0]">
+            <span class="text-[11px] font-semibold" :class="isOnline ? 'text-emerald-700' : 'text-amber-700'"
+                  x-text="isOnline ? 'Koneksi Online • Siap sinkronisasi' : 'Sedang Offline • Menunggu koneksi'"></span>
+            <button type="button"
+                    @click="syncOfflineQueue()"
+                    :disabled="!isOnline || offlineSyncing || offlineQueue.length === 0"
+                    class="py-2 px-4 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] text-white text-[12px] font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
+                <i class="fas" :class="offlineSyncing ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
+                <span x-text="offlineSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'"></span>
             </button>
         </div>
     </div>
@@ -1546,1127 +1664,41 @@
 {{-- ALPINE JS CONTROLLER                                        --}}
 {{-- ═══════════════════════════════════════════════════════════ --}}
 <script>
-function posApp(customerScreen = null) {
-    return {
-        ...(customerScreen && window.posCustomerBridge(customerScreen)),
-        // State
-        cart: [],
-        showMobileCart: false,
-        isCartMinimized: false,
-        showPriceBreakdown: false,
-        isQueueExpanded: true,
-        activeCategory: null,
-        search: '',
-        fulfillmentType: 'DINE_IN',
-        customerName: '',
-        selectedTable: '',
-        heldOrders: {{ Illuminate\Support\Js::from($heldOrderSummaries) }} || [],
-        activeOrders: {{ Illuminate\Support\Js::from($activeQueueOrders ?? []) }} || [],
-        recalledOrderId: null,
-        paymentPending: false,
-        staticQrisOrders: [],
-        staticQrisError: '',
-        staticQrisVerifying: null,
-        checkoutRequestId: null,
-        toast: { show: false, message: '', type: 'success', timeout: null },
-
-        // Modals
-        modifierModal: {
-            show: false, product: null, selectedVariant: null, selectedVariantId: null,
-            selectedModifiers: [], qty: 1, notes: ''
-        },
-        paymentModal: { show: false, method: 'CASH', amountPaid: '', fulfillment: 'DINE_IN' },
-        successScreen: { show: false, total: 0, change: 0, orderId: null },
-        openBillConfirmModal: { show: false },
-        openBillSuccessModal: { show: false, orderId: null, table: '', total: 0, updated: false },
-        deliveryConfirmModal: {
-            show: false,
-            targetType: 'DELIVERY',
-            title: 'Ubah ke Pesanan Delivery?',
-            message: 'Semua item menu di keranjang akan diubah menjadi tipe Delivery. Lanjutkan?'
-        },
-        tableSetupModal: { show: false, name: '', loading: false },
-
-        quickCash: [10000, 20000, 50000, 100000],
-
-        // Discount & Voucher state
-        discountSettings: {{ Illuminate\Support\Js::from($shop->discount_settings ?? [
-            'is_enabled' => true,
-            'allow_custom' => true,
-            'presets' => [
-                ['id' => 'p1', 'name' => '5%', 'type' => 'percentage', 'value' => 5],
-                ['id' => 'p2', 'name' => '10%', 'type' => 'percentage', 'value' => 10],
-                ['id' => 'p3', 'name' => '15%', 'type' => 'percentage', 'value' => 15],
-                ['id' => 'p4', 'name' => '20%', 'type' => 'percentage', 'value' => 20],
-                ['id' => 'p5', 'name' => 'Rp 5.000', 'type' => 'fixed', 'value' => 5000],
-                ['id' => 'p6', 'name' => 'Rp 10.000', 'type' => 'fixed', 'value' => 10000],
-            ]
-        ]) }},
-        discount: {
-            type: null,
-            value: 0,
-            amount: 0,
-            reason: '',
-            code: null,
-            maxDiscount: null
-        },
-        discountModal: {
-            show: false,
-            tab: 'preset',
-            manualType: 'percentage',
-            manualValue: '',
-            manualReason: '',
-            voucherCode: '',
-            voucherLoading: false,
-            voucherError: '',
-            isEditingPresets: false,
-            newPresetName: '',
-            newPresetType: 'percentage',
-            newPresetValue: '',
-            isSavingPreset: false
-        },
-
-        incomingCount: 0,
-        lastKnownOrderIds: [],
-
-        tablesCount: {{ $tables->count() }} || 0,
-        salesModes: @json($shop->sales_modes ?? ['DINE_IN', 'TAKEAWAY', 'DELIVERY']),
-
-        init() {
-            this.initCustomerDisplaySync();
-            this.fetchIncoming();
-            setInterval(() => this.fetchIncoming(), 5000);
-            @can('manage-payments')
-                @if($staticQrisReady)
-                    this.fetchStaticQrisOrders();
-                    setInterval(() => this.fetchStaticQrisOrders(), 10000);
-                @endif
-            @endcan
-
-            // Auto-recall order from URL query (?recall=12&pay=1)
-            const urlParams = new URLSearchParams(window.location.search);
-            const recallId = urlParams.get('recall');
-            const autoPay = urlParams.get('pay');
-            if (recallId) {
-                this.$nextTick(() => {
-                    this.recallOrder(parseInt(recallId));
-                    if (autoPay === '1') {
-                        setTimeout(() => this.openPayment(), 500);
-                    }
-                });
-            }
-        },
-
-        async fetchStaticQrisOrders() {
-            try {
-                const response = await window.oqariFetch('/admin/pos/static-qris', { headers: { Accept: 'application/json' } });
-                if (response.ok) this.staticQrisOrders = await response.json();
-            } catch {
-                // The next refresh will retry.
-            }
-        },
-
-        async verifyStaticQris(order, payment) {
-            if (this.staticQrisVerifying !== null) return;
-            this.staticQrisVerifying = order.id;
-            this.staticQrisError = '';
-            try {
-                await this.post(`/admin/pos/static-qris/${order.id}/confirm`, Object.fromEntries(payment));
-                this.staticQrisOrders = this.staticQrisOrders.filter(candidate => candidate.id !== order.id);
-                this.fetchIncoming();
-            } catch (error) {
-                this.staticQrisError = error.message;
-            } finally {
-                this.staticQrisVerifying = null;
-            }
-        },
-
-        normalizeLiveOrder(o) {
-            const tableName = o.table && typeof o.table === 'object'
-                ? (o.table.name || '')
-                : (typeof o.table === 'string' ? o.table : '');
-
-            const tableDigits = tableName ? tableName.replace(/\D/g, '') : (o.table_number || '');
-
-            let formattedTime = o.time || '--:--';
-            if ((!o.time || o.time === '--:--') && o.created_at) {
-                const dt = new Date(o.created_at);
-                if (!isNaN(dt.getTime())) {
-                    formattedTime = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
-                }
-            }
-
-            const isOpenBill = Boolean(o.is_held || (o.payment_status && o.payment_status.toUpperCase() === 'UNPAID') || (o.order_status && o.order_status.toUpperCase() === 'HOLD') || (o.status && o.status.toUpperCase() === 'HOLD'));
-
-            return {
-                id: o.id,
-                table: tableName || (o.fulfillment_type === 'TAKEAWAY' ? 'Takeaway' : (o.fulfillment_type === 'DELIVERY' ? 'Delivery' : 'Tanpa Meja')),
-                table_number: tableDigits,
-                customer_name: o.customer_name || o.customer || 'Walk-in Customer',
-                total: Number(o.total ?? o.grand_total ?? o.total_price ?? 0),
-                status: o.status || o.order_status || 'CONFIRMED',
-                order_status: o.order_status || o.status || 'CONFIRMED',
-                payment_status: o.payment_status || (isOpenBill ? 'UNPAID' : 'PAID'),
-                is_open_bill: isOpenBill,
-                fulfillment_type: o.fulfillment_type || 'DINE_IN',
-                time: formattedTime,
-                items: Array.isArray(o.items) ? o.items.map(i => ({
-                    name: i.name || i.product_name || i.product?.name || 'Menu',
-                    qty: Number(i.qty ?? i.quantity ?? 1),
-                    status: i.status || null,
-                })) : [],
-            };
-        },
-
-        async fetchIncoming() {
-            try {
-                const res = await window.oqariFetch('/admin/api/orders/live?t=' + new Date().getTime(), {
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!res.ok) return;
-                const dbOrders = await res.json();
-
-                if (Array.isArray(dbOrders)) {
-                    const normalized = dbOrders.map(o => this.normalizeLiveOrder(o));
-                    this.activeOrders = normalized.filter(o =>
-                        o.status !== 'Selesai' && o.order_status !== 'COMPLETED' && o.order_status !== 'CANCELLED' && o.order_status !== 'HOLD'
-                    );
-                    const newIncoming = normalized.filter(o =>
-                        o.status === 'Masuk' || o.order_status === 'CONFIRMED' || o.status === 'CONFIRMED'
-                    );
-                    this.incomingCount = newIncoming.length;
-                    this.lastKnownOrderIds = newIncoming.map(o => o.id);
-                }
-            } catch (e) {
-                // silent
-            }
-        },
-
-        // ── Queue Formatting Helpers (Figma Frame 1597884462) ──
-        goToActiveOrder(order) {
-            if (!order || !order.id) return;
-            window.location.href = '{{ route('admin.orders.index') }}?order=' + order.id;
-        },
-        isOrderDelivery(order) {
-            if (!order) return false;
-            const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
-            const fType = String(order.fulfillment_type || order.type || '').toUpperCase();
-            return fType === 'DELIVERY' || rawTable.toLowerCase() === 'delivery' || order.type === 'Delivery';
-        },
-        isOrderTakeaway(order) {
-            if (!order) return false;
-            const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
-            const fType = String(order.fulfillment_type || order.type || '').toUpperCase();
-            return fType === 'TAKEAWAY' || rawTable.toLowerCase() === 'takeaway' || rawTable.toUpperCase() === 'TA' || order.type === 'Takeaway';
-        },
-        getOrderTableLabel(order) {
-            if (!order) return '';
-            const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
-            const digits = String(order.table_number || rawTable).replace(/\D/g, '');
-            if (digits) {
-                return `Meja ${digits.padStart(2, '0')}`;
-            }
-            if (rawTable && !['tanpa meja', 'delivery', 'takeaway', '-', 'ta'].includes(rawTable.toLowerCase())) {
-                return rawTable.toLowerCase().startsWith('meja') ? rawTable : `Meja ${rawTable}`;
-            }
-            return '';
-        },
-        formatTableBadge(order, idx) {
-            return this.getOrderQueueBadge(order, idx).text;
-        },
-        getOrderQueueBadge(order, idx) {
-            if (this.isOrderDelivery(order)) {
-                return { icon: 'fas fa-motorcycle', text: 'DL' };
-            }
-            return { icon: 'fas fa-store', text: 'DO' };
-        },
-        getOrderQueueTitle(order) {
-            if (!order) return 'Pelanggan';
-            const cust = String(order.customer_name || '').trim();
-            const isGenericCust = !cust || cust.toLowerCase() === 'walk-in customer' || cust.toLowerCase() === 'pelanggan';
-
-            const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
-            const fType = String(order.fulfillment_type || '').toUpperCase();
-            const isDelivery = fType === 'DELIVERY' || rawTable.toLowerCase() === 'delivery';
-            const isTakeaway = fType === 'TAKEAWAY' || rawTable.toLowerCase() === 'takeaway';
-            const isTanpaMeja = !rawTable || rawTable.toLowerCase() === 'tanpa meja';
-            const hasTable = Boolean(order.table_number || (!isDelivery && !isTakeaway && !isTanpaMeja && rawTable));
-
-            if (hasTable) {
-                if (!isGenericCust) return cust;
-                const digits = String(order.table_number || rawTable).replace(/\D/g, '');
-                return digits ? `Meja ${digits.padStart(2, '0')}` : (rawTable || 'Meja');
-            }
-            if (isDelivery) {
-                return !isGenericCust ? `${cust} (Delivery)` : 'Delivery';
-            }
-            if (isTakeaway) {
-                return !isGenericCust ? `${cust} (Takeaway)` : 'Takeaway';
-            }
-            return isGenericCust ? 'Walk-in Customer' : cust;
-        },
-        getOrderStatusInfo(order) {
-            if (!order) return { label: 'Pesanan Baru', classes: 'bg-[#e0f2fe] border border-[#bae6fd] text-[#0369a1]' };
-
-            if (Array.isArray(order.items) && order.items.length > 1) {
-                const itemStatuses = new Set(order.items.map(i => (i.status || '').toUpperCase()).filter(Boolean));
-                if (itemStatuses.size > 1) {
-                    return {
-                        label: `${itemStatuses.size} Status`,
-                        classes: 'bg-[#fff4ed] border border-[#fed7aa] text-[#ea580c]'
-                    };
-                }
-            }
-
-            const st = (order.status || order.order_status || '').toUpperCase();
-            if (['READY', 'SIAP'].includes(st)) {
-                return {
-                    label: 'Siap Disajikan',
-                    classes: 'bg-[#ecfdf5] border border-[#a7f3d0] text-[#059669]'
-                };
-            }
-            if (['PREPARING', 'IN PROGRESS', 'DIPROSES', 'MEMASAK'].includes(st)) {
-                return {
-                    label: 'Sedang Dimasak',
-                    classes: 'bg-[#f3e8ff] border border-[#e9d5ff] text-[#7e22ce]'
-                };
-            }
-            if (['COMPLETED', 'SELESAI'].includes(st)) {
-                return {
-                    label: 'Selesai',
-                    classes: 'bg-[#f3f4f6] border border-[#e5e7eb] text-[#4b5563]'
-                };
-            }
-            if (['CANCELLED', 'BATAL', 'DIBATALKAN'].includes(st)) {
-                return {
-                    label: 'Dibatalkan',
-                    classes: 'bg-red-50 border border-red-200 text-red-600'
-                };
-            }
-
-            return {
-                label: 'Pesanan Baru',
-                classes: 'bg-[#e0f2fe] border border-[#bae6fd] text-[#0369a1]'
-            };
-        },
-
-        // ── Computed ──────────────────────────
-        get subtotal() {
-            return this.cart.reduce((s, i) => s + i.subtotal, 0);
-        },
-        get discountAmount() {
-            if (!this.discount || (!this.discount.type && !this.discount.amount)) return 0;
-            const sub = this.subtotal;
-            if (sub <= 0) return 0;
-            if (this.discount.amount && !this.discount.type) {
-                return Math.min(sub, Number(this.discount.amount));
-            }
-            let calculated = 0;
-            if (this.discount.type === 'percentage') {
-                calculated = (sub * Number(this.discount.value || 0)) / 100;
-                if (this.discount.maxDiscount && Number(this.discount.maxDiscount) > 0) {
-                    calculated = Math.min(calculated, Number(this.discount.maxDiscount));
-                }
-            } else {
-                calculated = Number(this.discount.value || 0);
-            }
-            return Math.min(sub, Math.max(0, calculated));
-        },
-        get grandTotal() {
-            return Math.max(0, this.subtotal - this.discountAmount);
-        },
-        get modalTotal() {
-            if (!this.modifierModal.product) return 0;
-            let base = Number(this.modifierModal.product.effective_price || this.modifierModal.product.price);
-            if (this.modifierModal.selectedVariant) base += Number(this.modifierModal.selectedVariant.price_adjustment || 0);
-            this.modifierModal.selectedModifiers.forEach(m => base += Number(m.price_adjustment || 0));
-            return base;
-        },
-        get smartQuickCash() {
-            const tot = Number(this.grandTotal) || 0;
-            if (tot <= 0) return [10000, 20000, 50000, 100000];
-            const options = new Set();
-            const stepCeils = [
-                Math.ceil(tot / 10000) * 10000,
-                Math.ceil(tot / 20000) * 20000,
-                Math.ceil(tot / 50000) * 50000,
-                Math.ceil(tot / 100000) * 100000,
-            ];
-            stepCeils.forEach(val => {
-                if (val > tot) options.add(val);
-            });
-            [50000, 100000, 150000, 200000, 300000, 500000].forEach(val => {
-                if (val > tot && options.size < 5) options.add(val);
-            });
-            return Array.from(options).sort((a, b) => a - b).slice(0, 4);
-        },
-
-        // ── Filters ───────────────────────────
-        matchesFilter(catId, name, soldCount = 0, isBestSeller = false) {
-            let catMatch = true;
-            if (this.activeCategory === 'best_seller') {
-                catMatch = Boolean(isBestSeller) || Number(soldCount) > 0;
-            } else if (this.activeCategory !== null) {
-                catMatch = catId === this.activeCategory;
-            }
-            const searchMatch = this.search === '' || name.toLowerCase().includes(this.search.toLowerCase());
-            return catMatch && searchMatch;
-        },
-
-        // ── Modifier Modal ───────────────────
-        handleProductClick(product, servingType = 'DINE_IN') {
-            if (product.is_sold_out) {
-                this.addToast('Menu "' + product.name + '" sedang Sold Out (Habis).', 'error');
-                return;
-            }
-            const effectiveServingType = (this.fulfillmentType === 'DELIVERY') ? 'DELIVERY' : (servingType || 'DINE_IN');
-            const hasVariants = product.variants && product.variants.length > 0;
-            const hasModifiers = product.modifier_groups && product.modifier_groups.length > 0;
-
-            if (hasVariants || hasModifiers) {
-                this.openModifier(product, effectiveServingType);
-            } else {
-                this.addToCartDirectly(product, effectiveServingType);
-            }
-        },
-        addToCartDirectly(p, servingType = 'DINE_IN') {
-            const unitPrice = Number(p.effective_price !== undefined ? p.effective_price : p.price);
-            const existing = this.cart.find(c => c.id === p.id && !c.variant_id && (!c.modifiers || c.modifiers.length === 0) && !c.notes && (c.serving_type || 'DINE_IN') === servingType);
-            if (existing) {
-                existing.qty++;
-                existing.subtotal = existing.price * existing.qty;
-            } else {
-                this.cart.push({
-                    id: p.id, name: p.name,
-                    image: p.image_url || null,
-                    variant_id: null, variant: null,
-                    modifiers: [], notes: '', showNotes: false, qty: 1, 
-                    price: unitPrice,
-                    regular_price: Number(p.price),
-                    has_discount: Boolean(p.has_active_discount),
-                    discount_percentage: p.discount_percentage || null,
-                    subtotal: unitPrice,
-                    serving_type: servingType,
-                });
-            }
-        },
-        openModifier(product, servingType = 'DINE_IN') {
-            const initialMods = [];
-            (product.modifier_groups || []).forEach(group => {
-                if ((group.selection_type === 'SINGLE' || group.max_selections === 1) && (group.modifiers || []).length > 0) {
-                    initialMods.push(group.modifiers[0]);
-                }
-            });
-
-            this.modifierModal = {
-                show: true, product, selectedVariant: null, selectedVariantId: null,
-                selectedModifiers: initialMods, qty: 1, notes: '', servingType: servingType,
-            };
-            if (product.variants?.length === 1) this.selectVariant(product.variants[0]);
-        },
-        selectVariant(v) { this.modifierModal.selectedVariant = v; },
-        isModifierSelected(id) { return this.modifierModal.selectedModifiers.some(m => m.id === id); },
-        selectModifierRadio(group, mod) {
-            const groupModIds = (group.modifiers || []).map(m => m.id);
-            this.modifierModal.selectedModifiers = this.modifierModal.selectedModifiers.filter(m => !groupModIds.includes(m.id));
-            this.modifierModal.selectedModifiers.push(mod);
-        },
-        toggleModifier(mod) {
-            const idx = this.modifierModal.selectedModifiers.findIndex(m => m.id === mod.id);
-            idx === -1 ? this.modifierModal.selectedModifiers.push(mod) : this.modifierModal.selectedModifiers.splice(idx, 1);
-        },
-        toggleServingType(idx) {
-            if (!this.cart[idx] || this.fulfillmentType === 'DELIVERY') return;
-            this.cart[idx].serving_type = (this.cart[idx].serving_type === 'TAKEAWAY') ? 'DINE_IN' : 'TAKEAWAY';
-        },
-
-        switchFulfillment(type) {
-            if (this.fulfillmentType === type) return;
-
-            if (type === 'DELIVERY') {
-                const hasNonDelivery = this.cart.some(item => (item.serving_type || 'DINE_IN') !== 'DELIVERY');
-                if (this.cart.length > 0 && hasNonDelivery) {
-                    this.deliveryConfirmModal = {
-                        show: true,
-                        targetType: 'DELIVERY',
-                        title: 'Ubah ke Pesanan Delivery?',
-                        message: 'Semua item menu di keranjang (' + this.cart.length + ' item) akan otomatis diubah menjadi tipe Delivery. Lanjutkan?'
-                    };
-                    return;
-                }
-                this.fulfillmentType = 'DELIVERY';
-                if (this.paymentModal) this.paymentModal.fulfillment = 'DELIVERY';
-                return;
-            }
-
-            if (type === 'DINE_IN') {
-                const hasDelivery = this.cart.some(item => item.serving_type === 'DELIVERY');
-                if (this.cart.length > 0 && hasDelivery) {
-                    this.deliveryConfirmModal = {
-                        show: true,
-                        targetType: 'DINE_IN',
-                        title: 'Ubah ke Direct Order?',
-                        message: 'Semua item menu di keranjang (' + this.cart.length + ' item) akan otomatis diubah menjadi tipe Direct Order (Dine In). Lanjutkan?'
-                    };
-                    return;
-                }
-                this.fulfillmentType = 'DINE_IN';
-                if (this.paymentModal) this.paymentModal.fulfillment = 'DINE_IN';
-            }
-        },
-
-        confirmSwitchFulfillment() {
-            const target = this.deliveryConfirmModal.targetType || 'DELIVERY';
-            this.fulfillmentType = target;
-            if (this.paymentModal) this.paymentModal.fulfillment = target;
-
-            const newServingType = (target === 'DELIVERY') ? 'DELIVERY' : 'DINE_IN';
-            this.cart.forEach(item => {
-                item.serving_type = newServingType;
-            });
-
-            this.deliveryConfirmModal.show = false;
-            this.notify('Tipe pesanan diubah ke ' + (target === 'DELIVERY' ? 'Delivery' : 'Direct Order'), 'info');
-        },
-
-        cancelRecallOrder() {
-            this.recalledOrderId = null;
-            this.clearCart();
-            this.notify('Batal edit. Kembali ke transaksi baru.', 'info');
-        },
-
-        addToCart() {
-            const p = this.modifierModal.product;
-            const qty = this.modifierModal.qty;
-            const variant = this.modifierModal.selectedVariant;
-            const mods = [...this.modifierModal.selectedModifiers];
-            const notes = this.modifierModal.notes.trim();
-            const price = this.modalTotal;
-            const servingType = this.modifierModal.servingType || 'DINE_IN';
-
-            this.cart.push({
-                id: p.id, name: p.name,
-                image: p.image_url || null,
-                variant_id: variant?.id ?? null,
-                variant: variant?.name ?? null,
-                modifiers: mods,
-                notes, showNotes: Boolean(notes), qty, price,
-                regular_price: Number(p.price),
-                has_discount: Boolean(p.has_active_discount),
-                discount_percentage: p.discount_percentage || null,
-                subtotal: price * qty,
-                serving_type: servingType,
-            });
-
-            this.modifierModal.show = false;
-        },
-
-        // ── Cart ──────────────────────────────
-        changeQty(idx, delta) {
-            this.cart[idx].qty = Math.max(1, this.cart[idx].qty + delta);
-            this.cart[idx].subtotal = this.cart[idx].price * this.cart[idx].qty;
-        },
-        splitItem(idx) {
-            const item = this.cart[idx];
-            if (this.paymentPending || !item || item.qty <= 1 || this.cart.length >= 50) return;
-            item.qty--;
-            item.subtotal = item.price * item.qty;
-            this.cart.splice(idx + 1, 0, {...item, line_key: null, modifiers: (item.modifiers ?? []).map(modifier => ({...modifier})), qty: 1, subtotal: item.price, showNotes: true});
-            this.$nextTick(() => document.getElementById('item-notes-' + (idx + 1))?.focus());
-        },
-        removeItem(idx) { this.cart.splice(idx, 1); },
-        clearCart() {
-            this.cart = [];
-            this.recalledOrderId = null;
-            this.checkoutRequestId = null;
-            this.customerName = '';
-            this.selectedTable = '';
-            this.discount = {
-                type: null,
-                value: 0,
-                amount: 0,
-                reason: '',
-                code: null,
-                maxDiscount: null
-            };
-        },
-
-        // ── Discount & Voucher Actions ───────────
-        openDiscountModal() {
-            if (this.cart.length === 0) {
-                this.notify('Pilih menu terlebih dahulu untuk menerapkan diskon', 'error');
-                return;
-            }
-            this.discountModal.voucherError = '';
-            this.discountModal.voucherLoading = false;
-            this.discountModal.show = true;
-        },
-        applyPresetDiscount(preset) {
-            this.discount = {
-                type: preset.type,
-                value: Number(preset.value),
-                amount: 0,
-                reason: preset.name,
-                code: null,
-                maxDiscount: null
-            };
-            this.discountModal.show = false;
-            this.notify(`Diskon ${preset.name} berhasil diterapkan!`, 'success');
-        },
-        applyQuickDiscount(type, value, name) {
-            this.discount = {
-                type: type,
-                value: Number(value),
-                amount: 0,
-                reason: name,
-                code: null,
-                maxDiscount: null
-            };
-            this.discountModal.show = false;
-            this.notify(`Diskon ${name} berhasil diterapkan!`, 'success');
-        },
-        applyManualDiscount() {
-            const val = Number(this.discountModal.manualValue);
-            if (!val || val <= 0) {
-                this.notify('Masukkan nilai diskon yang valid', 'error');
-                return;
-            }
-            if (this.discountModal.manualType === 'percentage' && val > 100) {
-                this.notify('Persentase diskon maksimal 100%', 'error');
-                return;
-            }
-            const defaultReason = this.discountModal.manualType === 'percentage'
-                ? `Diskon ${val}%`
-                : `Potongan Rp ${this.formatRp(val)}`;
-            this.discount = {
-                type: this.discountModal.manualType,
-                value: val,
-                amount: 0,
-                reason: (this.discountModal.manualReason || '').trim() || defaultReason,
-                code: null,
-                maxDiscount: null
-            };
-            this.discountModal.show = false;
-            this.notify('Diskon manual berhasil diterapkan!', 'success');
-        },
-        async applyVoucherCode() {
-            const code = (this.discountModal.voucherCode || '').trim();
-            if (!code) {
-                this.discountModal.voucherError = 'Silakan ketik kode voucher.';
-                return;
-            }
-            this.discountModal.voucherLoading = true;
-            this.discountModal.voucherError = '';
-            try {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch('{{ route('admin.pos.vouchers.validate') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token || ''
-                    },
-                    body: JSON.stringify({
-                        code: code,
-                        subtotal: this.subtotal
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    this.discount = {
-                        type: data.voucher.discount_type,
-                        value: Number(data.voucher.discount_value),
-                        amount: Number(data.discount_amount),
-                        reason: data.voucher.name,
-                        code: data.voucher.code,
-                        maxDiscount: data.voucher.max_discount
-                    };
-                    this.discountModal.show = false;
-                    this.discountModal.voucherCode = '';
-                    this.notify(`Voucher "${data.voucher.code}" berhasil diterapkan!`, 'success');
-                } else {
-                    this.discountModal.voucherError = data.message || 'Kode voucher tidak valid.';
-                }
-            } catch (e) {
-                this.discountModal.voucherError = 'Gagal memeriksa voucher. Silakan coba lagi.';
-            } finally {
-                this.discountModal.voucherLoading = false;
-            }
-        },
-        async saveNewPosDiscountPreset() {
-            const name = (this.discountModal.newPresetName || '').trim();
-            const val = Number(this.discountModal.newPresetValue);
-            const type = this.discountModal.newPresetType || 'percentage';
-            if (!name) {
-                this.notify('Nama shortcut wajib diisi', 'error');
-                return;
-            }
-            if (isNaN(val) || val <= 0) {
-                this.notify('Nilai diskon harus lebih dari 0', 'error');
-                return;
-            }
-            if (type === 'percentage' && val > 100) {
-                this.notify('Persentase maksimal 100%', 'error');
-                return;
-            }
-
-            this.discountModal.isSavingPreset = true;
-            try {
-                const currentPresets = Array.isArray(this.discountSettings?.presets) ? [...this.discountSettings.presets] : [];
-                currentPresets.push({
-                    id: 'pos_p_' + Date.now(),
-                    name: name,
-                    type: type,
-                    value: val
-                });
-
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch('{{ route('admin.pos.discount-settings.save') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token || ''
-                    },
-                    body: JSON.stringify({
-                        presets: currentPresets
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    this.discountSettings.presets = data.discount_settings.presets;
-                    this.discountModal.newPresetName = '';
-                    this.discountModal.newPresetValue = '';
-                    this.notify('Shortcut diskon baru berhasil disimpan!', 'success');
-                } else {
-                    this.notify(data.message || 'Gagal menyimpan shortcut', 'error');
-                }
-            } catch (err) {
-                this.notify('Koneksi gagal saat menyimpan shortcut', 'error');
-            } finally {
-                this.discountModal.isSavingPreset = false;
-            }
-        },
-
-        async deletePosDiscountPreset(index) {
-            if (!confirm('Hapus shortcut diskon ini?')) return;
-            const currentPresets = Array.isArray(this.discountSettings?.presets) ? [...this.discountSettings.presets] : [];
-            currentPresets.splice(index, 1);
-
-            try {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch('{{ route('admin.pos.discount-settings.save') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token || ''
-                    },
-                    body: JSON.stringify({
-                        presets: currentPresets
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    this.discountSettings.presets = data.discount_settings.presets;
-                    this.notify('Shortcut diskon berhasil dihapus!', 'success');
-                }
-            } catch (err) {
-                this.notify('Gagal menghapus shortcut', 'error');
-            }
-        },
-
-        removeDiscount() {
-            this.discount = {
-                type: null,
-                value: 0,
-                amount: 0,
-                reason: '',
-                code: null,
-                maxDiscount: null
-            };
-            this.notify('Diskon / voucher dihapus', 'info');
-        },
-
-        // ── Open Bill (Hold / Recall) ─────────────────────
-        confirmOpenBill() {
-            if (this.cart.length === 0) {
-                this.notify('Keranjang belanja masih kosong', 'error');
-                return;
-            }
-            this.openBillConfirmModal.show = true;
-        },
-
-        closeOpenBillSuccessModal() {
-            this.openBillSuccessModal.show = false;
-            this.openBillConfirmModal.show = false;
-        },
-
-        async executeHoldCart() {
-            this.openBillConfirmModal.show = false;
-            await this.holdCart();
-        },
-
-        async holdCart() {
-            if (this.cart.length === 0) return;
-            this.paymentPending = true;
-            const payload = {
-                items: this.cartPayload(),
-                table: this.fulfillmentType === 'DINE_IN' ? (this.selectedTable || null) : null,
-                fulfillment_type: this.fulfillmentType || 'DINE_IN',
-                customer_name: (this.customerName || '').trim() || null,
-                recalled_order_id: this.recalledOrderId || null,
-                voucher_code: this.discount.code || null,
-                discount_type: this.discount.type || null,
-                discount_value: this.discount.value || 0,
-                discount_amount: this.discountAmount,
-                discount_reason: this.discount.reason || null,
-            };
-            try {
-                const res = await this.post('{{ route('admin.pos.orders.hold') }}', payload);
-                if (res.success) {
-                    if (res.updated) {
-                        this.heldOrders = this.heldOrders.map(o => o.id === res.order_id ? {
-                            id: res.order_id,
-                            total: res.total,
-                            customer_name: res.customer_name,
-                            table: res.table,
-                            time: res.time,
-                            items_count: res.items_count,
-                        } : o);
-                        this.notify(`Open Bill #${res.order_id} (${res.table}) berhasil diperbarui!`, 'success');
-                    } else {
-                        this.heldOrders.unshift({
-                            id: res.order_id,
-                            total: res.total,
-                            customer_name: res.customer_name,
-                            table: res.table,
-                            time: res.time,
-                            items_count: res.items_count,
-                        });
-                        this.notify(`Open Bill #${res.order_id} (${res.table}) berhasil disimpan!`, 'success');
-                    }
-
-                    this.openBillSuccessModal = {
-                        show: true,
-                        orderId: res.order_id,
-                        table: res.table,
-                        total: res.total,
-                        updated: Boolean(res.updated),
-                    };
-
-                    this.recalledOrderId = null;
-                    this.clearCart();
-                }
-            } catch (e) { this.notify(e.message || 'Gagal menyimpan Open Bill', 'error'); }
-            finally { this.paymentPending = false; }
-        },
-
-        printKitchenTicket(orderId) {
-            if (!orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=kitchen`);
-        },
-
-        printTempBill(orderId) {
-            if (!orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=customer`);
-        },
-
-        async cancelHeldBill(orderId) {
-            if (!confirm(`Batalkan Open Bill #${orderId}?`)) return;
-            try {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await window.oqariFetch(`/admin/pos/orders/${orderId}/hold`, {
-                    method: 'DELETE',
-                    headers: {
-                        'X-CSRF-TOKEN': token || '',
-                        'Accept': 'application/json',
-                    }
-                }).then(r => r.json());
-
-                if (res.success) {
-                    this.heldOrders = this.heldOrders.filter(o => o.id !== orderId);
-                    if (this.recalledOrderId === orderId) {
-                        this.recalledOrderId = null;
-                        this.clearCart();
-                    }
-                    this.notify('Open Bill berhasil dibatalkan', 'success');
-                } else {
-                    this.notify(res.error || 'Gagal membatalkan Open Bill', 'error');
-                }
-            } catch (e) {
-                this.notify('Gagal membatalkan Open Bill', 'error');
-            }
-        },
-
-        async recallOrder(orderId) {
-            try {
-                const res = await this.post(`/admin/pos/orders/${orderId}/recall`, {});
-                if (res.success) {
-                    this.clearCart();
-                    this.customerName = res.order.customer_name || '';
-                    this.selectedTable = res.order.table || '';
-                    this.fulfillmentType = res.order.fulfillment_type || 'DINE_IN';
-                    if (res.order.discount_amount > 0 || res.order.voucher_code) {
-                        this.discount = {
-                            type: null,
-                            value: 0,
-                            amount: Number(res.order.discount_amount || 0),
-                            reason: res.order.discount_reason || '',
-                            code: res.order.voucher_code || null,
-                            maxDiscount: null
-                        };
-                    }
-                    res.order.items.forEach(i => {
-                        this.cart.push({
-                            id: i.id, name: i.name,
-                            image: i.image || null,
-                            variant_id: i.variant_id, variant: i.variant,
-                            modifiers: Array.isArray(i.modifiers) ? i.modifiers : [], notes: i.notes || '',
-                            showNotes: Boolean(i.notes),
-                            qty: i.qty, price: i.price, subtotal: i.subtotal,
-                            serving_type: i.serving_type || 'DINE_IN',
-                        });
-                    });
-                    this.recalledOrderId = orderId;
-                    this.heldOrders = this.heldOrders.filter(o => o.id !== orderId);
-                    this.notify(`Open Bill #${orderId} (${res.order.table || 'Walk-in'}) dibuka`, 'success');
-                }
-            } catch (e) { this.notify('Gagal recall order', 'error'); }
-        },
-
-        // ── Payment ───────────────────────────
-        formatCashInput(e) {
-            const input = e.target;
-            const oldVal = input.value;
-            const oldCursor = input.selectionStart || 0;
-            const digitsBefore = oldVal.slice(0, oldCursor).replace(/\D/g, '').length;
-            const clean = oldVal.replace(/\D/g, '');
-            const num = clean ? parseInt(clean, 10) : 0;
-            this.paymentModal.amountPaid = clean ? num : '';
-            const formatted = num > 0 ? num.toLocaleString('id-ID') : '';
-            input.value = formatted;
-            let newCursor = 0, count = 0;
-            for (let i = 0; i < formatted.length; i++) {
-                if (/\d/.test(formatted[i])) count++;
-                if (count === digitsBefore) { newCursor = i + 1; break; }
-            }
-            if (count < digitsBefore) newCursor = formatted.length;
-            input.setSelectionRange(newCursor, newCursor);
-        },
-        formatDiscountInput(e) {
-            const input = e.target;
-            if (this.discountModal.manualType === 'percentage') {
-                const clean = input.value.replace(/[^\d.]/g, '');
-                let num = clean ? parseFloat(clean) : 0;
-                if (num > 100) num = 100;
-                this.discountModal.manualValue = clean ? num : '';
-                input.value = this.discountModal.manualValue;
-            } else {
-                const oldVal = input.value;
-                const oldCursor = input.selectionStart || 0;
-                const digitsBefore = oldVal.slice(0, oldCursor).replace(/\D/g, '').length;
-                const clean = oldVal.replace(/\D/g, '');
-                const num = clean ? parseInt(clean, 10) : 0;
-                this.discountModal.manualValue = clean ? Math.min(num, this.subtotal) : '';
-                const formatted = this.discountModal.manualValue ? Number(this.discountModal.manualValue).toLocaleString('id-ID') : '';
-                input.value = formatted;
-                let newCursor = 0, count = 0;
-                for (let i = 0; i < formatted.length; i++) {
-                    if (/\d/.test(formatted[i])) count++;
-                    if (count === digitsBefore) { newCursor = i + 1; break; }
-                }
-                if (count < digitsBefore) newCursor = formatted.length;
-                input.setSelectionRange(newCursor, newCursor);
-            }
-        },
-        openPayment() {
-            if (this.cart.length === 0) return;
-            this.paymentModal = {
-                show: true,
-                method: 'CASH',
-                amountPaid: this.grandTotal,
-                fulfillment: this.fulfillmentType || 'DINE_IN'
-            };
-        },
-        canPay() {
-            if (this.paymentModal.method === 'CASH') return Number(this.paymentModal.amountPaid) >= this.grandTotal;
-            return true;
-        },
-        async confirmPayment() {
-            if (this.paymentPending || !this.canPay()) return;
-            this.paymentPending = true;
-            this.checkoutRequestId ??= window.newRequestId();
-            const amountPaid = this.paymentModal.method === 'CASH' ? Number(this.paymentModal.amountPaid) : this.grandTotal;
-            const payload = {
-                request_id: this.checkoutRequestId,
-                recalled_order_id: this.recalledOrderId,
-                items: this.cartPayload(),
-                payment_method: this.paymentModal.method,
-                amount_paid: amountPaid,
-                fulfillment_type: this.paymentModal.fulfillment,
-                customer_name: (this.customerName || '').trim() || null,
-                table: this.paymentModal.fulfillment === 'DINE_IN' ? (this.selectedTable || null) : null,
-                voucher_code: this.discount.code || null,
-                discount_type: this.discount.type || null,
-                discount_value: this.discount.value || 0,
-                discount_amount: this.discountAmount,
-                discount_reason: this.discount.reason || null,
-            };
-            try {
-                const res = await this.post('{{ route('admin.pos.orders.submit') }}', payload);
-                if (res.success) {
-                    this.recordCustomerPayment(res, amountPaid);
-                    this.paymentModal.show = false;
-                    this.successScreen = { show: true, total: res.total, change: res.change ?? 0, orderId: res.order_id };
-                    this.fetchIncoming();
-                }
-            } catch (e) { this.notify(e.message || 'Gagal memproses pembayaran', 'error'); }
-            finally { this.paymentPending = false; }
-        },
-
-        // ── Success / New Order ───────────────
-        printReceipt(type = 'customer') {
-            if (!this.successScreen.orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=${type}`);
-        },
-        printAll() {
-            if (!this.successScreen.orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=customer`);
-            setTimeout(() => {
-                this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen`);
-            }, 800);
-        },
-        printReceiptSilently(url) {
-            let iframe = document.getElementById('receipt-print-iframe');
-            if (!iframe) {
-                iframe = document.createElement('iframe');
-                iframe.id = 'receipt-print-iframe';
-                iframe.style.position = 'fixed';
-                iframe.style.right = '0';
-                iframe.style.bottom = '0';
-                iframe.style.width = '1px';
-                iframe.style.height = '1px';
-                iframe.style.opacity = '0.01';
-                iframe.style.border = '0';
-                iframe.style.pointerEvents = 'none';
-                iframe.style.zIndex = '-9999';
-                document.body.appendChild(iframe);
-            }
-            iframe.src = window.oqariBranchUrl(url);
-        },
-        newOrder() {
-            this.successScreen = { show: false, total: 0, change: 0, orderId: null };
-            this.clearCart();
-        },
-
-        // ── Keyboard Shortcuts ────────────────
-        handleKey(e) {
-            if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
-            if (this.openBillConfirmModal.show) {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    this.executeHoldCart();
-                    return;
-                }
-                if (e.key === 'Escape') {
-                    e.preventDefault();
-                    this.openBillConfirmModal.show = false;
-                    return;
-                }
-            }
-            if (this.successScreen.show && (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ')) {
-                e.preventDefault();
-                this.newOrder();
-                return;
-            }
-            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-                e.preventDefault();
-                this.$refs.searchInput?.focus();
-                return;
-            }
-            switch (e.key) {
-                case 'F1': e.preventDefault(); this.$refs.searchInput?.focus(); break;
-                case 'F2': e.preventDefault(); this.confirmOpenBill(); break;
-                case 'F3': e.preventDefault(); if (this.cart.length > 0 && this.discountSettings?.is_enabled) this.openDiscountModal(); break;
-                case 'F4': e.preventDefault(); if (this.cart.length > 0) this.openPayment(); break;
-                case 'F5': e.preventDefault(); if (this.paymentModal.show) { this.paymentModal.method='CASH'; this.$nextTick(() => this.$refs.cashInput?.focus()); } break;
-                case 'F6': e.preventDefault(); if (this.paymentModal.show) this.paymentModal.method='QRIS'; break;
-                case 'F7': e.preventDefault(); if (this.successScreen.show) this.printReceipt('customer'); break;
-                case 'F8': e.preventDefault(); if (this.successScreen.show) this.printReceipt('kitchen'); break;
-                case 'Escape': this.modifierModal.show = false; this.paymentModal.show = false; this.openBillConfirmModal.show = false; this.openBillSuccessModal.show = false; this.discountModal.show = false; this.deliveryConfirmModal.show = false; break;
-            }
-        },
-
-        // ── Helpers ───────────────────────────
-        cartPayload() {
-            return this.cart.map(i => ({
-                id: i.id, qty: i.qty,
-                variant_id: i.variant_id,
-                modifiers: (i.modifiers ?? []).map(m => typeof m === 'object' && m !== null ? m.id : parseInt(m)).filter(m => !isNaN(m) && m > 0),
-                notes: (i.notes || '').trim() || null,
-                serving_type: i.serving_type || 'DINE_IN',
-            }));
-        },
-        async post(url, data) {
-            const res = await window.oqariFetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-                body: JSON.stringify(data),
-            });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.errors ? Object.values(json.errors).flat().join(' ') : json.message || 'Permintaan gagal. Silakan coba lagi.');
-            return json;
-        },
-        async submitTableSetup() {
-            if (!this.tableSetupModal.name) return;
-            this.tableSetupModal.loading = true;
-            try {
-                const res = await window.oqariFetch('/admin/api/table', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ name: this.tableSetupModal.name })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    this.tablesCount++;
-                    const select = document.getElementById('pos-table-select');
-                    if (select) {
-                        const opt = document.createElement('option');
-                        opt.value = this.tableSetupModal.name;
-                        opt.textContent = this.tableSetupModal.name;
-                        select.appendChild(opt);
-                    }
-                    this.selectedTable = this.tableSetupModal.name;
-                    this.tableSetupModal.show = false;
-                    this.tableSetupModal.name = '';
-                    this.notify('Meja berhasil dibuat!', 'success');
-                } else {
-                    this.notify(data.message || 'Gagal membuat meja', 'error');
-                }
-            } catch (e) {
-                this.notify('Terjadi kesalahan jaringan', 'error');
-            } finally {
-                this.tableSetupModal.loading = false;
-            }
-        },
-
-        formatRp(n) { return Number(n ?? 0).toLocaleString('id-ID'); },
-        notify(msg, type = 'success') {
-            if (this.toast.timeout) clearTimeout(this.toast.timeout);
-            this.toast.message = msg;
-            this.toast.type = type;
-            this.toast.show = true;
-            this.toast.timeout = setTimeout(() => {
-                this.toast.show = false;
-            }, 3500);
-        },
-    };
-}
+window.POS_INITIAL_DATA = {
+    shopId: {{ (int) $shop->id }},
+    branchId: {{ app(\App\Services\BranchContext::class)->id((int) $shop->id) ?? 'null' }},
+    shopInfo: {{ Illuminate\Support\Js::from([
+        'name' => $shop->name,
+        'address' => $shop->address,
+        'receipt_footer' => $shop->receipt_footer,
+    ]) }},
+    heldOrders: {{ Illuminate\Support\Js::from($heldOrderSummaries) }} || [],
+    activeOrders: {{ Illuminate\Support\Js::from($activeQueueOrders ?? []) }} || [],
+    discountSettings: {{ Illuminate\Support\Js::from($shop->discount_settings ?? [
+        'is_enabled' => true,
+        'allow_custom' => true,
+        'presets' => [
+            ['id' => 'p1', 'name' => '5%', 'type' => 'percentage', 'value' => 5],
+            ['id' => 'p2', 'name' => '10%', 'type' => 'percentage', 'value' => 10],
+            ['id' => 'p3', 'name' => '15%', 'type' => 'percentage', 'value' => 15],
+            ['id' => 'p4', 'name' => '20%', 'type' => 'percentage', 'value' => 20],
+            ['id' => 'p5', 'name' => 'Rp 5.000', 'type' => 'fixed', 'value' => 5000],
+            ['id' => 'p6', 'name' => 'Rp 10.000', 'type' => 'fixed', 'value' => 10000],
+        ],
+    ]) }},
+    tablesCount: {{ $tables->count() }} || 0,
+    salesModes: @json($shop->sales_modes ?? ['DINE_IN', 'TAKEAWAY', 'DELIVERY']),
+    canManagePayments: @js(auth()->user()?->can('manage-payments') ?? false),
+    staticQrisReady: @js((bool) $staticQrisReady),
+    routes: {
+        ordersIndex: '{{ route('admin.orders.index') }}',
+        validateVoucher: '{{ route('admin.pos.vouchers.validate') }}',
+        saveDiscountSettings: '{{ route('admin.pos.discount-settings.save') }}',
+        holdOrder: '{{ route('admin.pos.orders.hold') }}',
+        submitOrder: '{{ route('admin.pos.orders.submit') }}',
+        syncOfflineOrder: '{{ route('admin.pos.orders.sync-offline') }}',
+    },
+};
 </script>
 
 {{-- ═══════════════════════════════════════════════════════════ --}}

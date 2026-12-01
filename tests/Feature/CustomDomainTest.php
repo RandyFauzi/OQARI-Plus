@@ -259,4 +259,20 @@ class CustomDomainTest extends TestCase
 
         $this->assertDatabaseMissing('shop_domains', ['id' => $verified->id]);
     }
+
+    public function test_verification_challenge_endpoint_serves_hmac_for_registered_domain_and_blocks_unknown_host(): void
+    {
+        config(['custom_domains.enabled' => true]);
+
+        $shop = Shop::factory()->create();
+        $service = app(CustomDomainService::class);
+        $record = $service->register($shop, 'pending.kopicustom.test');
+
+        $this->get('http://pending.kopicustom.test/.well-known/oqari-domain-verification')
+            ->assertOk()
+            ->assertSee($service->verificationChallenge($record), false);
+
+        $this->get('http://unregistered.kopicustom.test/.well-known/oqari-domain-verification')
+            ->assertNotFound();
+    }
 }

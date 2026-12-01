@@ -1,20 +1,39 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 
+const source = fs.readFileSync(path.join(__dirname, '../../resources/js/admin/dashboard-app.js'), 'utf8')
+    .replace(/^\s*export\s+function\s+createDashboardApp/m, 'function createDashboardApp');
+
 function dashboard(permissions) {
-    const source = fs.readFileSync('resources/views/Admin/Dashboard/dashboard.blade.php', 'utf8');
-    const start = source.indexOf("document.addEventListener('alpine:init'");
-    const end = source.indexOf('</script>', start);
     let factory;
     const context = {
-        window: { OQARI_THEME: { primaryOptions: [], primary: '#641d35' }, INITIAL_DATA: { permissions, pages: permissions.includes('manage-inventory') ? [{id:'inventory', name:'Bahan & Stok', url:'/admin/inventory'}] : [], user: {}, categories: [], shop: {} }, location: { search: '' }, innerWidth: 1200 },
-        document: { addEventListener: (event, callback) => callback() },
+        window: {
+            OQARI_THEME: { primaryOptions: [], primary: '#641d35' },
+            INITIAL_DATA: {
+                permissions,
+                pages: permissions.includes('manage-inventory') ? [{ id: 'inventory', name: 'Bahan & Stok', url: '/admin/inventory' }] : [],
+                user: {},
+                categories: [],
+                shop: {},
+                stockUnits: {},
+                shiftDefaults: {},
+                routes: {},
+            },
+            location: { search: '' },
+            innerWidth: 1200,
+        },
+        document: {
+            addEventListener: (event, callback) => callback(),
+            querySelector: () => null,
+        },
         Alpine: { data: (name, callback) => { factory = callback; } },
-        localStorage: { getItem: () => null }, URLSearchParams,
+        localStorage: { getItem: () => null },
+        URLSearchParams,
     };
-    vm.runInNewContext(source.slice(start, end).replace(/\{\{[\s\S]*?\}\}/g, '{}'), context);
+    vm.runInNewContext(source, context);
     return factory();
 }
 

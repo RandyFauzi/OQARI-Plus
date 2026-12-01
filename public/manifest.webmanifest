@@ -1,0 +1,17 @@
+{
+    "name": "OQARI POS Kasir",
+    "short_name": "OQARI POS",
+    "description": "Sistem Kasir POS Coffee Shop & F&B dengan dukungan mode offline.",
+    "start_url": "/admin/pos",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#df5826",
+    "icons": [
+        {
+            "src": "/logo-oqari.webp",
+            "sizes": "192x192",
+            "type": "image/webp"
+        }
+    ]
+}

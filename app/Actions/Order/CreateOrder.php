@@ -6,9 +6,9 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Shop;
 use App\Models\Table;
+use App\Services\SchemaCompatibility;
 use Exception;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Persists a resolved cart (from CalculateCart + ApplyDiscount) as a new Order.
@@ -61,10 +61,11 @@ class CreateOrder
 
             // 4. Bulk-insert order items
             $now = now();
-            $hasPriceColumn = Schema::hasColumn('order_items', 'price');
-            $hasServingTypeColumn = Schema::hasColumn('order_items', 'serving_type');
-            $hasBatchNoColumn = Schema::hasColumn('order_items', 'batch_no');
-            $hasStatusColumn = Schema::hasColumn('order_items', 'status');
+            $schema = app(SchemaCompatibility::class);
+            $hasPriceColumn = $schema->hasColumn('order_items', 'price');
+            $hasServingTypeColumn = $schema->hasColumn('order_items', 'serving_type');
+            $hasBatchNoColumn = $schema->hasColumn('order_items', 'batch_no');
+            $hasStatusColumn = $schema->hasColumn('order_items', 'status');
             $rows = array_map(function ($item) use ($order, $now, $hasPriceColumn, $hasServingTypeColumn, $hasBatchNoColumn, $hasStatusColumn) {
                 $row = array_merge($item, [
                     'order_id' => $order->id,

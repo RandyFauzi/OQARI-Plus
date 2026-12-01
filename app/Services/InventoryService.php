@@ -88,16 +88,19 @@ class InventoryService
         ]);
     }
 
-    public function deductStockForOrder(Order $order, ?int $batchNo = null): void
+    /**
+     * @return list<string> Material names that went negative when $allowNegativeStock is enabled.
+     */
+    public function deductStockForOrder(Order $order, ?int $batchNo = null, bool $allowNegativeStock = false): array
     {
-        DB::transaction(function () use ($order, $batchNo): void {
+        return DB::transaction(function () use ($order, $batchNo, $allowNegativeStock): array {
             $lockedOrder = Order::where('shop_id', $order->shop_id)->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $items = $lockedOrder->items()->whereNull('stock_posted_at')
                 ->where('status', '!=', 'cancelled')
                 ->when($batchNo !== null, fn ($query) => $query->where('batch_no', $batchNo))
                 ->with('product.recipes')->get();
             if ($items->isEmpty()) {
-                return;
+                return [];
             }
 
             $modifierIds = $items->flatMap(fn ($item) => array_column($item->modifiers ?? [], 'id'))->unique();
@@ -117,23 +120,35 @@ class InventoryService
                 }
             }
 
+            $shortages = [];
             if ($amounts !== []) {
                 $location = $this->location($order->shop_id, InventoryLocation::Outlet, $lockedOrder->branch_id);
                 $materials = RawMaterial::where('shop_id', $order->shop_id)->whereIn('id', array_keys($amounts))
                     ->orderBy('id')->lockForUpdate()->get();
                 if ($materials->count() !== count($amounts)) {
-                    throw ValidationException::withMessages(['items' => 'Bahan resep pesanan tidak tersedia.']);
+                    if (! $allowNegativeStock) {
+                        throw ValidationException::withMessages(['items' => 'Bahan resep pesanan tidak tersedia.']);
+                    }
                 }
                 foreach ($materials as $material) {
                     $used = round($amounts[$material->id], 6);
-                    if ($this->quantity($material, $location) < $used) {
-                        throw ValidationException::withMessages(['items' => 'Stok outlet tidak cukup untuk '.$material->name.'.']);
+                    $available = $this->quantity($material, $location);
+                    if ($available < $used) {
+                        if (! $allowNegativeStock) {
+                            throw ValidationException::withMessages(['items' => 'Stok outlet tidak cukup untuk '.$material->name.'.']);
+                        }
+                        $shortages[] = $material->name;
                     }
-                    $this->move($material, $location, -$used, 'out_order', 'Order', $order->id, "Pesanan #{$order->id}", auth()->id());
+                    $note = $allowNegativeStock
+                        ? "Pesanan Offline #{$order->id}".($available < $used ? ' (selisih stok)' : '')
+                        : "Pesanan #{$order->id}";
+                    $this->move($material, $location, -$used, 'out_order', 'Order', $order->id, $note, auth()->id());
                 }
             }
 
             $lockedOrder->items()->whereKey($items->modelKeys())->update(['stock_posted_at' => now()]);
+
+            return $shortages;
         }, 3);
     }
 

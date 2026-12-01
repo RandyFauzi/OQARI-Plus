@@ -138,11 +138,16 @@ class CustomDomainService
         $pointingMatched = $cnameMatched || $aMatched;
 
         // If behind Hostinger ALIAS/CDN where anycast IPs differ per hostname,
-        // verify whether the domain already reaches this Laravel app (/up).
-        if (! $pointingMatched && $dnsLookup === null && ! empty($aRecords)) {
+        // verify whether the domain reaches this Laravel app via signed challenge (SSRF-safe).
+        if (! $pointingMatched && $dnsLookup === null && ! empty($aRecords) && $this->allPublicIps($aRecords)) {
             try {
-                $probe = Http::withoutVerifying()->connectTimeout(3)->timeout(5)->get("https://{$shopDomain->domain}/up");
-                $pointingMatched = $probe->successful();
+                $expectedChallenge = $this->verificationChallenge($shopDomain);
+                $probe = Http::connectTimeout(3)
+                    ->timeout(5)
+                    ->withoutRedirecting()
+                    ->get("https://{$shopDomain->domain}/.well-known/oqari-domain-verification");
+                $pointingMatched = $probe->successful()
+                    && hash_equals($expectedChallenge, trim($probe->body()));
             } catch (Throwable) {
                 $pointingMatched = false;
             }
@@ -299,5 +304,34 @@ class CustomDomainService
     public function forgetCache(string $domain): void
     {
         Cache::forget('custom_domain:'.$this->normalizeDomain($domain));
+    }
+
+    public function verificationChallenge(ShopDomain $shopDomain): string
+    {
+        return hash_hmac(
+            'sha256',
+            $shopDomain->domain.'|'.$shopDomain->verification_token,
+            (string) config('app.key'),
+        );
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $aRecords
+     */
+    private function allPublicIps(array $aRecords): bool
+    {
+        $hasValidIp = false;
+        foreach ($aRecords as $record) {
+            $ip = (string) ($record['ip'] ?? '');
+            if ($ip === '') {
+                continue;
+            }
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                return false;
+            }
+            $hasValidIp = true;
+        }
+
+        return $hasValidIp;
     }
 }

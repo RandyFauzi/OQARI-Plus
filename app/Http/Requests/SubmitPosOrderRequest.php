@@ -19,6 +19,9 @@ class SubmitPosOrderRequest extends HoldPosOrderRequest
             'payment_method' => ['required', 'in:CASH,QRIS,CARD,OTHER'],
             'amount_paid' => ['required', 'numeric', 'min:0'],
             'fulfillment_type' => ['nullable', 'in:DINE_IN,TAKEAWAY,DELIVERY'],
+            'offline_created_at' => ['nullable', 'date'],
+            'local_receipt_no' => ['nullable', 'string', 'max:32'],
+            'is_offline_sync' => ['nullable', 'boolean'],
         ]);
     }
 }

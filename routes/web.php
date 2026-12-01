@@ -16,8 +16,10 @@ use App\Http\Controllers\Admin\HppCalculatorController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\InventoryControlsController;
 use App\Http\Controllers\Admin\KitchenController;
+use App\Http\Controllers\Admin\LiveOrderManagementController;
 use App\Http\Controllers\Admin\LocationInventoryController;
 use App\Http\Controllers\Admin\McpConnectionController;
+use App\Http\Controllers\Admin\MenuCatalogController;
 use App\Http\Controllers\Admin\ModifierController;
 use App\Http\Controllers\Admin\OnboardingController;
 use App\Http\Controllers\Admin\OwnerDashboardController;
@@ -25,6 +27,7 @@ use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ShiftController;
+use App\Http\Controllers\Admin\ShopSettingsController;
 use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\ProfileController;
@@ -34,6 +37,8 @@ use App\Http\Controllers\SuperAdmin\UserController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Middleware\ResolveBranch;
 use App\Models\Order;
+use App\Models\ShopDomain;
+use App\Services\CustomDomain\CustomDomainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -137,6 +142,7 @@ $operatingRoutes = function (): void {
         Route::get('/admin/pos/customer-kiosk', [PosController::class, 'customerKiosk'])->name('admin.pos.customer-kiosk');
         Route::post('/admin/pos/customer-kiosk/action', [PosController::class, 'customerKioskAction'])->name('admin.pos.customer-kiosk.action');
         Route::post('/admin/pos/orders', [PosController::class, 'submitOrder'])->middleware(['can:manage-payments', 'schema:checkout'])->name('admin.pos.orders.submit');
+        Route::post('/admin/pos/orders/sync-offline', [PosController::class, 'syncOfflineOrder'])->middleware(['can:manage-payments', 'schema:checkout'])->name('admin.pos.orders.sync-offline');
         Route::get('/admin/pos/static-qris', [PosController::class, 'staticQrisOrders'])->middleware(['can:manage-payments', 'schema:checkout,static_qris'])->name('admin.pos.qris.index');
         Route::post('/admin/pos/static-qris/{order}/confirm', [PosController::class, 'confirmStaticQris'])->whereNumber('order')->middleware(['can:manage-payments', 'schema:checkout,static_qris'])->name('admin.pos.qris.confirm');
         Route::post('/admin/pos/orders/hold', [PosController::class, 'holdOrder'])->middleware('schema:checkout')->name('admin.pos.orders.hold');
@@ -148,11 +154,11 @@ $operatingRoutes = function (): void {
         Route::post('/admin/pos/discount-settings', [PosController::class, 'saveDiscountSettings'])->middleware('can:manage-settings')->name('admin.pos.discount-settings.save');
     });
 
-    Route::get('/admin/api/orders/live', [DashboardController::class, 'getLiveOrders'])->middleware(['can:view-orders', 'schema:orders']);
-    Route::post('/admin/api/orders/{order}/status', [DashboardController::class, 'updateOrderStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
-    Route::post('/admin/api/orders/{order}/batch-status', [DashboardController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
-    Route::get('/admin/api/orders/sample/test-print', [DashboardController::class, 'testPrint'])->middleware(['can:manage-settings']);
-    Route::get('/admin/api/orders/{order}/print', [DashboardController::class, 'printOrder'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::get('/admin/api/orders/live', [LiveOrderManagementController::class, 'getLiveOrders'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::post('/admin/api/orders/{order}/status', [LiveOrderManagementController::class, 'updateOrderStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
+    Route::post('/admin/api/orders/{order}/batch-status', [LiveOrderManagementController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
+    Route::get('/admin/api/orders/sample/test-print', [LiveOrderManagementController::class, 'testPrint'])->middleware(['can:manage-settings']);
+    Route::get('/admin/api/orders/{order}/print', [LiveOrderManagementController::class, 'printOrder'])->middleware(['can:view-orders', 'schema:orders']);
 
     // Cash Register / Shift Session
     Route::get('/admin/cash-reconciliation', [CashRegisterController::class, 'index'])->middleware(['can:manage-register', 'schema:register'])->name('admin.register.index');
@@ -169,18 +175,18 @@ $operatingRoutes = function (): void {
 
     // Menu Management
     Route::middleware(['can:manage-menu', 'schema:catalog,inventory,audit'])->group(function () {
-        Route::get('/admin/menu/template/excel', [DashboardController::class, 'downloadMenuExcelTemplate'])->name('admin.menu.template.excel');
-        Route::get('/admin/menu/template/csv', [DashboardController::class, 'downloadMenuCsvTemplate'])->name('admin.menu.template.csv');
-        Route::post('/admin/api/menu/{menu}/toggle', [DashboardController::class, 'toggleMenuStatus']);
-        Route::post('/admin/api/menu/{menu}/toggle-discount', [DashboardController::class, 'toggleMenuDiscount']);
-        Route::post('/admin/api/menu/{menu}/branch-override', [DashboardController::class, 'saveBranchProductOverride'])->name('admin.menu.branch-override.save');
-        Route::delete('/admin/api/menu/{menu}/branch-override', [DashboardController::class, 'resetBranchProductOverride'])->name('admin.menu.branch-override.reset');
-        Route::post('/admin/api/menu/bulk', [DashboardController::class, 'saveMenuBulk']);
-        Route::post('/admin/api/menu', [DashboardController::class, 'saveMenu']);
-        Route::delete('/admin/api/menu/{id}', [DashboardController::class, 'deleteMenu']);
-        Route::post('/admin/api/category', [DashboardController::class, 'saveCategory']);
-        Route::put('/admin/api/category/{id}', [DashboardController::class, 'updateCategory']);
-        Route::delete('/admin/api/category/{id}', [DashboardController::class, 'deleteCategory']);
+        Route::get('/admin/menu/template/excel', [MenuCatalogController::class, 'downloadMenuExcelTemplate'])->name('admin.menu.template.excel');
+        Route::get('/admin/menu/template/csv', [MenuCatalogController::class, 'downloadMenuCsvTemplate'])->name('admin.menu.template.csv');
+        Route::post('/admin/api/menu/{menu}/toggle', [MenuCatalogController::class, 'toggleMenuStatus']);
+        Route::post('/admin/api/menu/{menu}/toggle-discount', [MenuCatalogController::class, 'toggleMenuDiscount']);
+        Route::post('/admin/api/menu/{menu}/branch-override', [MenuCatalogController::class, 'saveBranchProductOverride'])->name('admin.menu.branch-override.save');
+        Route::delete('/admin/api/menu/{menu}/branch-override', [MenuCatalogController::class, 'resetBranchProductOverride'])->name('admin.menu.branch-override.reset');
+        Route::post('/admin/api/menu/bulk', [MenuCatalogController::class, 'saveMenuBulk']);
+        Route::post('/admin/api/menu', [MenuCatalogController::class, 'saveMenu']);
+        Route::delete('/admin/api/menu/{id}', [MenuCatalogController::class, 'deleteMenu']);
+        Route::post('/admin/api/category', [MenuCatalogController::class, 'saveCategory']);
+        Route::put('/admin/api/category/{id}', [MenuCatalogController::class, 'updateCategory']);
+        Route::delete('/admin/api/category/{id}', [MenuCatalogController::class, 'deleteCategory']);
 
         // Add-ons / Modifiers Management
         Route::get('/admin/api/addons', [ModifierController::class, 'index'])->name('admin.addons.api.index');
@@ -252,15 +258,15 @@ $operatingRoutes = function (): void {
     Route::get('/admin/api/dashboard/orders', [OrderApiController::class, 'index'])->middleware(['can:view-orders', 'schema:orders']);
     Route::get('/admin/api/dashboard/products', [ProductApiController::class, 'index'])->middleware(['can:manage-menu', 'schema:catalog']);
     Route::get('/admin/api/dashboard/analytics', [AnalyticsApiController::class, 'index'])->middleware(['can:view-reports', 'schema:analytics']);
-    Route::post('/admin/api/table', [DashboardController::class, 'saveTable'])->middleware(['can:manage-branch-tables', 'schema:settings']);
-    Route::put('/admin/api/table', [DashboardController::class, 'updateTableQR'])->middleware(['can:manage-branch-tables', 'schema:settings']);
+    Route::post('/admin/api/table', [ShopSettingsController::class, 'saveTable'])->middleware(['can:manage-branch-tables', 'schema:settings']);
+    Route::put('/admin/api/table', [ShopSettingsController::class, 'updateTableQR'])->middleware(['can:manage-branch-tables', 'schema:settings']);
 
     // Settings
     Route::middleware(['can:manage-settings', 'schema:settings'])->group(function () {
 
-        Route::post('/admin/api/settings', [DashboardController::class, 'saveSettings'])->name('admin.settings.save');
-        Route::post('/admin/api/settings/reset-branch', [DashboardController::class, 'resetBranchSettings'])->name('admin.settings.reset-branch');
-        Route::post('/admin/api/operating-hours', [DashboardController::class, 'saveOperatingHours'])->name('admin.operating-hours.save');
+        Route::post('/admin/api/settings', [ShopSettingsController::class, 'saveSettings'])->name('admin.settings.save');
+        Route::post('/admin/api/settings/reset-branch', [ShopSettingsController::class, 'resetBranchSettings'])->name('admin.settings.reset-branch');
+        Route::post('/admin/api/operating-hours', [ShopSettingsController::class, 'saveOperatingHours'])->name('admin.operating-hours.save');
     });
 
     // Voucher & Promotion Viewing (all authorized staff can view active list & validate)
@@ -366,25 +372,37 @@ Route::middleware(['auth', 'superadmin', 'schema:platform'])->prefix('superadmin
 Route::get('/receipt/{order}', [ReceiptController::class, 'show'])->middleware('schema:orders')->name('receipt.web');
 Route::get('/receipt/{order}/pdf', [ReceiptController::class, 'downloadPdf'])->middleware('schema:orders')->name('receipt.pdf');
 
+// Custom Domain Verification Challenge (SSRF-safe HMAC proof)
+Route::get('/.well-known/oqari-domain-verification', function (Request $request, CustomDomainService $domains) {
+    $host = $domains->normalizeDomain($request->getHost());
+    $record = ShopDomain::query()->where('domain', $host)->first();
+    abort_unless($record, 404);
+
+    return response($domains->verificationChallenge($record), 200, [
+        'Content-Type' => 'text/plain; charset=utf-8',
+        'Cache-Control' => 'no-store',
+    ]);
+})->middleware('throttle:30,1')->name('custom-domain.verification-challenge');
+
 // Custom Domain Storefront (resolved by ResolveCustomDomain middleware)
 Route::get('/menu', [ShopController::class, 'showCustomDomain'])->name('custom-domain.menu');
 Route::get('/cart', [ShopController::class, 'cartCustomDomain'])->name('custom-domain.cart');
 Route::get('/tracking', [ShopController::class, 'trackingCustomDomain'])->name('custom-domain.tracking');
-Route::post('/voucher/validate', [ShopController::class, 'validateVoucherCustomDomain'])->middleware('schema:checkout')->name('custom-domain.voucher.validate');
-Route::post('/order', [ShopController::class, 'submitOrderCustomDomain'])->middleware('schema:checkout')->name('custom-domain.order.submit');
+Route::post('/voucher/validate', [ShopController::class, 'validateVoucherCustomDomain'])->middleware(['throttle:30,1', 'schema:checkout'])->name('custom-domain.voucher.validate');
+Route::post('/order', [ShopController::class, 'submitOrderCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.order.submit');
 
 Route::get('/menu/{branchSlug}', [ShopController::class, 'showBranchCustomDomain'])->middleware('schema:catalog')->name('custom-domain.branch.menu');
 Route::get('/menu/{branchSlug}/cart', [ShopController::class, 'cartBranchCustomDomain'])->name('custom-domain.branch.cart');
 Route::get('/menu/{branchSlug}/tracking', [ShopController::class, 'trackingBranchCustomDomain'])->name('custom-domain.branch.tracking');
-Route::post('/menu/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranchCustomDomain'])->middleware('schema:checkout')->name('custom-domain.branch.voucher.validate');
-Route::post('/menu/{branchSlug}/order', [ShopController::class, 'submitOrderBranchCustomDomain'])->middleware('schema:checkout')->name('custom-domain.branch.order.submit');
+Route::post('/menu/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranchCustomDomain'])->middleware(['throttle:30,1', 'schema:checkout'])->name('custom-domain.branch.voucher.validate');
+Route::post('/menu/{branchSlug}/order', [ShopController::class, 'submitOrderBranchCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.branch.order.submit');
 
 // Public Customer Menu
 Route::get('/{slug}', [ShopController::class, 'show'])->middleware('schema:catalog')->name('shop.menu');
 Route::get('/{slug}/cart', [ShopController::class, 'cart'])->name('shop.cart');
 Route::get('/{slug}/tracking', [ShopController::class, 'tracking'])->name('shop.tracking');
-Route::post('/{slug}/voucher/validate', [ShopController::class, 'validateVoucher'])->middleware('schema:checkout')->name('shop.voucher.validate');
-Route::post('/{slug}/order', [ShopController::class, 'submitOrder'])->middleware('schema:checkout')->name('shop.order.submit');
+Route::post('/{slug}/voucher/validate', [ShopController::class, 'validateVoucher'])->middleware(['throttle:30,1', 'schema:checkout'])->name('shop.voucher.validate');
+Route::post('/{slug}/order', [ShopController::class, 'submitOrder'])->middleware(['throttle:20,1', 'schema:checkout'])->name('shop.order.submit');
 
 // Branch-scoped Public Customer Menu
 Route::get('/{slug}/{branchSlug}', [ShopController::class, 'showBranch'])
@@ -393,5 +411,5 @@ Route::get('/{slug}/{branchSlug}', [ShopController::class, 'showBranch'])
     ->name('shop.branch.menu');
 Route::get('/{slug}/{branchSlug}/cart', [ShopController::class, 'cartBranch'])->name('shop.branch.cart');
 Route::get('/{slug}/{branchSlug}/tracking', [ShopController::class, 'trackingBranch'])->name('shop.branch.tracking');
-Route::post('/{slug}/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranch'])->middleware('schema:checkout')->name('shop.branch.voucher.validate');
-Route::post('/{slug}/{branchSlug}/order', [ShopController::class, 'submitOrderBranch'])->middleware('schema:checkout')->name('shop.branch.order.submit');
+Route::post('/{slug}/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranch'])->middleware(['throttle:30,1', 'schema:checkout'])->name('shop.branch.voucher.validate');
+Route::post('/{slug}/{branchSlug}/order', [ShopController::class, 'submitOrderBranch'])->middleware(['throttle:20,1', 'schema:checkout'])->name('shop.branch.order.submit');

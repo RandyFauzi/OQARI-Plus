@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('saas_invoices')) {
+            return;
+        }
+
         Schema::create('saas_invoices', function (Blueprint $table): void {
             $table->id();
             $table->string('invoice_number', 64)->unique();

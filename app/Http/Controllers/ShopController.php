@@ -21,8 +21,10 @@ use App\Services\SchemaCompatibility;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ShopController extends Controller
 {
@@ -198,36 +200,40 @@ class ShopController extends Controller
             ->get();
 
         $validCategoryIds = $categories->pluck('id')->all();
-
-        // Data reconciliation: ensure orphaned products from categories deleted in DB are cleaned up
-        if (empty($validCategoryIds)) {
-            Product::where('shop_id', $shop->id)
-                ->where(function ($q): void {
-                    $q->whereNotNull('category_id')->orWhereNotNull('category_name');
-                })
-                ->update(['category_id' => null, 'category_name' => null]);
-        } else {
-            Product::where('shop_id', $shop->id)
-                ->whereNotNull('category_id')
-                ->whereNotIn('category_id', $validCategoryIds)
-                ->update(['category_id' => null, 'category_name' => null]);
-
-            Product::where('shop_id', $shop->id)
-                ->whereNull('category_id')
-                ->whereNotNull('category_name')
-                ->whereNotIn('category_name', $categories->pluck('name')->all())
-                ->update(['category_name' => null]);
-        }
+        $validCategoryNames = $categories->pluck('name')->all();
 
         $menuItems = Product::where('shop_id', $shop->id)
             ->with(['category', 'variants', 'modifierGroups.modifiers'])
-            ->get()
-            ->each(function ($product) use ($validCategoryIds): void {
-                if (! $product->category || ! in_array($product->category_id, $validCategoryIds, true)) {
-                    $product->category_id = null;
-                    $product->category_name = null;
-                }
-            });
+            ->get();
+
+        $orphanedCategoryProductIds = [];
+        $orphanedNameOnlyProductIds = [];
+
+        $menuItems->each(function (Product $product) use ($validCategoryIds, $validCategoryNames, &$orphanedCategoryProductIds, &$orphanedNameOnlyProductIds): void {
+            if ($product->category_id !== null && ! in_array($product->category_id, $validCategoryIds, true)) {
+                $orphanedCategoryProductIds[] = $product->id;
+                $product->category_id = null;
+                $product->category_name = null;
+            } elseif ($product->category_id === null && $product->category_name !== null && ! in_array($product->category_name, $validCategoryNames, true)) {
+                $orphanedNameOnlyProductIds[] = $product->id;
+                $product->category_name = null;
+            } elseif (! $product->category) {
+                $product->category_id = null;
+                $product->category_name = null;
+            }
+        });
+
+        if ($orphanedCategoryProductIds !== []) {
+            Product::where('shop_id', $shop->id)
+                ->whereIn('id', $orphanedCategoryProductIds)
+                ->update(['category_id' => null, 'category_name' => null]);
+        }
+
+        if ($orphanedNameOnlyProductIds !== []) {
+            Product::where('shop_id', $shop->id)
+                ->whereIn('id', $orphanedNameOnlyProductIds)
+                ->update(['category_name' => null]);
+        }
 
         $table = null;
         $tableModel = null;
@@ -376,10 +382,17 @@ class ShopController extends Controller
 
         try {
             $order = $createOrder->execute($shop, $validated, $fulfillmentType);
-        } catch (ValidationException $e) {
+        } catch (ValidationException|HttpExceptionInterface $e) {
             throw $e;
-        } catch (\Exception $e) {
+        } catch (\DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        } catch (\Throwable $e) {
+            Log::error('Public order submission failed', [
+                'shop_id' => $shop->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['success' => false, 'message' => 'Pesanan tidak dapat diproses saat ini. Silakan coba lagi.'], 500);
         }
 
         if ($order->wasRecentlyCreated && ! $order->isAwaitingStaticQrisPayment()) {

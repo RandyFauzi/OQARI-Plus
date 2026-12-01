@@ -67,6 +67,7 @@ class DispatchWarehouseToOutlet
             }
 
             $transfers = [];
+            $createdCount = 0;
             $cleanNotes = filled($notes) ? trim($notes) : null;
 
             foreach ($lines as $line) {
@@ -130,16 +131,19 @@ class DispatchWarehouseToOutlet
                 );
 
                 $transfers[] = $transfer;
+                $createdCount++;
             }
 
-            ActivityLog::create([
-                'shop_id' => $shop->id,
-                'user_id' => $actor->id,
-                'action' => 'warehouse.dispatched_to_outlet',
-                'entity_type' => StockTransfer::class,
-                'entity_id' => $transfers[0]->id ?? null,
-                'description' => 'Mengeluarkan '.count($transfers).' item dari Gudang Utama ke '.$outlet->name.($cleanNotes ? ' ('.$cleanNotes.')' : ''),
-            ]);
+            if ($createdCount > 0) {
+                ActivityLog::create([
+                    'shop_id' => $shop->id,
+                    'user_id' => $actor->id,
+                    'action' => 'warehouse.dispatched_to_outlet',
+                    'entity_type' => StockTransfer::class,
+                    'entity_id' => $transfers[0]->id ?? null,
+                    'description' => 'Mengeluarkan '.$createdCount.' item dari Gudang Utama ke '.$outlet->name.($cleanNotes ? ' ('.$cleanNotes.')' : ''),
+                ]);
+            }
 
             return $transfers;
         }, 3);

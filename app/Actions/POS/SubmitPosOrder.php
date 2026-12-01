@@ -12,8 +12,9 @@ use App\Models\Table;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\InventoryService;
+use App\Services\SchemaCompatibility;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class SubmitPosOrder
@@ -24,6 +25,7 @@ class SubmitPosOrder
         private CreateOrder $createOrder,
         private ProcessPayment $processPayment,
         private InventoryService $inventory,
+        private SchemaCompatibility $schema,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -39,6 +41,7 @@ class SubmitPosOrder
                 return $existingOrder;
             }
 
+            $isOfflineSync = ! empty($data['is_offline_sync']);
             $order = null;
             if (! empty($data['recalled_order_id'])) {
                 $order = Order::where('shop_id', $shop->id)
@@ -54,7 +57,7 @@ class SubmitPosOrder
 
             if ($order && ! $alreadyReleased) {
                 $order->items()->delete();
-                $hasPriceColumn = Schema::hasColumn('order_items', 'price');
+                $hasPriceColumn = $this->schema->hasColumn('order_items', 'price');
                 foreach ($cart['items'] as $item) {
                     if ($hasPriceColumn && ! isset($item['price'])) {
                         $item['price'] = $item['unit_price'] ?? 0;
@@ -89,7 +92,20 @@ class SubmitPosOrder
                 $order = $this->createOrder->execute($shop, $cart, $data);
             }
 
-            $order->update(['checkout_request_id' => $data['request_id']]);
+            $syncAttributes = ['checkout_request_id' => $data['request_id']];
+            if ($isOfflineSync) {
+                if ($this->schema->hasColumn('orders', 'offline_created_at') && ! empty($data['offline_created_at'])) {
+                    $syncAttributes['offline_created_at'] = Carbon::parse($data['offline_created_at'])->utc();
+                }
+                if ($this->schema->hasColumn('orders', 'synced_at')) {
+                    $syncAttributes['synced_at'] = now();
+                }
+                if ($this->schema->hasColumn('orders', 'local_receipt_no') && ! empty($data['local_receipt_no'])) {
+                    $syncAttributes['local_receipt_no'] = $data['local_receipt_no'];
+                }
+            }
+
+            $order->update($syncAttributes);
             $this->processPayment->execute($order, $data['payment_method'], (float) $data['amount_paid']);
             $order->refresh();
 
@@ -101,7 +117,7 @@ class SubmitPosOrder
                     ->increment('used_count');
             }
 
-            $this->inventory->deductStockForOrder($order);
+            $shortages = $this->inventory->deductStockForOrder($order, allowNegativeStock: $isOfflineSync);
             if (! $alreadyReleased) {
                 OrderCreated::dispatch($order);
             }
@@ -113,13 +129,15 @@ class SubmitPosOrder
                     default => ($order->table?->name ? 'Meja '.$order->table->name : 'Dine In'),
                 };
                 $itemsCount = (int) $order->items()->sum('quantity');
+                $prefix = $isOfflineSync ? '[SYNC OFFLINE] ' : '';
+                $shortageNote = $shortages !== [] ? ' [Stok minus: '.implode(', ', $shortages).']' : '';
                 ActivityLog::create([
                     'shop_id' => $shop->id,
                     'user_id' => $cashier->id,
-                    'action' => 'pos.order_completed',
+                    'action' => $isOfflineSync ? 'pos.offline_order_synced' : 'pos.order_completed',
                     'entity_type' => Order::class,
                     'entity_id' => $order->id,
-                    'description' => 'Transaksi kasir selesai untuk pesanan #'.$order->id.' ('.$fulfillment.' · '.$itemsCount.' item) - Metode: '.$data['payment_method'].' - Total: Rp '.number_format((float) $order->grand_total, 0, ',', '.'),
+                    'description' => $prefix.'Transaksi kasir selesai untuk pesanan #'.$order->id.' ('.$fulfillment.' · '.$itemsCount.' item) - Metode: '.$data['payment_method'].' - Total: Rp '.number_format((float) $order->grand_total, 0, ',', '.').$shortageNote,
                     'ip_address' => request()->ip(),
                     'user_agent' => mb_substr((string) request()->userAgent(), 0, 255),
                 ]);

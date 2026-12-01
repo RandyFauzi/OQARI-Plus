@@ -287,4 +287,47 @@ class OrderCreationTest extends TestCase
             ->assertSee('(Opsional)')
             ->assertSee('customer-promo');
     }
+
+    public function test_invalid_voucher_is_not_persisted_on_order_and_cash_order_starts_unpaid(): void
+    {
+        Voucher::create([
+            'shop_id' => $this->shop->id,
+            'code' => 'EXPIRED50',
+            'name' => 'Promo Expired',
+            'discount_type' => 'fixed',
+            'discount_value' => 10000,
+            'min_spend' => 100000,
+            'is_active' => true,
+        ]);
+
+        $product = Product::factory()->create([
+            'shop_id' => $this->shop->id,
+            'price' => 30000,
+            'is_sold_out' => false,
+        ]);
+
+        $response = $this->postJson(route('shop.order.submit', ['slug' => $this->shop->slug]), [
+            'fulfillment_type' => 'TAKEAWAY',
+            'customer_name' => 'Guest Cash',
+            'voucher_code' => 'EXPIRED50',
+            'payment_method' => 'CASH',
+            'items' => [
+                ['id' => $product->id, 'qty' => 1],
+            ],
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('order.payment_status', 'UNPAID')
+            ->assertJsonPath('order.amount_paid', 0)
+            ->assertJsonPath('order.order_status', 'CONFIRMED');
+
+        $this->assertDatabaseHas('orders', [
+            'shop_id' => $this->shop->id,
+            'customer_name' => 'Guest Cash',
+            'discount_amount' => 0,
+            'voucher_code' => null,
+            'discount_reason' => null,
+            'payment_status' => 'UNPAID',
+        ]);
+    }
 }

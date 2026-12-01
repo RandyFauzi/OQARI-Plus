@@ -22,6 +22,10 @@ class ResolveCustomDomain
             return $next($request);
         }
 
+        if ($request->is('.well-known/oqari-domain-verification')) {
+            return $next($request);
+        }
+
         if ($request->is('superadmin', 'superadmin/*')) {
             abort(404);
         }

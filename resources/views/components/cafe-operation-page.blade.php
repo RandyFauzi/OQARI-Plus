@@ -10,7 +10,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <x-theme-head :shop="$shop" />
 </head>
-<body class="min-h-screen bg-white font-sans antialiased">
+<body class="h-[100dvh] overflow-hidden bg-white font-sans antialiased">
     <div class="cafe-page-shell">
         <x-cafe-sidebar />
         <div class="cafe-page-content cafe-operations bg-white">

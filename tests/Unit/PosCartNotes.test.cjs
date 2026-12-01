@@ -4,14 +4,18 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
 
-const blade = readFileSync(join(__dirname, '../../resources/views/Admin/pos/index.blade.php'), 'utf8');
-const start = blade.indexOf('function posApp(');
-const source = blade.slice(start, blade.indexOf('</script>', start))
-    .replace(/{{[\s\S]*?}}/g, 'null')
-    .replace(/^(\s*\w+:)\s*@json.*$/gm, '$1 [],');
+const source = readFileSync(join(__dirname, '../../resources/js/admin/pos-app.js'), 'utf8')
+    .replace(/^export\s+function\s+posApp/m, 'function posApp');
 
 function app() {
-    const context = vm.createContext({ document: { getElementById: () => ({focus() {}}) } });
+    const context = vm.createContext({
+        window: { POS_INITIAL_DATA: {} },
+        document: {
+            getElementById: () => ({ focus() {} }),
+            querySelector: () => null,
+        },
+        URLSearchParams,
+    });
     vm.runInContext(source, context);
     const state = context.posApp();
     state.$nextTick = callback => callback();
@@ -32,7 +36,7 @@ test('ordinary products can receive a note without variants and keep separate fr
 
 test('splitting one item preserves quantity, totals, variant, and independent notes and modifiers', () => {
     const state = app();
-    state.cart = [{ ...product, qty: 3, subtotal: 75000, variant_id: 4, notes: 'Tanpa gula', modifiers: [{id: 9, name: 'Shot'}] }];
+    state.cart = [{ ...product, qty: 3, subtotal: 75000, variant_id: 4, notes: 'Tanpa gula', modifiers: [{ id: 9, name: 'Shot' }] }];
     state.splitItem(0);
     assert.equal(state.cart.length, 2);
     assert.equal(state.cart[0].qty, 2);
@@ -50,7 +54,7 @@ test('splitting one item preserves quantity, totals, variant, and independent no
 
 test('split respects single quantity, pending payment, and maximum cart size', () => {
     const state = app();
-    state.cart = [{...product, qty: 1, subtotal: 25000}];
+    state.cart = [{ ...product, qty: 1, subtotal: 25000 }];
     state.splitItem(0);
     assert.equal(state.cart.length, 1);
     state.cart[0].qty = 2;
@@ -58,7 +62,7 @@ test('split respects single quantity, pending payment, and maximum cart size', (
     state.splitItem(0);
     assert.equal(state.cart[0].qty, 2);
     state.paymentPending = false;
-    state.cart = Array.from({length: 50}, () => ({...product, qty: 2}));
+    state.cart = Array.from({ length: 50 }, () => ({ ...product, qty: 2 }));
     state.splitItem(0);
     assert.equal(state.cart.length, 50);
     assert.equal(state.cart[0].qty, 2);
@@ -66,7 +70,7 @@ test('split respects single quantity, pending payment, and maximum cart size', (
 
 test('payload trims notes and clearing a note sends null', () => {
     const state = app();
-    state.cart = [{...product, qty: 1, notes: '  Panas\nTanpa gula  ', modifiers: []}];
+    state.cart = [{ ...product, qty: 1, notes: '  Panas\nTanpa gula  ', modifiers: [] }];
     assert.equal(state.cartPayload()[0].notes, 'Panas\nTanpa gula');
     state.cart[0].notes = '   ';
     assert.equal(state.cartPayload()[0].notes, null);

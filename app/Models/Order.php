@@ -38,6 +38,9 @@ class Order extends Model
         'fulfillment_type',
         'payment_reference',
         'paid_at',
+        'offline_created_at',
+        'synced_at',
+        'local_receipt_no',
 
         'total_cogs',
         'cancelled_at',
@@ -48,6 +51,8 @@ class Order extends Model
 
     protected $casts = [
         'paid_at' => 'datetime',
+        'offline_created_at' => 'datetime',
+        'synced_at' => 'datetime',
     ];
 
     public function isAwaitingStaticQrisPayment(): bool

@@ -33,6 +33,7 @@ test('cart notes cannot create HTML and totals do not add an unconfigured tax', 
     const elements = {};
     const element = id => elements[id] ??= {
         innerHTML: '', innerText: '', disabled: false,
+        hasAttribute: () => false,
         classList: { add() {}, remove() {} },
     };
     for (const id of ['cart-items-container', 'btn-trigger-pay', 'summary-section', 'summary-subtotal',
@@ -51,7 +52,7 @@ test('cart notes cannot create HTML and totals do not add an unconfigured tax', 
 });
 
 test('category navigation uses a keyboard-operable button and escapes category content', () => {
-    const container = { innerHTML: '' };
+    const container = { innerHTML: '', querySelector: () => null };
     const context = app({ 'category-container': container });
     context.apiData = { categories: [{ id: 'all', name: '<svg onload=alert(1)>', icon: 'fa-star' }] };
     context.renderCategories();

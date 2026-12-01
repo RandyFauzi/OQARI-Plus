@@ -86,7 +86,7 @@ class AttendanceController extends Controller
         $filters['month'] = $filters['month'] ?? $today->format('Y-m');
         $month = CarbonImmutable::createFromFormat('!Y-m', $filters['month'], $timezone);
         $query = Attendance::where('shop_id', $user->shop_id)
-            ->whereBetween('work_date', [$month->startOfMonth(), $month->endOfMonth()]);
+            ->whereBetween('work_date', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()]);
         if (! $isReport) {
             $query->where('user_id', $user->id);
         } elseif (! empty($filters['user_id'])) {

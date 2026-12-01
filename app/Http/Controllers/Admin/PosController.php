@@ -28,7 +28,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -301,6 +300,21 @@ class PosController extends Controller
         ]);
     }
 
+    public function syncOfflineOrder(SubmitPosOrderRequest $request, SubmitPosOrder $submitOrder): JsonResponse
+    {
+        $payload = array_merge($request->validated(), ['is_offline_sync' => true]);
+        $order = $submitOrder->execute($request->user(), $payload);
+
+        return response()->json([
+            'success' => true,
+            'order_id' => $order->id,
+            'change' => $order->change_amount,
+            'total' => $order->grand_total,
+            'local_receipt_no' => $order->local_receipt_no,
+            'synced_at' => $order->synced_at?->toIso8601String(),
+        ]);
+    }
+
     public function staticQrisOrders(Request $request, BranchContext $branches): JsonResponse
     {
         $branchId = $branches->id((int) $request->user()->shop_id);
@@ -351,30 +365,11 @@ class PosController extends Controller
 
             if ($order) {
                 abort_if($order->isAwaitingStaticQrisPayment(), 422, 'Konfirmasi pembayaran QRIS dari daftar pembayaran masuk.');
-                $hasPriceColumn = Schema::hasColumn('order_items', 'price');
-                $hasServingTypeColumn = Schema::hasColumn('order_items', 'serving_type');
-                $hasBatchNoColumn = Schema::hasColumn('order_items', 'batch_no');
-                $hasStatusColumn = Schema::hasColumn('order_items', 'status');
-
-                // Auto-ensure batch_no and status columns exist if unmigrated
-                if (! $hasBatchNoColumn || ! $hasStatusColumn) {
-                    try {
-                        if (! $hasBatchNoColumn && Schema::hasTable('order_items')) {
-                            Schema::table('order_items', function ($table) {
-                                $table->unsignedInteger('batch_no')->default(1)->after('order_id')->index();
-                            });
-                            $hasBatchNoColumn = true;
-                        }
-                        if (! $hasStatusColumn && Schema::hasTable('order_items')) {
-                            Schema::table('order_items', function ($table) {
-                                $table->string('status', 30)->default('new')->after('batch_no')->index();
-                            });
-                            $hasStatusColumn = true;
-                        }
-                    } catch (\Throwable $e) {
-                        // Keep graceful fallback if DB user lacks ALTER privilege
-                    }
-                }
+                $schema = app(SchemaCompatibility::class);
+                $hasPriceColumn = $schema->hasColumn('order_items', 'price');
+                $hasServingTypeColumn = $schema->hasColumn('order_items', 'serving_type');
+                $hasBatchNoColumn = $schema->hasColumn('order_items', 'batch_no');
+                $hasStatusColumn = $schema->hasColumn('order_items', 'status');
 
                 $isAppend = ! empty($validated['append_batch']);
                 $batchRequestId = $validated['batch_request_id'] ?? null;

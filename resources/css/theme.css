@@ -96,8 +96,10 @@
 }
 
 @layer components {
+    html:has(.cafe-page-shell),
+    body:has(.cafe-page-shell) { height: 100dvh; min-height: 0 !important; overflow: hidden; }
     .cafe-page-shell { display: flex; height: 100dvh; width: 100%; overflow: hidden; }
-    .cafe-page-content { flex: 1; min-width: 0; height: 100%; overflow: auto; position: relative; }
+    .cafe-page-content { flex: 1; min-width: 0; min-height: 0 !important; height: 100%; overflow: auto; position: relative; }
     .app-sidebar { height: 100dvh; flex-shrink: 0; overflow: hidden; display: flex; flex-direction: column; }
     .cafe-nav-mobile { display: none; }
     .cafe-nav-backdrop { position: fixed; inset: 0; background: rgb(15 23 42 / .4); z-index: 115; }

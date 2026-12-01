@@ -426,6 +426,25 @@ class AttendanceTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_team_report_includes_records_on_first_day_of_month(): void
+    {
+        $timezone = (string) config('attendance.timezone', 'Asia/Makassar');
+        $this->travelTo(Carbon::parse('2026-12-01 09:00:00', $timezone));
+
+        $manager = $this->employee('owner');
+        $employee = User::factory()->create(['shop_id' => $manager->shop_id, 'name' => 'First Day Crew', 'role' => 'crew']);
+        Attendance::factory()->create([
+            'shop_id' => $manager->shop_id,
+            'user_id' => $employee->id,
+            'work_date' => '2026-12-01',
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('admin.attendance.index', ['tab' => 'team']))
+            ->assertOk()
+            ->assertSee('First Day Crew');
+    }
+
     private function employee(string $role = 'crew'): User
     {
         $shop = Shop::factory()->create(['onboarding_status' => 'completed']);

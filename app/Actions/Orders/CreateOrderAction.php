@@ -15,9 +15,9 @@ use App\Models\Voucher;
 use App\Services\BranchContext;
 use App\Services\BranchMenuResolver;
 use App\Services\InventoryService;
-use Exception;
+use App\Services\SchemaCompatibility;
+use DomainException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class CreateOrderAction
@@ -75,7 +75,7 @@ class CreateOrderAction
                 $product = $rawProduct ? $menuResolver->resolveForCheckout($rawProduct, $branch) : null;
 
                 if (! $product) {
-                    throw new Exception('Produk tidak tersedia: '.$item['id']);
+                    throw new DomainException('Produk tidak tersedia: '.$item['id']);
                 }
 
                 $price = (float) $product->effective_price;
@@ -91,7 +91,7 @@ class CreateOrderAction
                         ->first();
 
                     if (! $variant) {
-                        throw new Exception('Varian produk tidak valid.');
+                        throw new DomainException('Varian produk tidak valid.');
                     }
 
                     $variantName = $variant->name;
@@ -140,18 +140,19 @@ class CreateOrderAction
             }
 
             if (empty($orderItems)) {
-                throw new Exception('Keranjang pesanan tidak valid.');
+                throw new DomainException('Keranjang pesanan tidak valid.');
             }
 
-            // 3. Resolve optional voucher / promo code
+            // 3. Resolve optional voucher / promo code with pessimistic row lock
             $voucherCode = ! empty($data['voucher_code']) ? trim(strtoupper($data['voucher_code'])) : null;
             $discountAmount = 0;
-            $voucher = null;
+            $appliedVoucher = null;
 
             if ($voucherCode) {
                 $voucher = Voucher::where('shop_id', $shop->id)
                     ->with('branch:id,name')
                     ->where('code', $voucherCode)
+                    ->lockForUpdate()
                     ->first();
 
                 if ($voucher) {
@@ -159,12 +160,14 @@ class CreateOrderAction
                     if ($check['valid']) {
                         $discountAmount = $voucher->calculateDiscount($total);
                         $voucher->increment('used_count');
+                        $appliedVoucher = $voucher;
                     }
                 }
             }
 
             $grandTotal = max(0, $total - $discountAmount);
-            $awaitsPayment = $usesStaticQris && $grandTotal > 0;
+            $awaitsStaticQris = $usesStaticQris && $grandTotal > 0;
+            $isUnpaid = $grandTotal > 0;
 
             // 4. Create the Order Parent
             $order = Order::create([
@@ -177,26 +180,27 @@ class CreateOrderAction
                 'payment_method' => $data['payment_method'],
                 ...($usesStaticQris ? [
                     'payment_channel' => Order::StaticQrisChannel,
-                    'payment_qr_path' => $awaitsPayment ? $qrisPath : null,
+                    'payment_qr_path' => $awaitsStaticQris ? $qrisPath : null,
                 ] : []),
                 'subtotal' => $total,
                 'discount_amount' => $discountAmount,
-                'voucher_code' => $voucher?->code,
-                'discount_reason' => $voucher?->name,
+                'voucher_code' => $appliedVoucher?->code,
+                'discount_reason' => $appliedVoucher?->name,
                 'grand_total' => $grandTotal,
-                'amount_paid' => $awaitsPayment ? 0 : $grandTotal,
+                'amount_paid' => 0,
                 'change_amount' => 0,
                 'total_cogs' => $totalCogs,
-                'order_status' => $awaitsPayment ? 'HOLD' : 'CONFIRMED',
-                'payment_status' => $awaitsPayment ? 'UNPAID' : 'PAID',
-                'paid_at' => $awaitsPayment ? null : now(),
+                'order_status' => $awaitsStaticQris ? 'HOLD' : 'CONFIRMED',
+                'payment_status' => $isUnpaid ? 'UNPAID' : 'PAID',
+                'paid_at' => $isUnpaid ? null : now(),
                 'fulfillment_type' => $fulfillmentType,
             ]);
 
-            // 4. Attach Items
-            $hasPriceColumn = Schema::hasColumn('order_items', 'price');
-            $hasBatchNoColumn = Schema::hasColumn('order_items', 'batch_no');
-            $hasStatusColumn = Schema::hasColumn('order_items', 'status');
+            // 5. Attach Items
+            $schema = app(SchemaCompatibility::class);
+            $hasPriceColumn = $schema->hasColumn('order_items', 'price');
+            $hasBatchNoColumn = $schema->hasColumn('order_items', 'batch_no');
+            $hasStatusColumn = $schema->hasColumn('order_items', 'status');
             foreach ($orderItems as $orderItem) {
                 $orderItem['order_id'] = $order->id;
                 if ($hasPriceColumn && ! isset($orderItem['price'])) {
@@ -214,7 +218,7 @@ class CreateOrderAction
             $order->load('items.product');
 
             // Deduct inventory stock based on recipes
-            if (! $awaitsPayment) {
+            if (! $awaitsStaticQris) {
                 app(InventoryService::class)->deductStockForOrder($order);
             }
 
