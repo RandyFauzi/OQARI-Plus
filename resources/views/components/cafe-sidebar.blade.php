@@ -20,6 +20,7 @@ $groups = [
         ['manage-menu', 'Kelola Menu', 'fa-burger', 'admin.menu.index', 'images/sparta/nav-menu.svg'],
         ['manage-menu', 'Kelola Add-ons', 'fa-layer-group', 'admin.addons.index', 'images/sparta/nav-addons.svg'],
         ['manage-inventory', 'Bahan & Stok', 'fa-boxes-stacked', 'admin.inventory.index', 'images/sparta/nav-stok.svg'],
+        ['dispatch-stock', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null],
         ['view-purchases', 'Pembelian', 'fa-truck', 'admin.purchases.index', null],
         ['view-production', 'Central Kitchen', 'fa-kitchen-set', 'admin.production.index', null],
         ['view-inventory-controls', 'Kontrol Operasional', 'fa-list-check', 'admin.controls.index', null],
@@ -47,7 +48,7 @@ $groups = [
 ];
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
-        'admin.menu.index', 'admin.addons.index', 'admin.purchases.index', 'admin.production.index',
+        'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.purchases.index', 'admin.production.index',
         'admin.users.index', 'admin.settings.index', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index',
     ];
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);

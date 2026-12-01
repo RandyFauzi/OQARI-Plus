@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\ShiftController;
 use App\Http\Controllers\Admin\VoucherController;
+use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ShopController;
@@ -220,6 +221,11 @@ $operatingRoutes = function (): void {
         Route::post('/', [PurchaseOrderController::class, 'store'])->middleware('can:manage-purchases')->name('store');
         Route::post('/{id}/approve', [PurchaseOrderController::class, 'approve'])->whereNumber('id')->middleware('can:approve-purchases')->name('approve');
         Route::post('/{id}/receipts', [PurchaseOrderController::class, 'receive'])->whereNumber('id')->middleware('can:receive-purchases')->name('receive');
+    });
+
+    Route::middleware(['can:dispatch-stock', 'schema:inventory,location_inventory'])->prefix('admin/warehouse')->name('admin.warehouse.')->group(function () {
+        Route::get('/', [WarehouseController::class, 'index'])->name('index');
+        Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
     });
 
     Route::middleware(['can:manage-inventory', 'schema:inventory,location_inventory'])->prefix('admin/inventory/locations')->name('admin.inventory.locations.')->group(function () {
