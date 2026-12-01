@@ -32,6 +32,11 @@ class StockTransfer extends Model
         return $this->belongsTo(InventoryLocation::class, 'to_location_id');
     }
 
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
+    }
+
     public function remainingQuantity(): float
     {
         return round((float) $this->sent_quantity - (float) $this->received_quantity, 6);

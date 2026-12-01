@@ -95,6 +95,13 @@ class WarehouseDispatchTest extends TestCase
         $this->assertSame(65.0, (float) $warehouse->balances()->where('raw_material_id', $material->id)->value('quantity'));
         $this->assertSame(35.0, (float) $outletA->balances()->where('raw_material_id', $material->id)->value('quantity'));
         $this->assertNull($outletB->balances()->where('raw_material_id', $material->id)->value('quantity'));
+
+        // Re-visiting warehouse page with existing dispatches & receipts must render cleanly without relation errors
+        $this->actingAs($owner)
+            ->get(route('admin.warehouse.index'))
+            ->assertOk()
+            ->assertSee('SJ-001')
+            ->assertSee($owner->name);
     }
 
     public function test_dispatch_rejects_excessive_quantity_and_unauthorized_users(): void
