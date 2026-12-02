@@ -271,9 +271,17 @@
         {{-- ═══════════════════════════════════════════════════════════ --}}
         @php
             $previousRows = collect(old('items'))->filter(fn ($item) => is_array($item) && array_key_exists('raw_material_id', $item))->values();
-            $recipeRows = $previousRows->isNotEmpty() ? $previousRows->all() : [['raw_material_id' => '', 'quantity' => '']];
+            $hasDispatchErrors = $errors->has('direction') || $errors->has('branch_id') || old('direction') !== null;
             $hasWorkOrderErrors = $errors->has('production_recipe_id') || $errors->has('target_quantity') || old('production_recipe_id') !== null;
-            $hasRecipeErrors = ($errors->has('output_material_id') || $errors->has('yield_quantity') || $errors->has('items') || $errors->has('items.*') || old('output_material_id') !== null || $previousRows->isNotEmpty()) && ! $hasWorkOrderErrors;
+            $hasRecipeErrors = ($errors->has('output_material_id') || $errors->has('yield_quantity') || $errors->has('items') || $errors->has('items.*') || old('output_material_id') !== null || $previousRows->isNotEmpty()) && ! $hasWorkOrderErrors && ! $hasDispatchErrors;
+            $recipeRows = (! $hasDispatchErrors && $previousRows->isNotEmpty()) ? $previousRows->all() : [['raw_material_id' => '', 'quantity' => '']];
+            $dispatchInitialRows = ($hasDispatchErrors && $previousRows->isNotEmpty())
+                ? $previousRows->map(fn ($item, $idx) => [
+                    'key' => 'drow-'.$idx,
+                    'raw_material_id' => (string) ($item['raw_material_id'] ?? ''),
+                    'quantity' => (string) ($item['quantity'] ?? ''),
+                ])->all()
+                : [['key' => 'drow-0', 'raw_material_id' => '', 'quantity' => '']];
 
             $recipePayload = $recipes->map(fn ($r) => [
                 'id' => (string) $r->id,
@@ -289,20 +297,47 @@
                 'unit' => $m->unit,
             ])->values();
 
+            $dispatchMaterialPayload = $allMaterials->map(fn ($m) => [
+                'id' => (string) $m->id,
+                'name' => $m->name,
+                'unit' => $m->unit_label,
+                'warehouse_stock' => (float) ($warehouseBalances[$m->id] ?? $m->current_stock ?? 0),
+                'kitchen_stock' => (float) ($kitchenBalances[$m->id] ?? 0),
+            ])->values();
+
+            $branchPayload = $branches->map(fn ($b) => [
+                'id' => (string) $b->id,
+                'name' => $b->name,
+            ])->values();
+
             $pageOrders = $orders->getCollection();
             $activeWorkOrdersCount = $pageOrders->whereIn('status', [\App\Models\ProductionWorkOrder::Planned, \App\Models\ProductionWorkOrder::Review])->count();
             $reviewCount = $pageOrders->where('status', \App\Models\ProductionWorkOrder::Review)->count();
         @endphp
 
         <div x-data="{
-            activeTab: @js($hasRecipeErrors ? 'recipes' : 'orders'),
+            activeTab: @js($hasDispatchErrors ? 'history' : ($hasRecipeErrors ? 'recipes' : 'orders')),
             woFilterStatus: 'all',
             woSearch: '',
             recipeSearch: '',
+            kitchenStockSearch: '',
             workOrderModal: @js($hasWorkOrderErrors),
             recipeModal: @js($hasRecipeErrors),
             recipes: @js($recipePayload),
             materials: @js($materialPayload),
+
+            // Dispatch modal state (Warehouse -> Kitchen & Kitchen -> Outlet)
+            dispatchModalOpen: @js($hasDispatchErrors),
+            dispatchDirection: @js((string) old('direction', 'from_warehouse')),
+            dispatchBranchesEnabled: @js((bool) $shop->branches_enabled),
+            dispatchBranches: @js($branchPayload),
+            dispatchBranchId: @js((string) old('branch_id', $branches->first()?->id ?? '')),
+            dispatchNotes: @js((string) old('notes', '')),
+            dispatchRequestId: @js((string) old('request_id', (string) \Illuminate\Support\Str::uuid())),
+            dispatchMaterials: @js($dispatchMaterialPayload),
+            dispatchRows: @js($dispatchInitialRows),
+            dispatchClientError: '',
+            dispatchSubmitting: false,
 
             // Work Order modal state
             selectedRecipeId: @js((string) old('production_recipe_id', '')),
@@ -420,23 +455,92 @@
             matchesRecipe(text) {
                 const q = this.recipeSearch.trim().toLowerCase();
                 return !q || text.toLowerCase().includes(q);
+            },
+            formatDispatchQty(val) {
+                const num = Number(val || 0);
+                if (!Number.isFinite(num)) return '0';
+                return Number(num.toFixed(4)).toString();
+            },
+            dispatchMaterialById(id) {
+                return this.dispatchMaterials.find(m => m.id === String(id)) || null;
+            },
+            dispatchBranchById(id) {
+                return this.dispatchBranches.find(b => b.id === String(id)) || null;
+            },
+            dispatchAvailableStock(id) {
+                const mat = this.dispatchMaterialById(id);
+                if (!mat) return 0;
+                return this.dispatchDirection === 'from_warehouse' ? mat.warehouse_stock : mat.kitchen_stock;
+            },
+            openDispatchModal(direction = 'from_warehouse', prefillMaterialId = '') {
+                this.dispatchDirection = direction;
+                this.dispatchRequestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : this.dispatchRequestId;
+                this.dispatchClientError = '';
+                this.dispatchSubmitting = false;
+                this.dispatchRows = [{
+                    key: 'drow-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    raw_material_id: prefillMaterialId ? String(prefillMaterialId) : '',
+                    quantity: '',
+                }];
+                this.dispatchModalOpen = true;
+            },
+            closeDispatchModal() {
+                this.dispatchModalOpen = false;
+                this.$dispatch('close-ck-dropdowns');
+            },
+            addDispatchRow() {
+                this.dispatchRows.push({
+                    key: 'drow-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    raw_material_id: '',
+                    quantity: '',
+                });
+            },
+            removeDispatchRow(index) {
+                if (this.dispatchRows.length > 1) {
+                    this.dispatchRows.splice(index, 1);
+                }
+            },
+            submitDispatchForm(e) {
+                if (this.dispatchSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+                if (this.dispatchDirection === 'to_outlet' && this.dispatchBranchesEnabled && !this.dispatchBranchId) {
+                    e.preventDefault();
+                    this.dispatchClientError = 'Pilih outlet tujuan terlebih dahulu.';
+                    return;
+                }
+                const missingMaterial = this.dispatchRows.some(r => !r.raw_material_id);
+                if (missingMaterial) {
+                    e.preventDefault();
+                    this.dispatchClientError = 'Pilih bahan baku pada setiap baris sebelum konfirmasi.';
+                    return;
+                }
+                this.dispatchClientError = '';
+                this.dispatchSubmitting = true;
             }
-        }" @keydown.escape.window="workOrderModal = false; recipeModal = false; recipeSelectOpen = false; outputSelectOpen = false">
+        }" @keydown.escape.window="workOrderModal = false; recipeModal = false; recipeSelectOpen = false; outputSelectOpen = false; closeDispatchModal()">
 
             {{-- Page Header --}}
             <div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div class="flex flex-col gap-1">
                     <h1 class="text-[20px] font-bold tracking-tight text-[#111827] md:text-[22px]">Central Kitchen</h1>
-                    <p class="text-[13px] text-[#53565a]">Kelola surat kerja, resep berversi, dan hasil produksi.</p>
+                    <p class="text-[13px] text-[#53565a]">Kelola surat kerja, resep berversi, hasil produksi, serta pengambilan stok Gudang &amp; Outlet.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    @can('manage-inventory')
-                        <a href="{{ route('admin.inventory.locations.index') }}"
-                           class="inline-flex h-[36px] items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:bg-gray-50">
-                            <img src="{{ asset('images/sparta/nav-stok.svg') }}" class="h-4 w-4" alt="">
-                            <span>Saldo &amp; Transfer Bahan</span>
-                        </a>
+                    @can('dispatch-stock')
+                        <button type="button" @click="openDispatchModal('from_warehouse')"
+                                class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
+                            <i class="fas fa-dolly text-[12px] text-[#df5826]" aria-hidden="true"></i>
+                            <span>Ambil dari Gudang</span>
+                        </button>
+
+                        <button type="button" @click="openDispatchModal('to_outlet')"
+                                class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
+                            <i class="fas fa-store text-[12px] text-[#df5826]" aria-hidden="true"></i>
+                            <span>Kirim ke Outlet</span>
+                        </button>
                     @endcan
 
                     @can('manage-production-recipes')
@@ -516,12 +620,34 @@
 
                 <button type="button" @click="activeTab = 'recipes'"
                         :class="activeTab === 'recipes' ? 'border-[#df5826] text-[#df5826] font-bold' : 'border-transparent text-[#53565a] hover:text-[#111827] font-medium'"
-                        class="flex cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-[13px] transition">
+                        class="flex cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-[13px] transition shrink-0">
                     <i class="fas fa-book-open text-[13px]" aria-hidden="true"></i>
                     <span>Versi Resep Produksi</span>
                     <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                           :class="activeTab === 'recipes' ? 'bg-[#fff6f0] text-[#df5826] border border-[#ffdec9]' : 'bg-[#f1f3f5] text-[#53565a]'">
                         {{ $recipes->count() }}
+                    </span>
+                </button>
+
+                <button type="button" @click="activeTab = 'stock'"
+                        :class="activeTab === 'stock' ? 'border-[#df5826] text-[#df5826] font-bold' : 'border-transparent text-[#53565a] hover:text-[#111827] font-medium'"
+                        class="flex cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-[13px] transition shrink-0">
+                    <i class="fas fa-boxes-stacked text-[13px]" aria-hidden="true"></i>
+                    <span>Stok Central Kitchen</span>
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                          :class="activeTab === 'stock' ? 'bg-[#fff6f0] text-[#df5826] border border-[#ffdec9]' : 'bg-[#f1f3f5] text-[#53565a]'">
+                        {{ $allMaterials->count() }}
+                    </span>
+                </button>
+
+                <button type="button" @click="activeTab = 'history'"
+                        :class="activeTab === 'history' ? 'border-[#df5826] text-[#df5826] font-bold' : 'border-transparent text-[#53565a] hover:text-[#111827] font-medium'"
+                        class="flex cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-[13px] transition shrink-0">
+                    <i class="fas fa-history text-[13px]" aria-hidden="true"></i>
+                    <span>Riwayat Pengambilan</span>
+                    <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                          :class="activeTab === 'history' ? 'bg-[#fff6f0] text-[#df5826] border border-[#ffdec9]' : 'bg-[#f1f3f5] text-[#53565a]'">
+                        {{ method_exists($kitchenTransfers, 'total') ? $kitchenTransfers->total() : $kitchenTransfers->count() }}
                     </span>
                 </button>
             </div>
@@ -988,6 +1114,406 @@
                                 </div>
                             </form>
                         @endif
+                    </div>
+                </div>
+            @endcan
+
+            {{-- TAB 3: STOK CENTRAL KITCHEN --}}
+            <section x-show="activeTab === 'stock'" x-cloak class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex h-[38px] w-full items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3 shadow-2xs transition focus-within:border-[#df5826] sm:w-72">
+                        <i class="fas fa-search text-[12px] text-gray-400" aria-hidden="true"></i>
+                        <input type="text" x-model="kitchenStockSearch" placeholder="Cari bahan di Central Kitchen..."
+                               class="w-full border-none bg-transparent text-[12.5px] text-[#111827] placeholder-[#7f837e] outline-none">
+                        <button type="button" x-show="kitchenStockSearch.length > 0" @click="kitchenStockSearch = ''" class="cursor-pointer text-xs text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-hidden rounded-[14px] border border-[#e9ebf0] bg-white shadow-[0px_2px_4px_rgba(38,39,35,0.03)]">
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[600px] text-left text-[13px]">
+                            <thead class="border-b border-[#e9ebf0] bg-[#f8f9fa] text-[11px] font-semibold uppercase tracking-wider text-[#53565a]">
+                                <tr>
+                                    <th class="px-5 py-3">Bahan Baku</th>
+                                    <th class="px-4 py-3 text-right">Stok Central Kitchen</th>
+                                    <th class="px-4 py-3 text-right">Stok Gudang Utama</th>
+                                    @can('dispatch-stock')
+                                        <th class="px-5 py-3 text-right">Aksi Cepat</th>
+                                    @endcan
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#f1f3f5]">
+                                @forelse ($allMaterials as $mat)
+                                    @php
+                                        $kStock = (float) ($kitchenBalances[$mat->id] ?? 0);
+                                        $wStock = (float) ($warehouseBalances[$mat->id] ?? $mat->current_stock ?? 0);
+                                    @endphp
+                                    <tr x-show="!kitchenStockSearch.trim() || @js(strtolower($mat->name)).includes(kitchenStockSearch.trim().toLowerCase())"
+                                        class="transition hover:bg-[#fafaf9]">
+                                        <td class="px-5 py-3 font-semibold text-[#111827]">{{ $mat->name }}</td>
+                                        <td class="px-4 py-3 text-right font-bold tabular-nums {{ $kStock <= 0 ? 'text-gray-400' : 'text-[#111827]' }}">
+                                            {{ $number($kStock) }} {{ $mat->unit_label }}
+                                        </td>
+                                        <td class="px-4 py-3 text-right tabular-nums text-[#53565a]">
+                                            {{ $number($wStock) }} {{ $mat->unit_label }}
+                                        </td>
+                                        @can('dispatch-stock')
+                                            <td class="px-5 py-3 text-right">
+                                                <div class="inline-flex items-center gap-1.5">
+                                                    <button type="button" @click="openDispatchModal('from_warehouse', @js((string) $mat->id))"
+                                                            class="cursor-pointer rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111827] hover:border-[#df5826] hover:text-[#df5826]">
+                                                        Ambil Gudang
+                                                    </button>
+                                                    <button type="button" @click="openDispatchModal('to_outlet', @js((string) $mat->id))"
+                                                            class="cursor-pointer rounded-[8px] border border-[#ffdec9] bg-[#fff6f0] px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:bg-[#ffecdf]">
+                                                        Kirim Outlet
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        @endcan
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="px-5 py-10 text-center text-[#7f837e]">Belum ada data bahan baku.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            {{-- TAB 4: RIWAYAT PENGAMBILAN BARANG --}}
+            <section x-show="activeTab === 'history'" x-cloak class="space-y-4">
+                <div class="overflow-hidden rounded-[14px] border border-[#e9ebf0] bg-white shadow-[0px_2px_4px_rgba(38,39,35,0.03)]">
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[680px] text-left text-[13px]">
+                            <thead class="border-b border-[#e9ebf0] bg-[#f8f9fa] text-[11px] font-semibold uppercase tracking-wider text-[#53565a]">
+                                <tr>
+                                    <th class="px-5 py-3">Waktu</th>
+                                    <th class="px-4 py-3">Arah Pengambilan</th>
+                                    <th class="px-4 py-3">Bahan Baku</th>
+                                    <th class="px-4 py-3 text-right">Jumlah</th>
+                                    <th class="px-5 py-3">Dicatat Oleh</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-[#f1f3f5]">
+                                @forelse ($kitchenTransfers as $transfer)
+                                    @php
+                                        $isInbound = $kitchen && (int) $transfer->to_location_id === (int) $kitchen->id;
+                                    @endphp
+                                    <tr class="transition hover:bg-[#fafaf9]">
+                                        <td class="px-5 py-3 text-[12px] text-[#53565a]">
+                                            {{ ($transfer->received_at ?? $transfer->created_at)?->format('d M Y, H:i') }}
+                                        </td>
+                                        <td class="px-4 py-3">
+                                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold {{ $isInbound ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-800' }}">
+                                                <i class="fas {{ $isInbound ? 'fa-arrow-down' : 'fa-arrow-up' }} text-[9px]" aria-hidden="true"></i>
+                                                {{ $transfer->fromLocation?->name ?? 'Gudang' }} &rarr; {{ $transfer->toLocation?->name ?? 'Outlet' }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3 font-semibold text-[#111827]">
+                                            {{ $transfer->rawMaterial?->name ?? '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 text-right font-bold tabular-nums text-[#111827]">
+                                            {{ $number($transfer->sent_quantity) }} {{ $transfer->rawMaterial?->unit_label ?? '' }}
+                                        </td>
+                                        <td class="px-5 py-3 text-[12px] text-[#53565a]">
+                                            {{ $transfer->sender?->name ?? '-' }}
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-5 py-12 text-center text-[#7f837e]">
+                                            Belum ada riwayat pengambilan barang dari Gudang Utama atau ke Outlet.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if(method_exists($kitchenTransfers, 'links') && $kitchenTransfers->hasPages())
+                        <div class="border-t border-[#e9ebf0] px-5 py-3">
+                            {{ $kitchenTransfers->links() }}
+                        </div>
+                    @endif
+                </div>
+            </section>
+
+            {{-- POPUP MODAL: Konfirmasi Pengambilan Barang (Gudang -> Central Kitchen / Central Kitchen -> Outlet) --}}
+            @can('dispatch-stock')
+                <div x-show="dispatchModalOpen" x-cloak class="fixed inset-0 z-[120] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ck-dispatch-title">
+                    <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" @click="closeDispatchModal()"></div>
+
+                    <div class="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-2xl">
+                        <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                            <div>
+                                <h2 id="ck-dispatch-title" class="text-[17px] font-bold text-[#111827]"
+                                    x-text="dispatchDirection === 'from_warehouse' ? 'Ambil Barang dari Gudang Utama' : 'Pengambilan Stok ke Outlet'"></h2>
+                                <p class="mt-0.5 text-[12px] text-[#7f837e]"
+                                   x-text="dispatchDirection === 'from_warehouse'
+                                       ? 'Setelah dikonfirmasi, stok Gudang Utama berkurang dan stok Central Kitchen langsung bertambah.'
+                                       : 'Setelah dikonfirmasi, stok Central Kitchen berkurang dan stok bahan di outlet tujuan langsung bertambah.'"></p>
+                            </div>
+                            <button type="button" @click="closeDispatchModal()" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                                <i class="fas fa-times" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <form method="POST" action="{{ route('admin.production.dispatch') }}" @submit="submitDispatchForm($event)" class="flex flex-1 flex-col overflow-hidden">
+                            @csrf
+                            <input type="hidden" name="request_id" :value="dispatchRequestId">
+                            <input type="hidden" name="direction" :value="dispatchDirection">
+
+                            <div class="flex-1 space-y-4 overflow-y-auto p-6" @scroll="$dispatch('close-ck-dropdowns')">
+                                <div x-show="dispatchClientError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
+                                    <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                                    <span x-text="dispatchClientError"></span>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[12px] font-semibold text-[#111827]">Jenis Pengambilan</label>
+                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                        <button type="button"
+                                                @click="dispatchDirection = 'from_warehouse'; dispatchClientError = ''"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12px] font-semibold transition"
+                                                :class="dispatchDirection === 'from_warehouse' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
+                                            <i class="fas fa-dolly text-[11px]" aria-hidden="true"></i>
+                                            <span>Gudang Utama &rarr; Kitchen</span>
+                                        </button>
+                                        <button type="button"
+                                                @click="dispatchDirection = 'to_outlet'; dispatchClientError = ''"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12px] font-semibold transition"
+                                                :class="dispatchDirection === 'to_outlet' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
+                                            <i class="fas fa-store text-[11px]" aria-hidden="true"></i>
+                                            <span>Kitchen &rarr; Outlet</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if($shop->branches_enabled)
+                                    <div x-show="dispatchDirection === 'to_outlet'"
+                                         x-data="{
+                                             open: false,
+                                             query: '',
+                                             pos: { top: 0, bottom: 0, left: 0, width: 300, dropUp: false },
+                                             get popoverStyle() {
+                                                 return this.pos.dropUp
+                                                     ? `position: fixed; bottom: calc(100vh - ${this.pos.bottom}px); left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`
+                                                     : `position: fixed; top: ${this.pos.top}px; left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`;
+                                             },
+                                             get filtered() {
+                                                 const q = this.query.trim().toLowerCase();
+                                                 if (!q) return dispatchBranches;
+                                                 return dispatchBranches.filter(b => b.name.toLowerCase().includes(q));
+                                             },
+                                             updatePos() {
+                                                 if (!this.$refs.ckBranchTrigger) return;
+                                                 const rect = this.$refs.ckBranchTrigger.getBoundingClientRect();
+                                                 const dropUp = (window.innerHeight - rect.bottom) < 280 && rect.top > 280;
+                                                 const width = Math.max(rect.width, 280);
+                                                 const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                                 this.pos = { top: Math.round(rect.bottom + 6), bottom: Math.round(rect.top - 6), left: Math.round(left), width: Math.round(width), dropUp };
+                                             },
+                                             toggle() {
+                                                 if (this.open) { this.open = false; return; }
+                                                 this.$dispatch('close-ck-dropdowns');
+                                                 this.updatePos();
+                                                 this.open = true;
+                                                 this.$nextTick(() => this.$refs.ckBranchSearch?.focus());
+                                             },
+                                             select(b) {
+                                                 dispatchBranchId = b.id;
+                                                 this.open = false;
+                                                 this.query = '';
+                                                 dispatchClientError = '';
+                                             }
+                                         }"
+                                         @close-ck-dropdowns.window="open = false">
+                                        <label class="block text-[12px] font-semibold text-[#111827]">Outlet Tujuan <span class="text-red-500">*</span></label>
+                                        <input type="hidden" name="branch_id" :value="dispatchDirection === 'to_outlet' ? dispatchBranchId : ''">
+
+                                        <button type="button" x-ref="ckBranchTrigger" @click.stop="toggle()"
+                                                class="mt-1.5 flex h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-[#f8f9fa] px-3.5 text-left text-[13px] transition-all outline-none shadow-2xs"
+                                                :class="open ? 'border-[#df5826] bg-white ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300 hover:bg-white'">
+                                            <span class="flex min-w-0 items-center gap-2 truncate">
+                                                <template x-if="dispatchBranchById(dispatchBranchId)">
+                                                    <span class="flex items-center gap-2 truncate font-medium text-[#111827]">
+                                                        <i class="fas fa-store text-[11px] text-[#df5826] shrink-0" aria-hidden="true"></i>
+                                                        <span class="truncate" x-text="dispatchBranchById(dispatchBranchId).name"></span>
+                                                    </span>
+                                                </template>
+                                                <template x-if="!dispatchBranchById(dispatchBranchId)">
+                                                    <span class="text-[12.5px] text-[#9ca3af]">-- Pilih Outlet Tujuan --</span>
+                                                </template>
+                                            </span>
+                                            <i class="fas fa-chevron-down text-[10px] text-gray-400 transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
+                                        </button>
+
+                                        <template x-teleport="body">
+                                            <div x-show="open" :style="popoverStyle" @click.outside="open = false"
+                                                 class="rounded-[12px] border border-[#e5e7eb] bg-white p-2 shadow-2xl ring-1 ring-black/5">
+                                                <input type="text" x-ref="ckBranchSearch" x-model="query" placeholder="Cari outlet..."
+                                                       class="mb-2 w-full rounded-[8px] border border-[#e5e7eb] bg-[#f8f9fa] px-3 py-1.5 text-[12px] outline-none focus:border-[#df5826] focus:bg-white">
+                                                <div class="max-h-48 space-y-1 overflow-y-auto">
+                                                    <template x-for="b in filtered" :key="b.id">
+                                                        <button type="button" @click="select(b)"
+                                                                class="flex w-full cursor-pointer items-center justify-between rounded-[8px] px-3 py-2 text-left text-[12px]"
+                                                                :class="String(dispatchBranchId) === b.id ? 'bg-[#fff6f0] font-semibold text-[#df5826]' : 'text-[#374151] hover:bg-gray-50'">
+                                                            <span x-text="b.name"></span>
+                                                            <i x-show="String(dispatchBranchId) === b.id" class="fas fa-check text-[10px]" aria-hidden="true"></i>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                @endif
+
+                                <div class="space-y-2.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[12px] font-semibold text-[#111827]">Daftar Barang yang Diambil <span class="text-red-500">*</span></span>
+                                        <button type="button" @click="addDispatchRow()" class="cursor-pointer text-[12px] font-semibold text-[#df5826] hover:underline">
+                                            + Tambah Baris Bahan
+                                        </button>
+                                    </div>
+
+                                    <template x-for="(row, index) in dispatchRows" :key="row.key">
+                                        <div class="space-y-2 rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-3">
+                                            <div class="grid gap-2.5 sm:grid-cols-12 sm:items-end">
+                                                <div class="sm:col-span-7"
+                                                     x-data="{
+                                                         open: false,
+                                                         query: '',
+                                                         pos: { top: 0, bottom: 0, left: 0, width: 320, dropUp: false },
+                                                         get popoverStyle() {
+                                                             return this.pos.dropUp
+                                                                 ? `position: fixed; bottom: calc(100vh - ${this.pos.bottom}px); left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`
+                                                                 : `position: fixed; top: ${this.pos.top}px; left: ${this.pos.left}px; width: ${this.pos.width}px; z-index: 99999;`;
+                                                         },
+                                                         get filtered() {
+                                                             const q = this.query.trim().toLowerCase();
+                                                             if (!q) return dispatchMaterials;
+                                                             return dispatchMaterials.filter(m => m.name.toLowerCase().includes(q) || m.unit.toLowerCase().includes(q));
+                                                         },
+                                                         updatePos() {
+                                                             if (!this.$refs.ckMatTrigger) return;
+                                                             const rect = this.$refs.ckMatTrigger.getBoundingClientRect();
+                                                             const dropUp = (window.innerHeight - rect.bottom) < 300 && rect.top > 300;
+                                                             const width = Math.max(rect.width, 300);
+                                                             const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                                             this.pos = { top: Math.round(rect.bottom + 6), bottom: Math.round(rect.top - 6), left: Math.round(left), width: Math.round(width), dropUp };
+                                                         },
+                                                         toggle() {
+                                                             if (this.open) { this.open = false; return; }
+                                                             this.$dispatch('close-ck-dropdowns');
+                                                             this.updatePos();
+                                                             this.open = true;
+                                                             this.$nextTick(() => this.$refs.ckMatSearch?.focus());
+                                                         },
+                                                         select(mat) {
+                                                             row.raw_material_id = mat.id;
+                                                             this.open = false;
+                                                             this.query = '';
+                                                             dispatchClientError = '';
+                                                         }
+                                                     }"
+                                                     @close-ck-dropdowns.window="open = false">
+                                                    <label class="block text-[11px] font-semibold text-[#53565a]">Bahan Baku</label>
+                                                    <input type="hidden" :name="'items[' + index + '][raw_material_id]'" :value="row.raw_material_id">
+
+                                                    <button type="button" x-ref="ckMatTrigger" @click.stop="toggle()"
+                                                            class="mt-1 flex h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3 text-left text-[12.5px] transition-all outline-none shadow-2xs"
+                                                            :class="open ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
+                                                        <span class="flex min-w-0 items-center gap-2 truncate">
+                                                            <template x-if="dispatchMaterialById(row.raw_material_id)">
+                                                                <span class="flex items-center gap-1.5 truncate font-medium text-[#111827]">
+                                                                    <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#df5826]"></span>
+                                                                    <span class="truncate" x-text="dispatchMaterialById(row.raw_material_id).name"></span>
+                                                                    <span class="shrink-0 text-[11px] font-normal text-[#7f837e]"
+                                                                          x-text="'(' + formatDispatchQty(dispatchAvailableStock(row.raw_material_id)) + ' ' + dispatchMaterialById(row.raw_material_id).unit + ')'"></span>
+                                                                </span>
+                                                            </template>
+                                                            <template x-if="!dispatchMaterialById(row.raw_material_id)">
+                                                                <span class="text-[12px] text-[#9ca3af]">-- Pilih Bahan --</span>
+                                                            </template>
+                                                        </span>
+                                                        <i class="fas fa-chevron-down text-[10px] text-gray-400" :class="open ? 'rotate-180' : ''" aria-hidden="true"></i>
+                                                    </button>
+
+                                                    <template x-teleport="body">
+                                                        <div x-show="open" :style="popoverStyle" @click.outside="open = false"
+                                                             class="rounded-[12px] border border-[#e5e7eb] bg-white p-2 shadow-2xl ring-1 ring-black/5">
+                                                            <input type="text" x-ref="ckMatSearch" x-model="query" placeholder="Cari bahan..."
+                                                                   class="mb-2 w-full rounded-[8px] border border-[#e5e7eb] bg-[#f8f9fa] px-3 py-1.5 text-[12px] outline-none focus:border-[#df5826] focus:bg-white">
+                                                            <div class="max-h-56 space-y-1 overflow-y-auto">
+                                                                <template x-for="mat in filtered" :key="mat.id">
+                                                                    <button type="button" @click="select(mat)"
+                                                                            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-left text-[12px]"
+                                                                            :class="String(row.raw_material_id) === mat.id ? 'bg-[#fff6f0] font-semibold text-[#df5826]' : 'text-[#374151] hover:bg-gray-50'">
+                                                                        <span class="truncate" x-text="mat.name"></span>
+                                                                        <span class="shrink-0 text-[11px] text-[#7f837e]"
+                                                                              x-text="formatDispatchQty(dispatchDirection === 'from_warehouse' ? mat.warehouse_stock : mat.kitchen_stock) + ' ' + mat.unit"></span>
+                                                                    </button>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+
+                                                <div class="sm:col-span-4">
+                                                    <label class="block text-[11px] font-semibold text-[#53565a]">
+                                                        Jumlah Ambil <span x-show="dispatchMaterialById(row.raw_material_id)" x-text="'(' + (dispatchMaterialById(row.raw_material_id)?.unit || '') + ')'"></span>
+                                                    </label>
+                                                    <input type="number" step="0.000001" min="0.000001" :max="dispatchAvailableStock(row.raw_material_id) || null"
+                                                           :name="'items[' + index + '][quantity]'" x-model="row.quantity" required placeholder="0"
+                                                           class="mt-1 block h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
+                                                </div>
+
+                                                <div class="flex justify-end sm:col-span-1">
+                                                    <button type="button" @click="removeDispatchRow(index)" x-show="dispatchRows.length > 1"
+                                                            class="flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-[10px] border border-red-200 bg-white text-red-600 hover:bg-red-50" title="Hapus baris">
+                                                        <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <p x-show="row.raw_material_id" class="flex flex-wrap items-center gap-x-2 text-[11.5px] text-[#53565a]">
+                                                <span x-text="dispatchDirection === 'from_warehouse' ? 'Stok Gudang Utama:' : 'Stok Central Kitchen:'"></span>
+                                                <strong class="text-[#111827]" x-text="formatDispatchQty(dispatchAvailableStock(row.raw_material_id)) + ' ' + (dispatchMaterialById(row.raw_material_id)?.unit || '')"></strong>
+                                                <template x-if="Number(row.quantity) > 0">
+                                                    <span class="text-[#df5826]">
+                                                        &rarr; Sisa: <strong x-text="formatDispatchQty(dispatchAvailableStock(row.raw_material_id) - Number(row.quantity))"></strong>
+                                                    </span>
+                                                </template>
+                                            </p>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div>
+                                    <label for="ck-dispatch-notes" class="block text-[12px] font-semibold text-[#111827]">Catatan / Nama Pengambil (Opsional)</label>
+                                    <input id="ck-dispatch-notes" type="text" name="notes" x-model="dispatchNotes" maxlength="250"
+                                           placeholder="Contoh: Daging & saus diambil untuk shift sore"
+                                           class="mt-1.5 block h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-end gap-2.5 border-t border-[#e9ebf0] bg-[#f8f9fa] px-6 py-4">
+                                <button type="button" @click="closeDispatchModal()"
+                                        class="h-[40px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[13px] font-semibold text-[#53565a] hover:bg-gray-50">
+                                    Batal
+                                </button>
+                                <button type="submit" :disabled="dispatchSubmitting"
+                                        class="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:opacity-60">
+                                    <i class="fas fa-check text-[12px]" aria-hidden="true"></i>
+                                    <span x-text="dispatchSubmitting ? 'Menyimpan...' : 'Konfirmasi Pengambilan'"></span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             @endcan

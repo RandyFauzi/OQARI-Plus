@@ -61,18 +61,26 @@ class WarehouseController extends Controller
     public function dispatch(DispatchWarehouseRequest $request, DispatchWarehouseToOutlet $action): RedirectResponse
     {
         $validated = $request->validated();
+        $targetType = $validated['target_type'] ?? 'outlet';
+        $toCode = $targetType === 'kitchen'
+            ? InventoryLocation::Kitchen
+            : InventoryLocation::Outlet;
 
-        $transfers = $action->dispatch(
+        $transfers = $action->dispatchBetweenLocations(
             $request->user(),
             (int) $request->user()->shop_id,
-            isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            InventoryLocation::Warehouse,
+            $toCode,
+            $toCode === InventoryLocation::Outlet && isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
             $validated['items'],
             $validated['request_id'],
             $validated['notes'] ?? null,
         );
 
+        $targetLabel = $toCode === InventoryLocation::Kitchen ? 'Central Kitchen' : 'stok outlet';
+
         return redirect()
             ->route('admin.warehouse.index')
-            ->with('status', count($transfers).' barang berhasil dikeluarkan dari Gudang Utama ke stok outlet.');
+            ->with('status', count($transfers).' barang berhasil dikeluarkan dari Gudang Utama ke '.$targetLabel.'.');
     }
 }

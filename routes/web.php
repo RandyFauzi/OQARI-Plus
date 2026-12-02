@@ -218,6 +218,7 @@ $operatingRoutes = function (): void {
         Route::post('/work-orders', [CentralKitchenController::class, 'workOrder'])->middleware('can:manage-production-orders')->name('work-order');
         Route::post('/work-orders/{id}/result', [CentralKitchenController::class, 'result'])->whereNumber('id')->middleware('can:manage-production-orders')->name('result');
         Route::post('/work-orders/{id}/post', [CentralKitchenController::class, 'post'])->whereNumber('id')->middleware('can:post-production')->name('post');
+        Route::post('/dispatch', [CentralKitchenController::class, 'dispatch'])->middleware('can:dispatch-stock')->name('dispatch');
     });
 
     Route::middleware(['can:view-purchases', 'schema:purchasing'])->prefix('admin/purchases')->name('admin.purchases.')->group(function () {

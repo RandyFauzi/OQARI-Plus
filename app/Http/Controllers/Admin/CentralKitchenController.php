@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Inventory\DispatchWarehouseToOutlet;
 use App\Actions\Inventory\ManageProduction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\DispatchCentralKitchenRequest;
+use App\Models\InventoryLocation;
 use App\Models\ProductionRecipe;
 use App\Models\ProductionWorkOrder;
 use App\Models\RawMaterial;
+use App\Models\StockTransfer;
+use App\Services\InventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class CentralKitchenController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, InventoryService $inventory): View
     {
         $shop = $request->user()->shop;
         $orders = ProductionWorkOrder::where('shop_id', $shop->id)->with('recipe.outputMaterial')->latest('id')->paginate(20);
@@ -23,7 +29,34 @@ class CentralKitchenController extends Controller
             ? RawMaterial::where('shop_id', $shop->id)->orderBy('name')->get(['id', 'name', 'unit'])
             : collect();
 
-        return view('Admin.Dashboard.tabs.central-kitchen', compact('shop', 'orders', 'recipes', 'materials'));
+        $allMaterials = RawMaterial::where('shop_id', $shop->id)->orderBy('name')->get(['id', 'name', 'unit', 'current_stock']);
+        $warehouse = Schema::hasTable('inventory_locations') ? $inventory->location($shop->id, InventoryLocation::Warehouse) : null;
+        $kitchen = Schema::hasTable('inventory_locations') ? $inventory->location($shop->id, InventoryLocation::Kitchen) : null;
+        $warehouseBalances = $warehouse ? $warehouse->balances()->pluck('quantity', 'raw_material_id') : collect();
+        $kitchenBalances = $kitchen ? $kitchen->balances()->pluck('quantity', 'raw_material_id') : collect();
+        $branches = $shop->branches_enabled
+            ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'address'])
+            : collect();
+        $kitchenTransfers = ($kitchen && Schema::hasTable('stock_transfers'))
+            ? StockTransfer::where('shop_id', $shop->id)
+                ->where(fn ($q) => $q->where('from_location_id', $kitchen->id)->orWhere('to_location_id', $kitchen->id))
+                ->with(['rawMaterial', 'fromLocation', 'toLocation', 'sender'])
+                ->latest('id')
+                ->paginate(15, ['*'], 'transfers_page')
+            : collect();
+
+        return view('Admin.Dashboard.tabs.central-kitchen', compact(
+            'shop',
+            'orders',
+            'recipes',
+            'materials',
+            'allMaterials',
+            'kitchen',
+            'warehouseBalances',
+            'kitchenBalances',
+            'branches',
+            'kitchenTransfers',
+        ));
     }
 
     public function show(Request $request, int $id): View
@@ -90,6 +123,29 @@ class CentralKitchenController extends Controller
         $production->postResult($request->user(), $id, (int) $data['revision']);
 
         return redirect()->route('admin.production.show', $id)->with('status', 'Hasil produksi dibukukan.');
+    }
+
+    public function dispatch(DispatchCentralKitchenRequest $request, DispatchWarehouseToOutlet $action): RedirectResponse
+    {
+        $validated = $request->validated();
+        $isFromWarehouse = $validated['direction'] === 'from_warehouse';
+
+        $transfers = $action->dispatchBetweenLocations(
+            $request->user(),
+            (int) $request->user()->shop_id,
+            $isFromWarehouse ? InventoryLocation::Warehouse : InventoryLocation::Kitchen,
+            $isFromWarehouse ? InventoryLocation::Kitchen : InventoryLocation::Outlet,
+            $isFromWarehouse ? null : (isset($validated['branch_id']) ? (int) $validated['branch_id'] : null),
+            $validated['items'],
+            $validated['request_id'],
+            $validated['notes'] ?? null,
+        );
+
+        $message = $isFromWarehouse
+            ? count($transfers).' barang berhasil diambil dari Gudang Utama ke Central Kitchen.'
+            : count($transfers).' barang berhasil dikeluarkan dari Central Kitchen ke stok outlet.';
+
+        return redirect()->route('admin.production.index')->with('status', $message);
     }
 
     /** @return list<string> */

@@ -25,11 +25,44 @@ class DispatchWarehouseToOutlet
      */
     public function dispatch(User $actor, int $shopId, ?int $branchId, array $items, string $requestId, ?string $notes = null): array
     {
-        return DB::transaction(function () use ($actor, $shopId, $branchId, $items, $requestId, $notes): array {
+        return $this->dispatchBetweenLocations(
+            $actor,
+            $shopId,
+            InventoryLocation::Warehouse,
+            InventoryLocation::Outlet,
+            $branchId,
+            $items,
+            $requestId,
+            $notes,
+        );
+    }
+
+    /**
+     * Dispatch raw materials between Warehouse, Central Kitchen, and Outlet with idempotent locking.
+     *
+     * @param  array<int, array{raw_material_id: int|string, quantity: float|int|string}>  $items
+     * @return array<int, StockTransfer>
+     */
+    public function dispatchBetweenLocations(
+        User $actor,
+        int $shopId,
+        string $fromCode,
+        string $toCode,
+        ?int $branchId,
+        array $items,
+        string $requestId,
+        ?string $notes = null,
+    ): array {
+        $routeKey = $fromCode.'->'.$toCode;
+        if (! in_array($routeKey, ['warehouse->outlet', 'warehouse->kitchen', 'kitchen->outlet'], true)) {
+            throw ValidationException::withMessages(['direction' => 'Rute pengambilan barang tidak valid.']);
+        }
+
+        return DB::transaction(function () use ($actor, $shopId, $fromCode, $toCode, $branchId, $items, $requestId, $notes, $routeKey): array {
             $shop = Shop::whereKey($shopId)->lockForUpdate()->firstOrFail();
 
             $targetBranch = null;
-            if ($shop->branches_enabled) {
+            if ($toCode === InventoryLocation::Outlet && $shop->branches_enabled) {
                 if ($branchId === null) {
                     throw ValidationException::withMessages(['branch_id' => 'Pilih outlet tujuan pengambilan barang.']);
                 }
@@ -44,8 +77,12 @@ class DispatchWarehouseToOutlet
                 }
             }
 
-            $warehouse = $this->inventory->location($shop->id, InventoryLocation::Warehouse);
-            $outlet = $this->inventory->location($shop->id, InventoryLocation::Outlet, $targetBranch?->id);
+            $fromLocation = $this->inventory->location($shop->id, $fromCode);
+            $toLocation = $this->inventory->location(
+                $shop->id,
+                $toCode,
+                $toCode === InventoryLocation::Outlet ? $targetBranch?->id : null,
+            );
 
             $lines = collect($items)
                 ->map(fn (array $item): array => [
@@ -80,7 +117,11 @@ class DispatchWarehouseToOutlet
                     ->first();
 
                 if ($existing) {
-                    if ((int) $existing->to_location_id !== (int) $outlet->id || (float) $existing->sent_quantity !== $qty) {
+                    if (
+                        (int) $existing->from_location_id !== (int) $fromLocation->id
+                        || (int) $existing->to_location_id !== (int) $toLocation->id
+                        || (float) $existing->sent_quantity !== $qty
+                    ) {
                         throw ValidationException::withMessages(['request_id' => 'Permintaan pengambilan barang ini sudah dipakai untuk data lain.']);
                     }
                     $transfers[] = $existing;
@@ -88,18 +129,18 @@ class DispatchWarehouseToOutlet
                     continue;
                 }
 
-                $available = $this->inventory->quantity($material, $warehouse);
+                $available = $this->inventory->quantity($material, $fromLocation);
                 if ($available < $qty) {
                     throw ValidationException::withMessages([
-                        'items' => "Stok Gudang Utama tidak cukup untuk {$material->name} (tersedia {$this->formatQty($available)} {$material->unit_label}).",
+                        'items' => "Stok {$fromLocation->name} tidak cukup untuk {$material->name} (tersedia {$this->formatQty($available)} {$material->unit_label}).",
                     ]);
                 }
 
                 $transfer = StockTransfer::create([
                     'shop_id' => $shop->id,
                     'request_id' => $lineRequestId,
-                    'from_location_id' => $warehouse->id,
-                    'to_location_id' => $outlet->id,
+                    'from_location_id' => $fromLocation->id,
+                    'to_location_id' => $toLocation->id,
                     'raw_material_id' => $material->id,
                     'sent_quantity' => $qty,
                     'received_quantity' => $qty,
@@ -111,22 +152,22 @@ class DispatchWarehouseToOutlet
                 $suffix = $cleanNotes ? ' · '.$cleanNotes : '';
                 $this->inventory->move(
                     $material,
-                    $warehouse,
+                    $fromLocation,
                     -$qty,
                     'adjustment',
                     'StockTransfer',
                     $transfer->id,
-                    'Pengambilan outlet ke '.$outlet->name.$suffix,
+                    'Pengambilan ke '.$toLocation->name.$suffix,
                     $actor->id,
                 );
                 $this->inventory->move(
                     $material,
-                    $outlet,
+                    $toLocation,
                     $qty,
                     'in',
                     'StockTransfer',
                     $transfer->id,
-                    'Barang masuk dari '.$warehouse->name.$suffix,
+                    'Barang masuk dari '.$fromLocation->name.$suffix,
                     $actor->id,
                 );
 
@@ -135,13 +176,19 @@ class DispatchWarehouseToOutlet
             }
 
             if ($createdCount > 0) {
+                $actionName = match ($routeKey) {
+                    'warehouse->kitchen' => 'warehouse.dispatched_to_kitchen',
+                    'kitchen->outlet' => 'kitchen.dispatched_to_outlet',
+                    default => 'warehouse.dispatched_to_outlet',
+                };
+
                 ActivityLog::create([
                     'shop_id' => $shop->id,
                     'user_id' => $actor->id,
-                    'action' => 'warehouse.dispatched_to_outlet',
+                    'action' => $actionName,
                     'entity_type' => StockTransfer::class,
                     'entity_id' => $transfers[0]->id ?? null,
-                    'description' => 'Mengeluarkan '.$createdCount.' item dari Gudang Utama ke '.$outlet->name.($cleanNotes ? ' ('.$cleanNotes.')' : ''),
+                    'description' => 'Mengeluarkan '.$createdCount.' item dari '.$fromLocation->name.' ke '.$toLocation->name.($cleanNotes ? ' ('.$cleanNotes.')' : ''),
                 ]);
             }
 

@@ -29,6 +29,7 @@
         activeTab: 'stock',
         search: '',
         dispatchModalOpen: @js($hasDispatchErrors),
+        targetType: @js((string) old('target_type', 'outlet')),
         branchesEnabled: @js((bool) $shop->branches_enabled),
         branches: @js($branchPayload),
         branchId: @js((string) old('branch_id', $branches->first()?->id ?? '')),
@@ -92,7 +93,7 @@
                 e.preventDefault();
                 return;
             }
-            if (this.branchesEnabled && !this.branchId) {
+            if (this.targetType === 'outlet' && this.branchesEnabled && !this.branchId) {
                 e.preventDefault();
                 this.clientError = 'Pilih outlet tujuan terlebih dahulu.';
                 return;
@@ -361,6 +362,7 @@
                 <form method="POST" action="{{ route('admin.warehouse.dispatch') }}" @submit="submitDispatchForm($event)" class="flex flex-1 flex-col overflow-hidden">
                     @csrf
                     <input type="hidden" name="request_id" :value="requestId">
+                    <input type="hidden" name="target_type" :value="targetType">
 
                     <div class="flex-1 space-y-4 overflow-y-auto p-6" @scroll="$dispatch('close-warehouse-dropdowns')">
                         <div x-show="clientError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
@@ -368,8 +370,33 @@
                             <span x-text="clientError"></span>
                         </div>
 
+                        <div>
+                            <label class="block text-[12px] font-semibold text-[#111827]">Tujuan Pengambilan <span class="text-red-500">*</span></label>
+                            <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                <button type="button"
+                                        @click="targetType = 'outlet'; clientError = ''"
+                                        class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12.5px] font-semibold transition"
+                                        :class="targetType === 'outlet' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
+                                    <i class="fas fa-store text-[11px]" aria-hidden="true"></i>
+                                    <span>Outlet</span>
+                                </button>
+                                <button type="button"
+                                        @click="targetType = 'kitchen'; clientError = ''"
+                                        class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12.5px] font-semibold transition"
+                                        :class="targetType === 'kitchen' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
+                                    <i class="fas fa-utensils text-[11px]" aria-hidden="true"></i>
+                                    <span>Central Kitchen</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div x-show="targetType === 'kitchen'" x-cloak class="rounded-[10px] border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[12px] text-amber-900">
+                            <i class="fas fa-circle-info mr-1.5 text-amber-600" aria-hidden="true"></i>
+                            Stok Gudang Utama akan berkurang dan langsung masuk ke stok <strong>Central Kitchen</strong>.
+                        </div>
+
                         @if($shop->branches_enabled)
-                            <div x-data="{
+                            <div x-show="targetType === 'outlet'" x-data="{
                                     open: false,
                                     query: '',
                                     pos: { top: 0, bottom: 0, left: 0, width: 300, dropUp: false },
