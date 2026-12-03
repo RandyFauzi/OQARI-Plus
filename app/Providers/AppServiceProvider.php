@@ -14,7 +14,9 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\View as BladeView;
 use Laravel\Passport\Passport;
 
 class AppServiceProvider extends ServiceProvider
@@ -64,6 +66,16 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return app(BranchContext::class)->prefix().$path;
+        });
+
+        View::composer('components.cafe-sidebar', function (BladeView $view): void {
+            $member = Auth::user();
+            $branches = app(BranchContext::class);
+            $outlet = $member?->role === 'owner' && $member->shop?->branches_enabled ? $branches->branch() : null;
+
+            $view->with('ownerOutletBranches', $outlet
+                ? $branches->accessible($member)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'slug'])
+                : collect());
         });
 
         Gate::before(function (User $user): ?bool {

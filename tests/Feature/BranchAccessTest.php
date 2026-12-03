@@ -50,6 +50,31 @@ class BranchAccessTest extends TestCase
         $this->actingAs($manager)->get($this->url($b, 'dashboard'))->assertNotFound();
     }
 
+    public function test_only_owner_can_switch_between_active_outlet_dashboards_from_the_sidebar(): void
+    {
+        [$owner, $firstOutlet, $secondOutlet] = $this->business();
+        $inactiveOutlet = Branch::factory()->create(['shop_id' => $owner->shop_id, 'is_active' => false]);
+        $otherBusinessOutlet = Branch::factory()->create();
+        $staff = $this->staff($secondOutlet, 'manager');
+        $ownerDashboard = route('admin.owner.dashboard');
+
+        $this->actingAs($owner)->get($this->url($firstOutlet, 'dashboard'))->assertOk()
+            ->assertSee('aria-label="Pindah outlet, outlet aktif '.$firstOutlet->name.'"', false)
+            ->assertSee('aria-current="location"', false)
+            ->assertSee('href="'.route('branch.admin.dashboard', ['operatingBranch' => $secondOutlet->slug]).'"', false)
+            ->assertSee('href="'.$ownerDashboard.'"', false)
+            ->assertDontSee($inactiveOutlet->name)
+            ->assertDontSee($otherBusinessOutlet->name);
+
+        $this->get($this->url($secondOutlet, 'dashboard'))->assertOk()
+            ->assertSee('aria-label="Pindah outlet, outlet aktif '.$secondOutlet->name.'"', false);
+        $this->get($ownerDashboard)->assertOk()->assertDontSee('aria-label="Pindah outlet', false);
+
+        $this->actingAs($staff)->get($this->url($secondOutlet, 'dashboard'))->assertOk()
+            ->assertDontSee('aria-label="Pindah outlet', false)
+            ->assertDontSee('Kembali ke Dashboard Owner');
+    }
+
     public function test_only_destination_branch_can_receive_a_transfer(): void
     {
         [$owner, $a, $b] = $this->business();

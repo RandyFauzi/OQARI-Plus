@@ -85,6 +85,46 @@ if ($member?->role === 'superadmin') {
 
         <!-- Navigation Links -->
         <nav class="sidebar-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3" aria-label="Menu utama" x-data="sidebarScroll('{{ $member->id }}')" @scroll.passive="savePosition()" @resize.window="$nextTick(() => revealActive())">
+            @if($ownerOutletBranches->isNotEmpty())
+                <div class="mb-3 border-b border-[#e9ebf0] pb-2">
+                    @if($ownerOutletBranches->count() > 1)
+                        <details class="group mb-1">
+                            <summary class="sidebar-link cursor-pointer list-none border border-[#e9ebf0] bg-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c2410c] [&::-webkit-details-marker]:hidden"
+                                     title="Pindah outlet" aria-label="Pindah outlet, outlet aktif {{ $activeBranch->name }}"
+                                     @click="if (isMinimized && !mobileNavOpen) isMinimized = false">
+                                <i class="fas fa-store" aria-hidden="true"></i>
+                                <span x-show="!isMinimized || mobileNavOpen" class="min-w-0 flex-1">
+                                    <span class="block text-[11px] text-gray-600">Pindah outlet</span>
+                                    <span class="block truncate font-semibold text-gray-900">{{ $activeBranch->name }}</span>
+                                </span>
+                                <span x-show="!isMinimized || mobileNavOpen" class="fas fa-chevron-down shrink-0 text-[10px] transition-transform group-open:rotate-180" aria-hidden="true"></span>
+                            </summary>
+                            <ul x-show="!isMinimized || mobileNavOpen" class="mt-1 rounded-lg border border-[#e9ebf0] bg-white p-1" aria-label="Outlet aktif bisnis">
+                                @foreach($ownerOutletBranches as $outlet)
+                                    <li>
+                                        @if($outlet->id === $activeBranch->id)
+                                            <span class="flex min-h-11 items-center rounded-lg bg-orange-50 px-3 text-sm font-semibold text-orange-800" aria-current="location">
+                                                <span class="min-w-0 flex-1 break-words">{{ $outlet->name }}</span>
+                                                <span class="ml-2 shrink-0 text-xs">Aktif</span>
+                                            </span>
+                                        @else
+                                            <a href="{{ route('branch.admin.dashboard', ['operatingBranch' => $outlet->slug]) }}"
+                                               class="flex min-h-11 items-center rounded-lg px-3 text-sm text-gray-700 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c2410c]">
+                                                <span class="min-w-0 break-words">{{ $outlet->name }}</span>
+                                            </a>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </details>
+                    @endif
+                    <a href="{{ route('admin.owner.dashboard') }}" class="sidebar-link focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c2410c]"
+                       title="Kembali ke Dashboard Owner" aria-label="Kembali ke Dashboard Owner">
+                        <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                        <span x-show="!isMinimized || mobileNavOpen" class="truncate">Dashboard Owner</span>
+                    </a>
+                </div>
+            @endif
             
             @if($member?->role !== 'superadmin')
                 <!-- Top Primary Dashboard Link (Sparta Style) -->
