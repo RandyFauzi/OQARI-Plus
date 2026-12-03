@@ -758,6 +758,7 @@
             isBranchMode: @js((bool) app(\App\Services\BranchContext::class)->id()),
             activeBranchName: @js(app(\App\Services\BranchContext::class)->branch()?->name),
             canManageVouchers: @js(auth()->check() && auth()->user()->role === 'owner'),
+            canManagePayments: @js(auth()->check() && auth()->user()->can('manage-payments')),
             shopBranches: @js($shop ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'is_primary']) : []),
             inventorySubTab: @js(in_array(request('subtab'), ['materials', 'mutations', 'opname'], true) ? request('subtab') : (old('location') || old('count_date') ? 'opname' : 'materials')),
             csrfToken: '{{ csrf_token() }}',
@@ -771,6 +772,7 @@
             routes: {
                 menuTemplateExcel: '{{ route('admin.menu.template.excel') }}',
                 ordersIndex: '{{ route('admin.orders.index') }}',
+                confirmStaticQrisBase: '{{ route('admin.pos.qris.confirm', ['order' => '__ORDER__'], false) }}',
                 logout: '{{ route('logout') }}',
                 shiftsReplicate: '{{ route('admin.shifts.replicate', [], false) }}',
                 logsIndex: '{{ route('admin.logs.index', [], false) }}',

@@ -33,6 +33,18 @@
                   x-text="orders.length">0</span>
         </button>
 
+        <!-- Tab: Menunggu Pembayaran -->
+        <button type="button" @click="setPrimaryOrderFilter('awaiting_payment')"
+            :class="activeOrderFilter === 'awaiting_payment' 
+                ? 'bg-[#fff4ed] text-[#df5826] font-bold border-b-2 border-[#df5826]' 
+                : 'text-[#71717a] hover:text-[#18181b] font-medium border-b-2 border-transparent'"
+            class="px-4 py-2.5 text-[13px] inline-flex items-center gap-2 transition whitespace-nowrap cursor-pointer rounded-t-[10px]">
+            <span>Menunggu Pembayaran</span>
+            <span class="px-2 py-0.5 rounded-[6px] text-[11px] font-bold"
+                  :class="activeOrderFilter === 'awaiting_payment' ? 'bg-[#df5826] text-white' : 'bg-amber-100 text-amber-800'"
+                  x-text="orders.filter(o => isAwaitingPaymentOrder(o)).length">0</span>
+        </button>
+
         <!-- Tab: Open Bill -->
         <button type="button" @click="setPrimaryOrderFilter('open_bill')"
             :class="activeOrderFilter === 'open_bill' 
@@ -278,12 +290,17 @@
 
                                 <span class="text-[#d4d4d8]">•</span>
 
+                                <template x-if="isAwaitingPaymentOrder(order)">
+                                    <span class="inline-flex items-center gap-1 font-semibold text-amber-700">
+                                        <span>Menunggu Pembayaran</span>
+                                    </span>
+                                </template>
                                 <template x-if="isOpenBillOrder(order)">
                                     <span class="inline-flex items-center gap-1">
                                         <span>Open Bill</span>
                                     </span>
                                 </template>
-                                <template x-if="!isOpenBillOrder(order)">
+                                <template x-if="isPaidOrder(order)">
                                     <span class="inline-flex items-center gap-1">
                                         <span>Paid</span>
                                     </span>
@@ -392,7 +409,21 @@
                             </div>
 
                             <!-- Sub-order Status Action Button (Matching Figma) -->
-                            <template x-if="batch.status === 'new'">
+                            <template x-if="batch.status === 'new' && isAwaitingPaymentOrder(order)">
+                                <div class="mt-1">
+                                    <button type="button" x-show="canManagePayments" @click="acceptOrderPayment(order)"
+                                            class="w-full py-2 px-3 rounded-[8px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
+                                        <i class="fas fa-check-circle text-[11px]"></i>
+                                        <span>Terima Pembayaran (ACC)</span>
+                                    </button>
+                                    <div x-show="!canManagePayments"
+                                         class="w-full py-2 px-3 rounded-[8px] bg-amber-50 border border-amber-200 text-amber-800 text-[11.5px] font-semibold flex items-center justify-center gap-1.5">
+                                        <i class="fas fa-clock text-[11px]"></i>
+                                        <span>Menunggu Pembayaran Diterima</span>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="batch.status === 'new' && !isAwaitingPaymentOrder(order)">
                                 <button type="button" @click="updateBatchStatus(order.id, batch.batch_no, 'cooking')"
                                         class="w-full py-2 px-3 rounded-[8px] bg-white hover:bg-gray-50 border border-[#e4e4e7] text-[#18181b] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-1">
                                     <span>Konfirmasi Pesanan</span>

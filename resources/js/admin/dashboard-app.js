@@ -1557,15 +1557,78 @@ const getCsrfToken = () =>
                     }
                     return list;
                 },
+                isAwaitingPaymentOrder(o) {
+                    if (!o) return false;
+                    if (o.is_awaiting_payment) return true;
+                    return o.payment_channel === 'STATIC_QRIS'
+                        && (o.payment_status || 'UNPAID') === 'UNPAID'
+                        && !['Completed', 'COMPLETED', 'Dibatalkan', 'CANCELLED'].includes(o.status || o.order_status);
+                },
                 isOpenBillOrder(o) {
                     if (!o) return false;
+                    if (this.isAwaitingPaymentOrder(o)) return false;
                     if (o.status === 'HOLD' || o.order_status === 'HOLD') return true;
                     if (o.is_open_bill) return true;
                     return (o.payment_status === 'UNPAID' && !['Completed', 'COMPLETED', 'Dibatalkan', 'CANCELLED'].includes(o.status || o.order_status));
                 },
                 isPaidOrder(o) {
                     if (!o) return false;
-                    return !this.isOpenBillOrder(o);
+                    return !this.isOpenBillOrder(o) && !this.isAwaitingPaymentOrder(o);
+                },
+                canManagePayments: Boolean(window.INITIAL_DATA.canManagePayments),
+                async acceptOrderPayment(order) {
+                    if (!order || !this.canManagePayments) return;
+                    const defaultRef = 'QRIS-' + order.id + '-' + Date.now().toString().slice(-6);
+                    const result = await Swal.fire({
+                        title: `Terima Pembayaran #${order.id}?`,
+                        html: `<div class="text-left space-y-3 text-sm text-gray-600">
+                            <p>Konfirmasi dana masuk sebesar <strong class="text-gray-900">Rp ${Number(order.total || 0).toLocaleString('id-ID')}</strong> untuk pesanan <strong>${order.customer || ('#' + order.id)}</strong>.</p>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Referensi Mutasi / QRIS</label>
+                                <input id="swal-qris-ref" class="swal2-input !m-0 !w-full !text-sm" value="${defaultRef}">
+                            </div>
+                        </div>`,
+                        showCancelButton: true,
+                        confirmButtonText: 'Terima & ACC Pembayaran',
+                        cancelButtonText: 'Batal',
+                        confirmButtonColor: '#059669',
+                        preConfirm: () => {
+                            const ref = document.getElementById('swal-qris-ref')?.value?.trim();
+                            if (!ref) {
+                                Swal.showValidationMessage('Referensi pembayaran wajib diisi.');
+                                return false;
+                            }
+                            return ref;
+                        }
+                    });
+
+                    if (!result.isConfirmed || !result.value) return;
+                    const url = (window.INITIAL_DATA.routes?.confirmStaticQrisBase || '/admin/pos/static-qris/__ORDER__/confirm').replace('__ORDER__', order.id);
+
+                    try {
+                        const res = await window.oqariFetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': getCsrfToken()
+                            },
+                            body: JSON.stringify({
+                                reference: result.value,
+                                received_amount: Number(order.total || 0)
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            throw new Error(data.message || 'Gagal mengonfirmasi pembayaran.');
+                        }
+                        this.addToast(`Pembayaran #${order.id} diterima! Pesanan dipindahkan ke Paid.`, 'success');
+                        if (typeof this.fetchLiveOrders === 'function') {
+                            await this.fetchLiveOrders();
+                        }
+                    } catch (err) {
+                        this.addToast(err.message || 'Gagal menerima pembayaran.', 'error');
+                    }
                 },
                 setPrimaryOrderFilter(tab) {
                     this.activeOrderFilter = tab;
@@ -1757,6 +1820,9 @@ const getCsrfToken = () =>
                     });
                 },
                 get ordersByPrimaryTab() {
+                    if (this.activeOrderFilter === 'awaiting_payment') {
+                        return this.orders.filter(o => this.isAwaitingPaymentOrder(o));
+                    }
                     if (this.activeOrderFilter === 'open_bill') {
                         return this.orders.filter(o => this.isOpenBillOrder(o));
                     }
@@ -3307,7 +3373,9 @@ if (res.ok) {
                             status: o.order_status || o.status,
                             order_status: o.order_status || o.status,
                             payment_status: o.payment_status || 'UNPAID',
-                            is_open_bill: (o.order_status === 'HOLD' || o.status === 'HOLD' || (o.payment_status === 'UNPAID' && !['COMPLETED', 'CANCELLED'].includes(o.order_status || o.status))),
+                            payment_channel: o.payment_channel || null,
+                            is_awaiting_payment: (o.payment_channel === 'STATIC_QRIS' && (o.payment_status || 'UNPAID') === 'UNPAID' && !['COMPLETED', 'CANCELLED'].includes(o.order_status || o.status)),
+                            is_open_bill: (!(o.payment_channel === 'STATIC_QRIS' && (o.payment_status || 'UNPAID') === 'UNPAID') && (o.order_status === 'HOLD' || o.status === 'HOLD' || ((o.payment_status || 'UNPAID') === 'UNPAID' && !['COMPLETED', 'CANCELLED'].includes(o.order_status || o.status)))),
                             total: parseFloat(o.grand_total || o.total_price),
                             payment_method: o.payment_method || 'Tunai',
                             total_cogs: parseFloat(o.total_cogs || 0),
