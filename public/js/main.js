@@ -1201,9 +1201,20 @@ async function verifyPickupOutletStock() {
     }
 }
 
+function togglePickupOutletDropdown() {
+    const dropdown = document.getElementById('pickup-outlet-dropdown');
+    const chevron = document.getElementById('pickup-outlet-chevron');
+    if (!dropdown) return;
+    const willOpen = dropdown.classList.contains('hidden');
+    dropdown.classList.toggle('hidden', !willOpen);
+    if (chevron) chevron.classList.toggle('rotate-180', willOpen);
+}
+
 function selectPickupOutlet(el) {
     if (!el) return;
     const branchSlug = el.dataset.branchSlug || '';
+    const branchName = el.dataset.branchName || '';
+    const branchAddress = el.dataset.branchAddress || '';
     const orderUrl = el.dataset.orderUrl || '';
     const voucherUrl = el.dataset.voucherUrl || '';
     const stockCheckUrl = el.dataset.stockCheckUrl || '';
@@ -1215,18 +1226,38 @@ function selectPickupOutlet(el) {
     if (voucherUrl) window.SHOP_VOUCHER_URL = voucherUrl;
     if (stockCheckUrl) window.SHOP_STOCK_CHECK_URL = stockCheckUrl;
 
+    const selectedNameEl = document.getElementById('pickup-selected-name');
+    if (selectedNameEl && branchName) selectedNameEl.innerText = branchName;
+    const selectedAddrEl = document.getElementById('pickup-selected-address');
+    if (selectedAddrEl && branchAddress) {
+        const span = selectedAddrEl.querySelector('span');
+        if (span) span.innerText = branchAddress;
+    }
+
     document.querySelectorAll('.pickup-outlet-option').forEach(btn => {
         const isCurrent = btn === el;
-        btn.className = 'pickup-outlet-option w-full text-left rounded-2xl border p-3.5 transition flex items-start justify-between gap-3 ' +
-            (isCurrent ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-primary/40');
+        btn.className = 'pickup-outlet-option w-full text-left rounded-xl p-2.5 transition flex items-center justify-between gap-3 ' +
+            (isCurrent ? 'bg-primary/10' : 'hover:bg-gray-50');
         const iconBox = btn.querySelector('.h-8.w-8');
         if (iconBox) {
-            iconBox.className = 'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ' +
+            iconBox.className = 'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ' +
                 (isCurrent ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500');
         }
+        const title = btn.querySelector('p');
+        if (title) {
+            title.className = 'text-xs font-bold truncate ' + (isCurrent ? 'text-primary' : 'text-gray-900');
+        }
         const check = btn.querySelector('.pickup-outlet-check');
-        if (check) check.classList.toggle('hidden', !isCurrent);
+        if (check) {
+            check.classList.toggle('opacity-100', isCurrent);
+            check.classList.toggle('opacity-0', !isCurrent);
+        }
     });
+
+    const dropdown = document.getElementById('pickup-outlet-dropdown');
+    const chevron = document.getElementById('pickup-outlet-chevron');
+    if (dropdown) dropdown.classList.add('hidden');
+    if (chevron) chevron.classList.remove('rotate-180');
 
     verifyPickupOutletStock();
 }

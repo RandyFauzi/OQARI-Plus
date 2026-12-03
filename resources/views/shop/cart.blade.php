@@ -90,13 +90,31 @@
 
                 <div class="space-y-4">
                     @if($shop->branches_enabled && ($activeBranches ?? collect())->isNotEmpty())
-                        <div>
+                        <div class="relative">
                             <label class="block text-xs font-bold text-gray-600 mb-2">Pilih Outlet Pengambilan <span class="text-red-500">*</span></label>
                             <input type="hidden" id="pickup-branch-slug" value="{{ $activeBranch?->slug }}">
                             @php
                                 $isCustomDomainCart = request()->attributes->has('custom_domain_shop');
                             @endphp
-                            <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                            <button type="button"
+                                    id="pickup-outlet-trigger"
+                                    onclick="togglePickupOutletDropdown()"
+                                    class="w-full text-left rounded-2xl border border-gray-200 bg-white p-3.5 transition flex items-center justify-between gap-3 hover:border-primary/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                        <i class="fas fa-store text-xs"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p id="pickup-selected-name" class="text-xs font-bold text-gray-900 truncate">{{ $activeBranch?->name ?? 'Pilih Outlet' }}</p>
+                                        <p id="pickup-selected-address" class="mt-0.5 text-[11px] text-gray-500 truncate">
+                                            <i class="fas fa-location-dot mr-1 text-primary/70"></i><span>{{ $activeBranch?->address ?: 'Alamat outlet belum diatur' }}</span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <i id="pickup-outlet-chevron" class="fas fa-chevron-down text-xs text-gray-400 transition-transform duration-200 shrink-0"></i>
+                            </button>
+
+                            <div id="pickup-outlet-dropdown" class="hidden mt-2 rounded-2xl border border-gray-200 bg-white shadow-xl p-1.5 space-y-1 max-h-56 overflow-y-auto">
                                 @foreach($activeBranches as $branchOpt)
                                     @php
                                         $isSelectedOpt = $activeBranch && (int) $activeBranch->id === (int) $branchOpt->id;
@@ -117,23 +135,24 @@
                                             onclick="selectPickupOutlet(this)"
                                             data-branch-slug="{{ $branchOpt->slug }}"
                                             data-branch-name="{{ $branchOpt->name }}"
+                                            data-branch-address="{{ $branchOpt->address ?: 'Alamat outlet belum diatur' }}"
                                             data-order-url="{{ $optOrderUrl }}"
                                             data-voucher-url="{{ $optVoucherUrl }}"
                                             data-stock-check-url="{{ $optStockCheckUrl }}"
                                             data-menu-url="{{ $optMenuUrl }}"
-                                            class="pickup-outlet-option w-full text-left rounded-2xl border p-3.5 transition flex items-start justify-between gap-3 {{ $isSelectedOpt ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-primary/40' }}">
-                                        <div class="flex items-start gap-3 min-w-0">
-                                            <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {{ $isSelectedOpt ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500' }}">
-                                                <i class="fas fa-store text-xs"></i>
+                                            class="pickup-outlet-option w-full text-left rounded-xl p-2.5 transition flex items-center justify-between gap-3 {{ $isSelectedOpt ? 'bg-primary/10' : 'hover:bg-gray-50' }}">
+                                        <div class="flex items-start gap-2.5 min-w-0">
+                                            <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {{ $isSelectedOpt ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500' }}">
+                                                <i class="fas fa-store text-[11px]"></i>
                                             </div>
                                             <div class="min-w-0">
-                                                <p class="text-xs font-bold text-gray-900">{{ $branchOpt->name }}</p>
-                                                <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                                                <p class="text-xs font-bold {{ $isSelectedOpt ? 'text-primary' : 'text-gray-900' }} truncate">{{ $branchOpt->name }}</p>
+                                                <p class="mt-0.5 text-[11px] leading-snug text-gray-500">
                                                     <i class="fas fa-location-dot mr-1 text-primary/70"></i>{{ $branchOpt->address ?: 'Alamat outlet belum diatur' }}
                                                 </p>
                                             </div>
                                         </div>
-                                        <i class="fas fa-check-circle text-sm text-primary shrink-0 mt-1 {{ $isSelectedOpt ? '' : 'hidden' }} pickup-outlet-check"></i>
+                                        <i class="fas fa-check text-xs text-primary shrink-0 pickup-outlet-check {{ $isSelectedOpt ? 'opacity-100' : 'opacity-0' }}"></i>
                                     </button>
                                 @endforeach
                             </div>
@@ -152,7 +171,7 @@
                                     </p>
                                     <ul id="pickup-stock-alert-items" class="mt-2 space-y-1"></ul>
                                     <div class="mt-3 flex flex-wrap gap-2">
-                                        <button type="button" onclick="document.querySelector('.pickup-outlet-option')?.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                                        <button type="button" onclick="const dd = document.getElementById('pickup-outlet-dropdown'); if (dd && dd.classList.contains('hidden')) togglePickupOutletDropdown(); document.getElementById('pickup-outlet-trigger')?.scrollIntoView({ behavior: 'smooth', block: 'center' });"
                                                 class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-800 shadow-2xs hover:bg-gray-50">
                                             <i class="fas fa-store text-primary text-[10px]"></i>
                                             <span>Pilih Outlet Lain</span>
