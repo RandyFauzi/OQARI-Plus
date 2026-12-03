@@ -11,6 +11,7 @@ use App\Services\InventoryService;
 use App\Services\Receipt\ReceiptData;
 use App\Services\Receipt\ReceiptService;
 use App\Services\SchemaCompatibility;
+use App\Services\WhatsappNotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -213,6 +214,10 @@ class LiveOrderManagementController extends Controller
 
         $this->activityLog->execute('update_order_status', $desc, Order::class, $order->id);
 
+        if ($order->order_status === 'READY') {
+            DB::afterCommit(fn () => rescue(fn () => app(WhatsappNotificationService::class)->sendOrderReady($order)));
+        }
+
         return response()->json(['success' => true]);
     }
 
@@ -288,6 +293,10 @@ class LiveOrderManagementController extends Controller
             Order::class,
             $order->id,
         );
+
+        if ($order->order_status === 'READY') {
+            DB::afterCommit(fn () => rescue(fn () => app(WhatsappNotificationService::class)->sendOrderReady($order)));
+        }
 
         return response()->json([
             'success' => true,

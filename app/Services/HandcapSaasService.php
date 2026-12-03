@@ -70,7 +70,7 @@ class HandcapSaasService
     }
 
     /**
-     * @param  array{phone: string, message: string, session?: string, priority?: string, idempotencyKey: string}  $payload
+     * @param  array{phone: string, message: string, session?: string, priority?: string, idempotencyKey: string, mediaUrl?: ?string, mediaType?: ?string}  $payload
      * @return array<string, mixed>
      */
     public function sendMessage(string $tenantId, array $payload): array
@@ -84,12 +84,19 @@ class HandcapSaasService
 
         $priority = (string) ($payload['priority'] ?? 'normal');
 
-        $response = $client->post('/api/v2/messages', [
+        $body = [
             'phone' => $this->normalizePhone((string) $payload['phone']),
             'message' => (string) $payload['message'],
             'session' => (string) ($payload['session'] ?? 'default'),
             'priority' => in_array($priority, ['high', 'normal'], true) ? $priority : 'normal',
-        ]);
+        ];
+
+        if (! empty($payload['mediaUrl'])) {
+            $body['mediaUrl'] = (string) $payload['mediaUrl'];
+            $body['mediaType'] = (string) ($payload['mediaType'] ?? 'image');
+        }
+
+        $response = $client->post('/api/v2/messages', $body);
 
         if ($response->status() === 403) {
             throw new HandcapApiException('Tenant sedang disuspend di WhatsApp Gateway.', 403, $response->json());

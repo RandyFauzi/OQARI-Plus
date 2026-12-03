@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\WhatsappConnection;
 use App\Models\WhatsappMessageLog;
 use App\Services\HandcapSaasService;
+use App\Services\WhatsappNotificationService;
+use Database\Factories\OrderFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -68,12 +70,14 @@ class HandcapWhatsappIntegrationTest extends TestCase
         $this->actingAs($cashierA)->get(route('admin.integrations.whatsapp'))->assertForbidden();
         $this->actingAs($cashierA)->postJson(route('api.wa.connect'))->assertForbidden();
 
-        // Owner loads dashboard page
+        // Owner loads dashboard page (cafe-owner friendly, no developer jargon)
         $this->actingAs($ownerA)
             ->get(route('admin.integrations.whatsapp'))
             ->assertOk()
-            ->assertSee('Integrasi WhatsApp')
-            ->assertSee('tenant_'.$shopA->id);
+            ->assertSee('WhatsApp Toko')
+            ->assertSee('Pesan Otomatis &amp; Template Chat', false)
+            ->assertDontSee('tenant_'.$shopA->id)
+            ->assertDontSee('HANDCAP');
 
         // Connect session
         $this->actingAs($ownerA)
@@ -290,5 +294,64 @@ class HandcapWhatsappIntegrationTest extends TestCase
             'phone' => '628999888777',
             'status' => 'received',
         ]);
+    }
+
+    public function test_owner_can_save_automation_templates_and_send_promo_or_order_receipt(): void
+    {
+        $shop = Shop::factory()->create(['name' => 'Burgerkat Cafe']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $tenantId = 'tenant_'.$shop->id;
+
+        WhatsappConnection::create([
+            'shop_id' => $shop->id,
+            'session_id' => 'default',
+            'tenant_id' => $tenantId,
+            'status' => 'connected',
+            'phone_number' => '628111111111',
+        ]);
+
+        Http::fake([
+            'https://handcap.appku.site/api/v2/messages' => Http::response([
+                'status' => 'success',
+                'data' => ['jobId' => 'JOB_AUTO_1', 'recipient' => '628123456789', 'status' => 'queued'],
+            ], 202),
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson(route('api.wa.settings'), [
+                'receipt_enabled' => true,
+                'receipt_template' => 'Struk #{no_order} di {nama_toko} total {total}',
+                'receipt_include_image' => false,
+                'order_ready_enabled' => true,
+                'order_ready_template' => 'Pesanan #{no_order} siap diambil!',
+                'promo_enabled' => true,
+                'promo_template' => 'Halo {nama_pelanggan}, promo {nama_toko}!',
+                'promo_include_image' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('settings.receipt.enabled', true)
+            ->assertJsonPath('settings.order_ready.enabled', true);
+
+        $this->actingAs($owner)
+            ->postJson(route('api.wa.promo'), [
+                'target' => 'manual',
+                'manual_phone' => '08123456789',
+                'message' => 'Halo {nama_pelanggan}, promo {nama_toko}!',
+                'include_image' => false,
+            ])
+            ->assertStatus(202)
+            ->assertJsonPath('sent_count', 1);
+
+        $order = OrderFactory::new()->create([
+            'shop_id' => $shop->id,
+            'customer_name' => 'Budi',
+            'customer_phone' => '08123456789',
+            'grand_total' => 45000,
+            'payment_status' => 'PAID',
+        ]);
+
+        app(WhatsappNotificationService::class)->sendOrderReceipt($order);
+
+        Http::assertSent(fn (HttpClientRequest $req): bool => str_contains((string) $req['message'], 'Struk #'.$order->id.' di Burgerkat Cafe total Rp 45.000'));
     }
 }

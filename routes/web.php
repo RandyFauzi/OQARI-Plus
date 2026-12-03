@@ -93,6 +93,8 @@ Route::middleware('auth')->controller(WhatsappIntegrationController::class)->gro
     Route::get('/api/wa/status', 'status')->name('api.wa.status');
     Route::post('/api/wa/disconnect', 'disconnect')->name('api.wa.disconnect');
     Route::post('/api/wa/test-send', 'testSend')->name('api.wa.test-send');
+    Route::post('/api/wa/settings', 'saveSettings')->name('api.wa.settings');
+    Route::post('/api/wa/promo', 'sendPromo')->name('api.wa.promo');
 });
 
 Route::middleware('auth')->controller(CustomDomainController::class)->group(function (): void {

@@ -1,53 +1,53 @@
 @extends('Admin.Users.layout')
 
-@section('pageTitle', 'Integrasi WhatsApp')
+@section('pageTitle', 'WhatsApp Toko')
 
 @section('content')
-    <div class="space-y-6" x-data="whatsappIntegration({
+    <div class="space-y-6" x-data="whatsappOwnerConsole({
         initialStatus: @js($connection->status ?? 'disconnected'),
         initialPhone: @js($connection->phone_number ?? ''),
-        tenantId: @js($tenantId),
         isConfigured: @js($isConfigured),
+        settings: @js($settings),
+        customerCount: @js($customerCount),
+        shopName: @js($shop->name),
         connectUrl: @js(route('api.wa.connect')),
         statusUrl: @js(route('api.wa.status')),
         disconnectUrl: @js(route('api.wa.disconnect')),
         testSendUrl: @js(route('api.wa.test-send')),
+        saveSettingsUrl: @js(route('api.wa.settings')),
+        sendPromoUrl: @js(route('api.wa.promo')),
         csrfToken: @js(csrf_token())
     })">
         {{-- Page Header --}}
         <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-                <h1 class="text-[25px] font-semibold leading-tight tracking-tight text-[#111827]">Integrasi WhatsApp</h1>
+                <h1 class="text-[25px] font-semibold leading-tight tracking-tight text-[#111827]">WhatsApp Toko</h1>
                 <p class="mt-0.5 text-[13px] text-[#53565a]">
-                    Hubungkan nomor WhatsApp toko Anda untuk mengirim notifikasi pesanan, struk, dan OTP pelanggan secara terisolasi.
+                    Hubungkan nomor WhatsApp toko untuk mengirim struk, info pesanan siap, dan penawaran promo ke pelanggan otomatis.
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 rounded-full border border-[#e9ebf0] bg-white px-3 py-1.5 text-[11px] font-medium text-[#53565a]">
-                    <span>Tenant:</span>
-                    <code class="font-mono font-semibold text-[#111827]">{{ $tenantId }}</code>
-                </span>
-                <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold"
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] font-semibold"
                       :class="{
                           'border-emerald-200 bg-emerald-50 text-emerald-700': status === 'connected',
                           'border-amber-200 bg-amber-50 text-amber-700': status === 'qr' || status === 'connecting',
                           'border-gray-200 bg-gray-100 text-gray-700': status === 'disconnected'
                       }">
-                    <span class="h-1.5 w-1.5 rounded-full"
+                    <span class="h-2 w-2 rounded-full"
                           :class="{
                               'bg-emerald-500': status === 'connected',
                               'bg-amber-500 animate-pulse': status === 'qr' || status === 'connecting',
                               'bg-gray-400': status === 'disconnected'
                           }"></span>
-                    <span x-text="statusLabel()">Terputus</span>
+                    <span x-text="statusLabel()">Belum Terhubung</span>
                 </span>
             </div>
         </header>
 
         @if(! $isConfigured)
             <div class="rounded-[14px] border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900">
-                <strong>Konfigurasi belum lengkap:</strong> Silakan isi <code>HANDCAP_BASE_URL</code> dan <code>HANDCAP_API_KEY</code> pada file <code>.env</code> server sebelum menghubungkan WhatsApp.
+                Layanan WhatsApp sedang dalam konfigurasi admin platform. Silakan coba beberapa saat lagi atau hubungi tim support OQARI Plus.
             </div>
         @endif
 
@@ -56,153 +56,325 @@
              :class="feedback.type === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'"
              x-text="feedback.message"></div>
 
-        <div class="grid gap-5 lg:grid-cols-12">
-            {{-- Left: Connection & QR Scanner --}}
-            <section class="rounded-[14px] border border-[#e9ebf0] bg-white p-6 shadow-[0px_2px_4px_rgba(38,39,35,0.03)] lg:col-span-6 space-y-5">
-                <div class="flex items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-emerald-50 text-emerald-600">
-                        <i class="fab fa-whatsapp text-[22px]" aria-hidden="true"></i>
-                    </span>
-                    <div>
-                        <h2 class="text-[16px] font-bold text-[#111827]">Koneksi Perangkat WhatsApp</h2>
-                        <p class="mt-0.5 text-[12px] text-[#7f837e]">Sesi WhatsApp terisolasi khusus untuk toko Anda via HANDCAP Gateway.</p>
-                    </div>
-                </div>
-
-                {{-- Disconnected / Initial State --}}
-                <div x-show="status === 'disconnected'" class="rounded-[12px] border border-dashed border-[#e9ebf0] bg-[#f8f9fa] p-6 text-center space-y-4">
-                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#53565a] shadow-2xs">
-                        <i class="fas fa-link-slash text-[18px]" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <p class="text-[14px] font-semibold text-[#111827]">WhatsApp belum terhubung</p>
-                        <p class="mt-1 text-[12px] text-[#7f837e]">Klik tombol di bawah untuk memunculkan QR Code penautan perangkat.</p>
-                    </div>
-                    <button type="button" @click="connect()" :disabled="busy || !isConfigured"
-                            class="inline-flex h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-50">
-                        <i class="fas fa-qrcode text-[13px]" aria-hidden="true"></i>
-                        <span x-text="busy ? 'Memproses...' : 'Hubungkan WhatsApp'">Hubungkan WhatsApp</span>
-                    </button>
-                </div>
-
-                {{-- Connecting State --}}
-                <div x-show="status === 'connecting'" x-cloak class="rounded-[12px] border border-amber-200 bg-amber-50/60 p-6 text-center space-y-3">
-                    <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-amber-600 shadow-2xs">
-                        <i class="fas fa-spinner fa-spin text-[20px]" aria-hidden="true"></i>
-                    </div>
-                    <p class="text-[14px] font-semibold text-[#111827]">Menyiapkan sesi &amp; QR Code...</p>
-                    <p class="text-[12px] text-[#53565a]">Mohon tunggu beberapa detik, sistem sedang memeriksa status koneksi.</p>
-                </div>
-
-                {{-- QR Code Ready State --}}
-                <div x-show="status === 'qr' && qrImageSrc" x-cloak class="rounded-[12px] border border-[#ffd2b8] bg-[#fff6f0]/60 p-5 text-center space-y-4">
-                    <div class="mx-auto inline-flex items-center justify-center rounded-[14px] border border-[#e9ebf0] bg-white p-3 shadow-xs">
-                        <img :src="qrImageSrc" alt="QR Code WhatsApp" class="h-56 w-56 object-contain">
-                    </div>
-                    <div class="space-y-1">
-                        <p class="text-[13px] font-bold text-[#111827]">Scan QR Code dengan WhatsApp Anda</p>
-                        <p class="text-[12px] leading-relaxed text-[#53565a]">
-                            Buka WhatsApp di HP → <strong>Perangkat Tertaut</strong> → <strong>Tautkan Perangkat</strong> → Scan QR ini.
-                        </p>
-                    </div>
-                    <button type="button" @click="disconnect()" :disabled="busy"
-                            class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#53565a] hover:text-red-600">
-                        <span>Batalkan</span>
-                    </button>
-                </div>
-
-                {{-- Connected State --}}
-                <div x-show="status === 'connected'" x-cloak class="rounded-[12px] border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white">
-                                <i class="fas fa-check text-[15px]" aria-hidden="true"></i>
-                            </span>
-                            <div>
-                                <p class="text-[14px] font-bold text-emerald-900">
-                                    Terhubung <span x-show="phoneNumber" x-text="'· +' + phoneNumber" class="font-mono text-[12.5px] font-semibold"></span>
-                                </p>
-                                <p class="text-[12px] text-emerald-700">WhatsApp siap mengirim notifikasi &amp; OTP pelanggan.</p>
-                            </div>
+        <div class="grid gap-6 lg:grid-cols-12">
+            {{-- Left Column: Koneksi Nomor WA + Tes Cepat --}}
+            <div class="space-y-5 lg:col-span-5">
+                <section class="rounded-[14px] border border-[#e9ebf0] bg-white p-6 shadow-[0px_2px_4px_rgba(38,39,35,0.03)] space-y-5">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-emerald-50 text-emerald-600">
+                            <i class="fab fa-whatsapp text-[22px]" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Nomor WhatsApp Toko</h2>
+                            <p class="mt-0.5 text-[12px] text-[#7f837e]">Scan barcode menggunakan WhatsApp di HP toko Anda.</p>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                    {{-- Disconnected --}}
+                    <div x-show="status === 'disconnected'" class="rounded-[12px] border border-dashed border-[#e9ebf0] bg-[#f8f9fa] p-6 text-center space-y-4">
+                        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#53565a] shadow-2xs">
+                            <i class="fas fa-mobile-screen-button text-[18px]" aria-hidden="true"></i>
+                        </div>
+                        <div>
+                            <p class="text-[14px] font-semibold text-[#111827]">Belum ada nomor terhubung</p>
+                            <p class="mt-1 text-[12px] text-[#7f837e]">Klik tombol di bawah untuk memunculkan QR Code penautan WhatsApp.</p>
+                        </div>
+                        <button type="button" @click="connect()" :disabled="busy || !isConfigured"
+                                class="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="fas fa-qrcode text-[13px]" aria-hidden="true"></i>
+                            <span x-text="busy ? 'Menyiapkan QR...' : 'Hubungkan WhatsApp'">Hubungkan WhatsApp</span>
+                        </button>
+                    </div>
+
+                    {{-- Connecting --}}
+                    <div x-show="status === 'connecting'" x-cloak class="rounded-[12px] border border-amber-200 bg-amber-50/60 p-6 text-center space-y-3">
+                        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-amber-600 shadow-2xs">
+                            <i class="fas fa-spinner fa-spin text-[20px]" aria-hidden="true"></i>
+                        </div>
+                        <p class="text-[14px] font-semibold text-[#111827]">Membuat QR Code...</p>
+                        <p class="text-[12px] text-[#53565a]">Tunggu sebentar, QR Code akan muncul otomatis di sini.</p>
+                    </div>
+
+                    {{-- QR Code Ready --}}
+                    <div x-show="status === 'qr' && qrImageSrc" x-cloak class="rounded-[12px] border border-[#ffd2b8] bg-[#fff6f0]/60 p-5 text-center space-y-4">
+                        <div class="mx-auto inline-flex items-center justify-center rounded-[14px] border border-[#e9ebf0] bg-white p-3 shadow-xs">
+                            <img :src="qrImageSrc" alt="QR Code WhatsApp" class="h-52 w-52 object-contain">
+                        </div>
+                        <div class="space-y-1 text-left rounded-[10px] bg-white p-3.5 border border-[#f1f3f5]">
+                            <p class="text-[12.5px] font-bold text-[#111827]">Cara Scan QR Code:</p>
+                            <ol class="list-decimal list-inside space-y-0.5 text-[12px] text-[#53565a]">
+                                <li>Buka aplikasi <strong>WhatsApp</strong> di HP Anda</li>
+                                <li>Pilih menu <strong>Perangkat Tertaut</strong></li>
+                                <li>Ketuk <strong>Tautkan Perangkat</strong> lalu arahkan kamera ke QR ini</li>
+                            </ol>
+                        </div>
                         <button type="button" @click="disconnect()" :disabled="busy"
-                                class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] border border-red-200 bg-white px-4 text-[12.5px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">
-                            <i class="fas fa-power-off text-[11px]" aria-hidden="true"></i>
-                            <span x-text="busy ? 'Memutuskan...' : 'Putuskan Koneksi'">Putuskan Koneksi</span>
+                                class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#53565a] hover:text-red-600">
+                            <span>Batalkan</span>
                         </button>
                     </div>
-                </div>
-            </section>
 
-            {{-- Right: Test Send Form --}}
-            <section class="rounded-[14px] border border-[#e9ebf0] bg-white p-6 shadow-[0px_2px_4px_rgba(38,39,35,0.03)] lg:col-span-6 space-y-5">
-                <div class="flex items-start gap-3">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#fff6f0] text-[#df5826]">
-                        <i class="fas fa-paper-plane text-[16px]" aria-hidden="true"></i>
-                    </span>
-                    <div>
-                        <h2 class="text-[16px] font-bold text-[#111827]">Kirim Pesan Uji Coba</h2>
-                        <p class="mt-0.5 text-[12px] text-[#7f837e]">Pastikan koneksi aktif sebelum menguji pengiriman pesan lewat antrean HANDCAP v2.</p>
+                    {{-- Connected --}}
+                    <div x-show="status === 'connected'" x-cloak class="rounded-[12px] border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                                <i class="fas fa-check text-[15px]" aria-hidden="true"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <p class="text-[14px] font-bold text-emerald-900">
+                                    Terhubung <span x-show="phoneNumber" x-text="'· +' + phoneNumber" class="font-mono text-[12.5px] font-semibold"></span>
+                                </p>
+                                <p class="text-[12px] text-emerald-700">Siap mengirim struk, info pesanan siap &amp; promo.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="button" @click="showTestForm = !showTestForm"
+                                    class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-emerald-300 bg-white px-3.5 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-50">
+                                <i class="fas fa-paper-plane text-[11px]" aria-hidden="true"></i>
+                                <span>Tes Kirim Pesan</span>
+                            </button>
+                            <button type="button" @click="disconnect()" :disabled="busy"
+                                    class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] border border-red-200 bg-white px-3.5 text-[12px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">
+                                <i class="fas fa-power-off text-[11px]" aria-hidden="true"></i>
+                                <span x-text="busy ? 'Memutuskan...' : 'Putuskan'">Putuskan</span>
+                            </button>
+                        </div>
+
+                        {{-- Quick Test Message Drawer --}}
+                        <form x-show="showTestForm" x-cloak @submit.prevent="sendTestMessage()" class="space-y-3 border-t border-emerald-200 pt-4">
+                            <div>
+                                <label class="block text-[11.5px] font-semibold text-[#111827]">Nomor Tujuan Tes</label>
+                                <input type="text" x-model="testForm.phone" required placeholder="Contoh: 08123456789"
+                                       class="mt-1 block h-[38px] w-full rounded-[8px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11.5px] font-semibold text-[#111827]">Pesan Tes</label>
+                                <input type="text" x-model="testForm.message" required
+                                       class="mt-1 block h-[38px] w-full rounded-[8px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none">
+                            </div>
+                            <button type="submit" :disabled="testBusy"
+                                    class="inline-flex h-[36px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-emerald-600 px-4 text-[12px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
+                                <span x-text="testBusy ? 'Mengirim...' : 'Kirim Sekarang'">Kirim Sekarang</span>
+                            </button>
+                        </form>
                     </div>
-                </div>
+                </section>
 
-                <form @submit.prevent="sendTestMessage()" class="space-y-4">
-                    <div>
-                        <label for="wa-test-phone" class="block text-[12px] font-semibold text-[#111827]">Nomor WhatsApp Tujuan</label>
-                        <input id="wa-test-phone" type="text" x-model="testForm.phone" required placeholder="Contoh: 628123456789"
-                               class="mt-1.5 block h-[42px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] placeholder-[#7f837e] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15">
+                {{-- Broadcast Penawaran / Promo Pelanggan --}}
+                <section class="rounded-[14px] border border-[#e9ebf0] bg-white p-6 shadow-[0px_2px_4px_rgba(38,39,35,0.03)] space-y-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#fff6f0] text-[#df5826]">
+                            <i class="fas fa-bullhorn text-[15px]" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="text-[15px] font-bold text-[#111827]">Kirim Penawaran &amp; Promo</h2>
+                            <p class="mt-0.5 text-[12px] text-[#7f837e]">Kirim info promo atau menu baru ke pelanggan yang pernah memesan ({{ $customerCount }} kontak tercatat).</p>
+                        </div>
                     </div>
 
-                    <div>
-                        <label for="wa-test-message" class="block text-[12px] font-semibold text-[#111827]">Isi Pesan</label>
-                        <textarea id="wa-test-message" rows="3" x-model="testForm.message" required placeholder="Halo! Ini pesan uji coba dari OQARI Plus."
-                                  class="mt-1.5 block w-full rounded-[10px] border border-[#e9ebf0] bg-white p-3.5 text-[13px] text-[#111827] placeholder-[#7f837e] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"></textarea>
+                    <form @submit.prevent="sendPromo()" class="space-y-3.5">
+                        <div>
+                            <label class="block text-[12px] font-semibold text-[#111827]">Kirim Ke Siapa?</label>
+                            <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                <button type="button" @click="promoForm.target = 'all_customers'"
+                                        :class="promoForm.target === 'all_customers' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-white text-[#53565a]'"
+                                        class="cursor-pointer rounded-[10px] border px-3 py-2 text-[12px] font-semibold transition">
+                                    Pelanggan ({{ $customerCount }})
+                                </button>
+                                <button type="button" @click="promoForm.target = 'manual'"
+                                        :class="promoForm.target === 'manual' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-white text-[#53565a]'"
+                                        class="cursor-pointer rounded-[10px] border px-3 py-2 text-[12px] font-semibold transition">
+                                    Nomor Tertentu
+                                </button>
+                            </div>
+                        </div>
+
+                        @if($outlets->isNotEmpty())
+                            <div x-show="promoForm.target === 'all_customers'">
+                                <label class="block text-[12px] font-semibold text-[#111827]">Filter Outlet (Opsional)</label>
+                                <select x-model="promoForm.branch_id"
+                                        class="mt-1 block h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none">
+                                    <option value="">Semua Outlet</option>
+                                    @foreach($outlets as $outlet)
+                                        <option value="{{ $outlet->id }}">{{ $outlet->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+
+                        <div x-show="promoForm.target === 'manual'" x-cloak>
+                            <label class="block text-[12px] font-semibold text-[#111827]">Nomor WhatsApp</label>
+                            <input type="text" x-model="promoForm.manual_phone" placeholder="Contoh: 08123456789"
+                                   class="mt-1 block h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none">
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between">
+                                <label class="block text-[12px] font-semibold text-[#111827]">Isi Pesan Penawaran</label>
+                                <button type="button" @click="insertVar('promo', '{nama_pelanggan}')" class="cursor-pointer text-[11px] font-semibold text-[#df5826] hover:underline">+ Nama Pelanggan</button>
+                            </div>
+                            <textarea rows="3" x-model="settings.promo.template" required
+                                      class="mt-1 block w-full rounded-[10px] border border-[#e9ebf0] bg-white p-3 text-[12.5px] text-[#111827] focus:border-[#df5826] focus:outline-none"></textarea>
+                        </div>
+
+                        <label class="flex cursor-pointer items-center gap-2 text-[12px] text-[#53565a]">
+                            <input type="checkbox" x-model="settings.promo.include_image" class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+                            <span>Sertakan gambar promo (atur gambar di panel sebelah kanan)</span>
+                        </label>
+
+                        <button type="submit" :disabled="promoBusy || status !== 'connected'"
+                                class="inline-flex h-[40px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-50">
+                            <i class="fas fa-paper-plane text-[12px]" aria-hidden="true"></i>
+                            <span x-text="promoBusy ? 'Mengirim...' : 'Kirim Penawaran Sekarang'">Kirim Penawaran Sekarang</span>
+                        </button>
+                    </form>
+                </section>
+            </div>
+
+            {{-- Right Column: Pengaturan Fitur Otomatis & Template Chat --}}
+            <div class="lg:col-span-7">
+                <form @submit.prevent="saveSettings()" class="rounded-[14px] border border-[#e9ebf0] bg-white shadow-[0px_2px_4px_rgba(38,39,35,0.03)] overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9ebf0] px-6 py-4">
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Pesan Otomatis &amp; Template Chat</h2>
+                            <p class="mt-0.5 text-[12px] text-[#7f837e]">Pilih pesan apa saja yang dikirim otomatis ke pelanggan dan ubah kata-katanya.</p>
+                        </div>
+                        <button type="submit" :disabled="savingSettings"
+                                class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12.5px] font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:opacity-50">
+                            <i class="fas fa-save text-[11px]" aria-hidden="true"></i>
+                            <span x-text="savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'">Simpan Pengaturan</span>
+                        </button>
                     </div>
 
-                    <button type="submit" :disabled="testBusy || status !== 'connected'"
-                            class="inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[13px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-50">
-                        <i class="fas fa-paper-plane text-[12px]" aria-hidden="true"></i>
-                        <span x-text="testBusy ? 'Mengirim ke Antrean...' : 'Kirim Pesan Uji Coba'">Kirim Pesan Uji Coba</span>
-                    </button>
+                    <div class="divide-y divide-[#f1f3f5]">
+                        {{-- 1. Struk & Konfirmasi Pesanan --}}
+                        <div class="p-6 space-y-4">
+                            <div class="flex items-start justify-between gap-4">
+                                <div class="flex items-start gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#fff6f0] text-[#df5826]">
+                                        <i class="fas fa-receipt text-[14px]" aria-hidden="true"></i>
+                                    </span>
+                                    <div>
+                                        <p class="text-[14px] font-bold text-[#111827]">Kirim Struk &amp; Konfirmasi Pesanan</p>
+                                        <p class="text-[12px] text-[#7f837e]">Otomatis dikirim ke WhatsApp pelanggan setiap ada pesanan baru yang masuk.</p>
+                                    </div>
+                                </div>
+                                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                                    <input type="checkbox" x-model="settings.receipt.enabled" class="peer sr-only">
+                                    <div class="h-6 w-11 rounded-full bg-gray-200 transition peer-checked:bg-[#df5826] after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[11px] font-semibold text-[#7f837e] mr-1">Sisipkan data:</span>
+                                    <template x-for="tag in ['{nama_pelanggan}', '{nama_toko}', '{outlet}', '{no_order}', '{daftar_menu}', '{total}', '{link_struk}']" :key="tag">
+                                        <button type="button" @click="insertVar('receipt', tag)"
+                                                class="cursor-pointer rounded-md border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#53565a] hover:border-[#ffd2b8] hover:bg-[#fff6f0] hover:text-[#df5826]"
+                                                x-text="tag"></button>
+                                    </template>
+                                </div>
+                                <textarea rows="5" x-model="settings.receipt.template"
+                                          class="block w-full rounded-[10px] border border-[#e9ebf0] bg-white p-3.5 text-[12.5px] leading-relaxed text-[#111827] focus:border-[#df5826] focus:outline-none"></textarea>
+                            </div>
+
+                            <div class="rounded-[12px] border border-[#f1f3f5] bg-[#f8f9fa] p-3.5 space-y-2.5">
+                                <label class="flex cursor-pointer items-center justify-between gap-2 text-[12.5px] font-semibold text-[#111827]">
+                                    <span>Lampirkan gambar pada pesan struk (opsional)</span>
+                                    <input type="checkbox" x-model="settings.receipt.include_image" class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+                                </label>
+                                <div x-show="settings.receipt.include_image" x-cloak class="flex flex-wrap items-center gap-3 pt-1">
+                                    <input type="file" accept="image/*" @change="receiptImageFile = $event.target.files[0] || null"
+                                           class="text-[11.5px] text-[#53565a] file:mr-3 file:rounded-lg file:border-0 file:bg-[#fff6f0] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-[#df5826]">
+                                    <img x-show="settings.receipt.image_url" :src="settings.receipt.image_url" alt="Lampiran struk" class="h-10 w-10 rounded-lg object-cover border border-[#e9ebf0]">
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- 2. Info Pesanan Siap --}}
+                        <div class="p-6 space-y-4">
+                            <div class="flex items-start justify-between gap-4">
+                                <div class="flex items-start gap-3">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-emerald-50 text-emerald-600">
+                                        <i class="fas fa-bell text-[14px]" aria-hidden="true"></i>
+                                    </span>
+                                    <div>
+                                        <p class="text-[14px] font-bold text-[#111827]">Notifikasi Pesanan Siap Diambil</p>
+                                        <p class="text-[12px] text-[#7f837e]">Otomatis mengirim WhatsApp ke pelanggan saat dapur menandai pesanan <strong>Siap Disajikan</strong>.</p>
+                                    </div>
+                                </div>
+                                <label class="relative inline-flex cursor-pointer items-center shrink-0">
+                                    <input type="checkbox" x-model="settings.order_ready.enabled" class="peer sr-only">
+                                    <div class="h-6 w-11 rounded-full bg-gray-200 transition peer-checked:bg-[#df5826] after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[11px] font-semibold text-[#7f837e] mr-1">Sisipkan data:</span>
+                                    <template x-for="tag in ['{nama_pelanggan}', '{nama_toko}', '{outlet}', '{no_order}']" :key="tag">
+                                        <button type="button" @click="insertVar('order_ready', tag)"
+                                                class="cursor-pointer rounded-md border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#53565a] hover:border-[#ffd2b8] hover:bg-[#fff6f0] hover:text-[#df5826]"
+                                                x-text="tag"></button>
+                                    </template>
+                                </div>
+                                <textarea rows="3" x-model="settings.order_ready.template"
+                                          class="block w-full rounded-[10px] border border-[#e9ebf0] bg-white p-3.5 text-[12.5px] leading-relaxed text-[#111827] focus:border-[#df5826] focus:outline-none"></textarea>
+                            </div>
+                        </div>
+
+                        {{-- 3. Gambar Lampiran Promo --}}
+                        <div class="p-6 space-y-3">
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-sky-50 text-sky-600">
+                                    <i class="fas fa-image text-[14px]" aria-hidden="true"></i>
+                                </span>
+                                <div>
+                                    <p class="text-[14px] font-bold text-[#111827]">Gambar Banner Promo</p>
+                                    <p class="text-[12px] text-[#7f837e]">Upload poster/gambar menu untuk dikirim bersamaan dengan pesan penawaran promo.</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#f1f3f5] bg-[#f8f9fa] p-3.5">
+                                <input type="file" accept="image/*" @change="promoImageFile = $event.target.files[0] || null"
+                                       class="text-[11.5px] text-[#53565a] file:mr-3 file:rounded-lg file:border-0 file:bg-[#fff6f0] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-[#df5826]">
+                                <img x-show="settings.promo.image_url" :src="settings.promo.image_url" alt="Poster promo" class="h-12 w-12 rounded-lg object-cover border border-[#e9ebf0]">
+                            </div>
+                        </div>
+                    </div>
                 </form>
-
-                {{-- Webhook Endpoint Info for HANDCAP --}}
-                <div class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-4 space-y-2" x-data="{ copiedWebhook: false }">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[12px] font-bold text-[#111827]">Webhook URL (Untuk Pengaturan di HANDCAP)</span>
-                        <button type="button"
-                                @click="navigator.clipboard?.writeText('{{ url('/api/webhooks/handcap') }}'); copiedWebhook = true; setTimeout(() => copiedWebhook = false, 2000)"
-                                class="cursor-pointer text-[11px] font-semibold text-[#df5826] hover:underline">
-                            <span x-text="copiedWebhook ? 'Tersalin!' : 'Salin URL'">Salin URL</span>
-                        </button>
-                    </div>
-                    <p class="break-all font-mono text-[11.5px] font-semibold text-[#111827]">{{ url('/api/webhooks/handcap') }}</p>
-                    <p class="text-[11px] text-[#7f837e]">Tempel URL ini di dashboard HANDCAP agar status koneksi (`session.update`) &amp; status pesan (`message.status`) otomatis tersinkron.</p>
-                </div>
-            </section>
+            </div>
         </div>
     </div>
 
     <script>
-        function whatsappIntegration(config) {
+        function whatsappOwnerConsole(config) {
             return {
                 status: config.initialStatus || 'disconnected',
                 phoneNumber: config.initialPhone || '',
                 qrImageSrc: '',
                 busy: false,
                 testBusy: false,
+                promoBusy: false,
+                savingSettings: false,
+                showTestForm: false,
                 pollTimer: null,
                 isConfigured: Boolean(config.isConfigured),
+                settings: config.settings,
+                receiptImageFile: null,
+                promoImageFile: null,
                 feedback: { type: 'success', message: '' },
                 testForm: {
                     phone: '',
-                    message: 'Halo! Ini pesan uji coba dari {{ addslashes($shop->name) }}.',
+                    message: 'Halo! Ini pesan uji coba dari ' + (config.shopName || 'Toko') + '.',
+                },
+                promoForm: {
+                    target: 'all_customers',
+                    branch_id: '',
+                    manual_phone: '',
                 },
                 init() {
-                    if (this.isConfigured && (this.status === 'connecting' || this.status === 'qr' || this.status === 'connected')) {
+                    if (this.isConfigured && ['connecting', 'qr', 'connected'].includes(this.status)) {
                         this.fetchStatus();
                     }
                     if (this.status === 'connecting' || this.status === 'qr') {
@@ -211,9 +383,13 @@
                 },
                 statusLabel() {
                     if (this.status === 'connected') return 'Terhubung';
-                    if (this.status === 'qr') return 'Menunggu Scan QR';
-                    if (this.status === 'connecting') return 'Menghubungkan...';
-                    return 'Terputus';
+                    if (this.status === 'qr') return 'Siap Scan QR';
+                    if (this.status === 'connecting') return 'Menyiapkan QR...';
+                    return 'Belum Terhubung';
+                },
+                insertVar(section, tag) {
+                    const current = this.settings[section]?.template || '';
+                    this.settings[section].template = current + (current.endsWith(' ') || current === '' ? '' : ' ') + tag;
                 },
                 async connect() {
                     this.busy = true;
@@ -221,20 +397,14 @@
                     try {
                         const res = await fetch(config.connectUrl, {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': config.csrfToken,
-                            },
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': config.csrfToken },
                             body: JSON.stringify({ session: 'default' }),
                         });
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.message || 'Gagal memulai koneksi WhatsApp.');
                         this.status = data?.data?.status || 'connecting';
                         await this.fetchStatus();
-                        if (this.status !== 'connected') {
-                            this.startPolling();
-                        }
+                        if (this.status !== 'connected') this.startPolling();
                     } catch (err) {
                         this.feedback = { type: 'error', message: err.message };
                     } finally {
@@ -243,11 +413,9 @@
                 },
                 async fetchStatus() {
                     try {
-                        const res = await fetch(config.statusUrl, {
-                            headers: { 'Accept': 'application/json' },
-                        });
+                        const res = await fetch(config.statusUrl, { headers: { 'Accept': 'application/json' } });
                         const data = await res.json();
-                        if (!res.ok) throw new Error(data.message || 'Gagal mengambil status WhatsApp.');
+                        if (!res.ok) throw new Error(data.message || 'Gagal memeriksa status WhatsApp.');
 
                         const payload = data?.data || {};
                         this.status = payload.status || 'disconnected';
@@ -255,13 +423,9 @@
                             this.phoneNumber = String(payload.phoneNumber || payload.phone).replace(/^\+/, '');
                         }
                         const qrData = payload.qrDataUrl || payload.qr || '';
-
                         if (this.status === 'qr' && qrData) {
                             this.qrImageSrc = qrData;
-                        } else if (this.status === 'connected') {
-                            this.stopPolling();
-                            this.qrImageSrc = '';
-                        } else if (this.status === 'disconnected') {
+                        } else if (this.status === 'connected' || this.status === 'disconnected') {
                             this.stopPolling();
                             this.qrImageSrc = '';
                         }
@@ -287,11 +451,7 @@
                     try {
                         const res = await fetch(config.disconnectUrl, {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': config.csrfToken,
-                            },
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': config.csrfToken },
                             body: JSON.stringify({ session: 'default' }),
                         });
                         const data = await res.json();
@@ -299,7 +459,8 @@
                         this.status = 'disconnected';
                         this.phoneNumber = '';
                         this.qrImageSrc = '';
-                        this.feedback = { type: 'success', message: 'Koneksi WhatsApp berhasil diputuskan.' };
+                        this.showTestForm = false;
+                        this.feedback = { type: 'success', message: 'WhatsApp toko berhasil diputuskan.' };
                     } catch (err) {
                         this.feedback = { type: 'error', message: err.message };
                     } finally {
@@ -312,25 +473,75 @@
                     try {
                         const res = await fetch(config.testSendUrl, {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': config.csrfToken,
-                            },
-                            body: JSON.stringify({
-                                phone: this.testForm.phone,
-                                message: this.testForm.message,
-                                priority: 'normal',
-                            }),
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': config.csrfToken },
+                            body: JSON.stringify({ phone: this.testForm.phone, message: this.testForm.message, priority: 'normal' }),
                         });
                         const data = await res.json();
-                        if (!res.ok) throw new Error(data.message || 'Gagal mengirim pesan uji coba.');
-                        const jobId = data?.data?.jobId || '-';
-                        this.feedback = { type: 'success', message: `Pesan masuk antrean HANDCAP (Job ID: ${jobId}).` };
+                        if (!res.ok) throw new Error(data.message || 'Gagal mengirim pesan tes.');
+                        this.feedback = { type: 'success', message: 'Pesan tes berhasil dikirim ke WhatsApp tujuan.' };
                     } catch (err) {
                         this.feedback = { type: 'error', message: err.message };
                     } finally {
                         this.testBusy = false;
+                    }
+                },
+                async saveSettings() {
+                    this.savingSettings = true;
+                    this.feedback = { type: 'success', message: '' };
+                    try {
+                        const fd = new FormData();
+                        fd.append('receipt_enabled', this.settings.receipt.enabled ? '1' : '0');
+                        fd.append('receipt_template', this.settings.receipt.template || '');
+                        fd.append('receipt_include_image', this.settings.receipt.include_image ? '1' : '0');
+                        if (this.receiptImageFile) fd.append('receipt_image', this.receiptImageFile);
+
+                        fd.append('order_ready_enabled', this.settings.order_ready.enabled ? '1' : '0');
+                        fd.append('order_ready_template', this.settings.order_ready.template || '');
+
+                        fd.append('promo_enabled', this.settings.promo.enabled ? '1' : '0');
+                        fd.append('promo_template', this.settings.promo.template || '');
+                        fd.append('promo_include_image', this.settings.promo.include_image ? '1' : '0');
+                        if (this.promoImageFile) fd.append('promo_image', this.promoImageFile);
+
+                        const res = await fetch(config.saveSettingsUrl, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': config.csrfToken },
+                            body: fd,
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || 'Gagal menyimpan pengaturan.');
+                        if (data.settings) this.settings = data.settings;
+                        this.receiptImageFile = null;
+                        this.promoImageFile = null;
+                        this.feedback = { type: 'success', message: data.message || 'Pengaturan berhasil disimpan.' };
+                    } catch (err) {
+                        this.feedback = { type: 'error', message: err.message };
+                    } finally {
+                        this.savingSettings = false;
+                    }
+                },
+                async sendPromo() {
+                    this.promoBusy = true;
+                    this.feedback = { type: 'success', message: '' };
+                    try {
+                        const res = await fetch(config.sendPromoUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': config.csrfToken },
+                            body: JSON.stringify({
+                                target: this.promoForm.target,
+                                branch_id: this.promoForm.branch_id || null,
+                                manual_phone: this.promoForm.manual_phone || null,
+                                message: this.settings.promo.template || '',
+                                include_image: Boolean(this.settings.promo.include_image),
+                            }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || 'Gagal mengirim penawaran.');
+                        this.feedback = { type: 'success', message: data.message || 'Penawaran berhasil dikirim.' };
+                    } catch (err) {
+                        this.feedback = { type: 'error', message: err.message };
+                    } finally {
+                        this.promoBusy = false;
                     }
                 }
             };

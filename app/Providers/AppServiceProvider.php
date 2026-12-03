@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Events\OrderCreated;
 use App\Mcp\McpOAuthAccessToken;
 use App\Mcp\McpOAuthResource;
 use App\Models\McpConnection;
@@ -9,9 +10,11 @@ use App\Models\User;
 use App\Services\BranchContext;
 use App\Services\McpAccess;
 use App\Services\SchemaCompatibility;
+use App\Services\WhatsappNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -115,5 +118,9 @@ class AppServiceProvider extends ServiceProvider
             || $user->can('manage-settings')
             || $user->can('view-reports'));
         Gate::define('view-dashboard', fn (User $user): bool => count(array_intersect(array_merge(config('access.dashboard'), ['view-orders']), $user->effectivePermissions())) > 0);
+
+        Event::listen(OrderCreated::class, function (OrderCreated $event): void {
+            rescue(fn () => app(WhatsappNotificationService::class)->sendOrderReceipt($event->order));
+        });
     }
 }
