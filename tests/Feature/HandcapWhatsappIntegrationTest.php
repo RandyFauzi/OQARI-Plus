@@ -48,6 +48,7 @@ class HandcapWhatsappIntegrationTest extends TestCase
                         'tenantId' => 'tenant_'.$shopA->id,
                         'status' => 'qr',
                         'qr' => '2@mock-qr-string',
+                        'qrDataUrl' => 'data:image/png;base64,iVBORw0KGgo=',
                     ],
                 ], 200)
                 ->push(['status' => 'success', 'data' => ['status' => 'disconnected']], 200),
@@ -84,7 +85,7 @@ class HandcapWhatsappIntegrationTest extends TestCase
             ->getJson(route('api.wa.status'))
             ->assertOk()
             ->assertJsonPath('data.status', 'qr')
-            ->assertJsonPath('data.qr', '2@mock-qr-string');
+            ->assertJsonPath('data.qrDataUrl', 'data:image/png;base64,iVBORw0KGgo=');
 
         // Test send message (v2 queue + Idempotency-Key)
         $this->actingAs($ownerA)

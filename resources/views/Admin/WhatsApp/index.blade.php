@@ -94,10 +94,9 @@
                 </div>
 
                 {{-- QR Code Ready State --}}
-                <div x-show="status === 'qr' && qrCode" x-cloak class="rounded-[12px] border border-[#ffd2b8] bg-[#fff6f0]/60 p-5 text-center space-y-4">
+                <div x-show="status === 'qr' && qrImageSrc" x-cloak class="rounded-[12px] border border-[#ffd2b8] bg-[#fff6f0]/60 p-5 text-center space-y-4">
                     <div class="mx-auto inline-flex items-center justify-center rounded-[14px] border border-[#e9ebf0] bg-white p-3 shadow-xs">
-                        <img x-show="qrImageSrc" :src="qrImageSrc" alt="QR Code WhatsApp" class="h-56 w-56 object-contain">
-                        <canvas x-show="!qrImageSrc" id="wa-qr-canvas" class="h-56 w-56"></canvas>
+                        <img :src="qrImageSrc" alt="QR Code WhatsApp" class="h-56 w-56 object-contain">
                     </div>
                     <div class="space-y-1">
                         <p class="text-[13px] font-bold text-[#111827]">Scan QR Code dengan WhatsApp Anda</p>
@@ -184,12 +183,10 @@
         </div>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
     <script>
         function whatsappIntegration(config) {
             return {
                 status: config.initialStatus || 'disconnected',
-                qrCode: null,
                 qrImageSrc: '',
                 busy: false,
                 testBusy: false,
@@ -250,34 +247,21 @@
 
                         const payload = data?.data || {};
                         this.status = payload.status || 'disconnected';
-                        this.qrCode = payload.qr || null;
+                        const qrData = payload.qrDataUrl || payload.qr || '';
 
-                        if (this.status === 'qr' && this.qrCode) {
-                            this.renderQr(this.qrCode);
+                        if (this.status === 'qr' && qrData) {
+                            this.qrImageSrc = qrData;
                         } else if (this.status === 'connected') {
                             this.stopPolling();
-                            this.qrCode = null;
                             this.qrImageSrc = '';
                         } else if (this.status === 'disconnected') {
                             this.stopPolling();
+                            this.qrImageSrc = '';
                         }
                     } catch (err) {
                         this.feedback = { type: 'error', message: err.message };
                         this.stopPolling();
                     }
-                },
-                renderQr(qrValue) {
-                    if (typeof qrValue === 'string' && qrValue.startsWith('data:image')) {
-                        this.qrImageSrc = qrValue;
-                        return;
-                    }
-                    this.qrImageSrc = '';
-                    this.$nextTick(() => {
-                        const canvas = document.getElementById('wa-qr-canvas');
-                        if (canvas && window.QRCode) {
-                            window.QRCode.toCanvas(canvas, qrValue, { width: 224, margin: 2 });
-                        }
-                    });
                 },
                 startPolling() {
                     this.stopPolling();
@@ -306,7 +290,6 @@
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.message || 'Gagal memutuskan koneksi WhatsApp.');
                         this.status = 'disconnected';
-                        this.qrCode = null;
                         this.qrImageSrc = '';
                         this.feedback = { type: 'success', message: 'Koneksi WhatsApp berhasil diputuskan.' };
                     } catch (err) {
