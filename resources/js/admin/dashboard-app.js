@@ -1157,6 +1157,7 @@ const getCsrfToken = () =>
                     slogan: window.INITIAL_DATA.shop?.slogan || '',
                     is_open: window.INITIAL_DATA.shop?.is_open ?? true,
                     theme_style: ['list', 'grid', 'compact', 'cards', 'sticker', 'bistro'].includes(window.INITIAL_DATA.shop?.theme_style) ? window.INITIAL_DATA.shop?.theme_style : 'list',
+                    ordering_mode: ['qr_menu', 'pickup_only'].includes(window.INITIAL_DATA.shop?.ordering_mode) ? window.INITIAL_DATA.shop?.ordering_mode : 'qr_menu',
                     font_family: window.INITIAL_DATA.shop?.font_family || 'poppins',
                     title_font_family: window.INITIAL_DATA.shop?.title_font_family || 'poppins',
                     receipt_header: window.INITIAL_DATA.shop?.receipt_header || '',
@@ -4771,6 +4772,7 @@ if (res.ok) {
                     formData.append('slogan', this.settings.slogan || '');
                     formData.append('is_open', this.settings.is_open ? 1 : 0);
                     formData.append('theme_style', this.settings.theme_style || '');
+                    formData.append('ordering_mode', this.settings.ordering_mode || 'qr_menu');
                     formData.append('font_family', this.settings.font_family || '');
                     formData.append('title_font_family', this.settings.title_font_family || '');
                     formData.append('receipt_header', this.settings.receipt_header || '');

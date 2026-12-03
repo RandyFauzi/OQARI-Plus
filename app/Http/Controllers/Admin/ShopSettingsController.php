@@ -35,6 +35,7 @@ class ShopSettingsController extends Controller
             'primary_color' => 'nullable|string|max:20',
             'logo' => 'nullable|mimes:jpeg,png,jpg,webp|max:2048',
             'theme_style' => 'nullable|string|in:grid,list,compact,cards,sticker,bistro',
+            'ordering_mode' => 'nullable|string|in:qr_menu,pickup_only',
             'is_open' => 'nullable|boolean',
             'slogan' => 'nullable|string|max:255',
             'font_family' => 'nullable|string|max:50',
@@ -89,6 +90,9 @@ class ShopSettingsController extends Controller
 
         if ($request->has('theme_style')) {
             $shop->theme_style = $request->theme_style;
+        }
+        if ($request->has('ordering_mode')) {
+            $shop->ordering_mode = $request->ordering_mode;
         }
         if ($request->has('is_open')) {
             $shop->is_open = $request->boolean('is_open');

@@ -153,18 +153,36 @@
             <!-- Location & Search Bar -->
             <div class="pb-3 w-full">
                 <div class="bg-white rounded-full p-1.5 flex items-center shadow-[0_2px_8px_-3px_rgba(0,0,0,0.1)] border border-gray-200 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/30 transition-all duration-300">
-                    <div class="flex items-center gap-2 pl-2 pr-3 border-r border-gray-200 cursor-pointer hover:bg-gray-50 transition rounded-l-full py-1.5 shrink-0 max-w-[55%]" onclick="document.getElementById('modal-table-selector').classList.remove('hidden')">
-                        <div class="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                            <i class="fas fa-map-marker-alt text-primary text-[11px]"></i>
+                    @if($shop->isPickupOnly())
+                        <div class="flex items-center gap-2 pl-2 pr-3 border-r border-gray-200 {{ ($shop->branches_enabled && ($activeBranches ?? collect())->count() > 1) ? 'cursor-pointer hover:bg-gray-50' : '' }} transition rounded-l-full py-1.5 shrink-0 max-w-[55%]"
+                             @if($shop->branches_enabled && ($activeBranches ?? collect())->count() > 1) onclick="document.getElementById('modal-branch-selector').classList.remove('hidden')" @endif>
+                            <div class="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                <i class="fas fa-bag-shopping text-primary text-[11px]"></i>
+                            </div>
+                            <div class="flex flex-col leading-tight min-w-0">
+                                <span class="text-[9px] text-gray-400 font-bold uppercase tracking-wider truncate">Pick Up di Outlet</span>
+                                <span class="text-xs font-bold text-gray-800 flex items-center gap-1 truncate">
+                                    {{ $activeBranch?->name ?? $shop->name }}
+                                    @if($shop->branches_enabled && ($activeBranches ?? collect())->count() > 1)
+                                        <i class="fas fa-chevron-down text-[8px] text-gray-400 ml-0.5"></i>
+                                    @endif
+                                </span>
+                            </div>
                         </div>
-                        <div class="flex flex-col leading-tight min-w-0">
-                            <span class="text-[9px] text-gray-400 font-bold uppercase tracking-wider truncate">Deliver To / Meja</span>
-                            <span class="text-xs font-bold text-gray-800 flex items-center gap-1 truncate" id="header-table-number">
-                                {{ $table ?? '(...)' }}
-                                <i class="fas fa-chevron-down text-[8px] text-gray-400 ml-0.5"></i>
-                            </span>
+                    @else
+                        <div class="flex items-center gap-2 pl-2 pr-3 border-r border-gray-200 cursor-pointer hover:bg-gray-50 transition rounded-l-full py-1.5 shrink-0 max-w-[55%]" onclick="document.getElementById('modal-table-selector').classList.remove('hidden')">
+                            <div class="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                <i class="fas fa-map-marker-alt text-primary text-[11px]"></i>
+                            </div>
+                            <div class="flex flex-col leading-tight min-w-0">
+                                <span class="text-[9px] text-gray-400 font-bold uppercase tracking-wider truncate">Deliver To / Meja</span>
+                                <span class="text-xs font-bold text-gray-800 flex items-center gap-1 truncate" id="header-table-number">
+                                    {{ $table ?? '(...)' }}
+                                    <i class="fas fa-chevron-down text-[8px] text-gray-400 ml-0.5"></i>
+                                </span>
+                            </div>
                         </div>
-                    </div>
+                    @endif
                     <div class="flex-1 flex items-center px-3 relative">
                         <i class="fas fa-search text-gray-400 text-sm absolute left-3"></i>
                         <input type="text" id="search-menu" placeholder="Cari menu favoritmu..." class="w-full bg-transparent text-sm font-medium focus:outline-none focus:ring-0 border-0 border-transparent p-0 pl-6 text-gray-800 placeholder-gray-400 shadow-none h-auto">

@@ -271,6 +271,9 @@ class ShopController extends Controller
     public function cart(Request $request, $slug, ?string $branchSlug = null)
     {
         $shop = $this->resolveShop($slug);
+        $activeBranches = $shop->branches_enabled
+            ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'shop_id', 'name', 'slug', 'address', 'static_qris_path'])
+            : collect();
         $activeBranch = $this->resolveBranchContext($request, $shop, $branchSlug);
         if ($shop->branches_enabled && $activeBranch) {
             $shop = app(BranchStorefrontResolver::class)->apply($shop, $activeBranch);
@@ -279,7 +282,7 @@ class ShopController extends Controller
         $staticQrisAvailable = filled($activeBranch?->static_qris_path)
             && app(SchemaCompatibility::class)->missing(['static_qris']) === [];
 
-        return view('shop.cart', compact('shop', 'activeBranch', 'staticQrisAvailable'));
+        return view('shop.cart', compact('shop', 'activeBranch', 'activeBranches', 'staticQrisAvailable'));
     }
 
     public function trackingBranch(Request $request, string $slug, string $branchSlug)
@@ -343,13 +346,18 @@ class ShopController extends Controller
             'items.*.modifiers' => 'nullable|array',
             'items.*.modifiers.*' => 'integer',
         ]);
-        $fulfillmentType = $validated['fulfillment_type'] ?? 'DINE_IN';
+        $fulfillmentType = $shop->isPickupOnly() ? 'TAKEAWAY' : ($validated['fulfillment_type'] ?? 'DINE_IN');
+        if ($shop->isPickupOnly()) {
+            $validated['fulfillment_type'] = 'TAKEAWAY';
+            $validated['table_id'] = null;
+            $validated['resolved_table_id'] = null;
+        }
         $context = app(BranchContext::class);
         $context->clear();
         $branch = null;
         if ($shop->branches_enabled) {
             $tableModel = null;
-            if ($fulfillmentType === 'DINE_IN' && ! empty($validated['table_token'])) {
+            if (! $shop->isPickupOnly() && $fulfillmentType === 'DINE_IN' && ! empty($validated['table_token'])) {
                 $tableModel = Table::where('shop_id', $shop->id)->where('public_token', $validated['table_token'])->first();
                 if (! $tableModel || ! ($shop->branches()->where('is_active', true)->find($tableModel->branch_id))) {
                     throw ValidationException::withMessages(['table_token' => 'QR meja sudah tidak aktif atau tidak valid.']);
@@ -358,10 +366,14 @@ class ShopController extends Controller
                 $validated['resolved_table_id'] = $tableModel->id;
             }
 
+            $effectiveBranchSlug = $shop->isPickupOnly()
+                ? (($validated['branch_slug'] ?? null) ?: $branchSlug)
+                : ($branchSlug ?: ($validated['branch_slug'] ?? null));
+
             $branch = $this->resolveBranchContext(
                 $request,
                 $shop,
-                $branchSlug ?: ($validated['branch_slug'] ?? null),
+                $effectiveBranchSlug,
                 $tableModel,
             );
 

@@ -72,32 +72,104 @@
         <div class="relative bg-white w-full rounded-t-3xl p-6 flex flex-col max-h-[90vh] overflow-hidden overflow-y-auto">
             <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-5"></div>
             
-            <h3 class="font-bold text-xl text-gray-800 mb-6">Informasi Meja & Pemesan</h3>
-            
-            <!-- Default Dine In hidden input since we removed Takeaway -->
-            <!-- Selector Tipe Pesanan: Dine In vs Take Away -->
-            <div class="mb-5">
-                <label class="block text-xs font-bold text-gray-600 mb-2">Tipe Pesanan <span class="text-red-500">*</span></label>
-                <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-2xl">
-                    <button type="button" id="btn-type-dine-in" onclick="selectOrderType('Dine-in')"
-                        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-xs transition-all duration-200 bg-white text-gray-900 shadow-sm border border-gray-200/80">
-                        <i class="fas fa-utensils text-primary"></i>
-                        <span>Dine In (Di Tempat)</span>
-                    </button>
-                    <button type="button" id="btn-type-takeaway" onclick="selectOrderType('Takeaway')"
-                        class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-xs transition-all duration-200 text-gray-500 hover:text-gray-800">
-                        <i class="fas fa-bag-shopping"></i>
-                        <span>Take Away (Bungkus)</span>
-                    </button>
+            <h3 class="font-bold text-xl text-gray-800 mb-6">{{ $shop->isPickupOnly() ? 'Informasi Pick Up & Pemesan' : 'Informasi Meja & Pemesan' }}</h3>
+
+            @if($shop->isPickupOnly())
+                <input type="hidden" id="pickup-only-mode" value="1">
+                <input type="hidden" id="order-type" name="orderType" value="Takeaway">
+
+                <div class="mb-5 flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-3.5">
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                        <i class="fas fa-bag-shopping text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-gray-900">Mode Pick Up (Ambil di Outlet)</span>
+                        <span class="block text-[11px] text-gray-600">Pilih outlet tujuan pengambilan pesanan Anda di bawah ini.</span>
+                    </div>
                 </div>
-                <input type="hidden" id="order-type" name="orderType" value="Dine-in">
-            </div>
-            
-            <div class="space-y-4">
-                <div id="table-input-container">
-                    <label for="customer-table" class="block text-xs font-bold text-gray-600 mb-1">Nomor Meja <span class="text-red-500">*</span></label>
-                    <input type="text" id="customer-table" name="customer-table" autocomplete="off" placeholder="Ketik nomor meja" class="w-full bg-transparent border border-gray-300 rounded-xl px-4 py-3 text-sm text-gray-600 font-bold focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors">
+
+                <div class="space-y-4">
+                    @if($shop->branches_enabled && ($activeBranches ?? collect())->isNotEmpty())
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-2">Pilih Outlet Pengambilan <span class="text-red-500">*</span></label>
+                            <input type="hidden" id="pickup-branch-slug" value="{{ $activeBranch?->slug }}">
+                            @php
+                                $isCustomDomainCart = request()->attributes->has('custom_domain_shop');
+                            @endphp
+                            <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                @foreach($activeBranches as $branchOpt)
+                                    @php
+                                        $isSelectedOpt = $activeBranch && (int) $activeBranch->id === (int) $branchOpt->id;
+                                        $optOrderUrl = $isCustomDomainCart
+                                            ? route('custom-domain.branch.order.submit', ['branchSlug' => $branchOpt->slug])
+                                            : route('shop.branch.order.submit', ['slug' => $shop->slug, 'branchSlug' => $branchOpt->slug]);
+                                        $optVoucherUrl = $isCustomDomainCart
+                                            ? route('custom-domain.branch.voucher.validate', ['branchSlug' => $branchOpt->slug])
+                                            : route('shop.branch.voucher.validate', ['slug' => $shop->slug, 'branchSlug' => $branchOpt->slug]);
+                                    @endphp
+                                    <button type="button"
+                                            onclick="selectPickupOutlet(this)"
+                                            data-branch-slug="{{ $branchOpt->slug }}"
+                                            data-order-url="{{ $optOrderUrl }}"
+                                            data-voucher-url="{{ $optVoucherUrl }}"
+                                            class="pickup-outlet-option w-full text-left rounded-2xl border p-3.5 transition flex items-start justify-between gap-3 {{ $isSelectedOpt ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-primary/40' }}">
+                                        <div class="flex items-start gap-3 min-w-0">
+                                            <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {{ $isSelectedOpt ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500' }}">
+                                                <i class="fas fa-store text-xs"></i>
+                                            </div>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-bold text-gray-900">{{ $branchOpt->name }}</p>
+                                                <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                                                    <i class="fas fa-location-dot mr-1 text-primary/70"></i>{{ $branchOpt->address ?: 'Alamat outlet belum diatur' }}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <i class="fas fa-check-circle text-sm text-primary shrink-0 mt-1 {{ $isSelectedOpt ? '' : 'hidden' }} pickup-outlet-check"></i>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-2">Lokasi Pengambilan</label>
+                            <div class="rounded-2xl border border-gray-200 bg-gray-50 p-3.5 flex items-start gap-3">
+                                <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+                                    <i class="fas fa-store text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-gray-900">{{ $shop->name }}</p>
+                                    <p class="mt-0.5 text-[11px] leading-relaxed text-gray-500">
+                                        <i class="fas fa-location-dot mr-1 text-primary/70"></i>{{ $shop->address ?: 'Ambil langsung di outlet' }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+            @else
+                <!-- Selector Tipe Pesanan: Dine In vs Take Away -->
+                <div class="mb-5">
+                    <label class="block text-xs font-bold text-gray-600 mb-2">Tipe Pesanan <span class="text-red-500">*</span></label>
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-2xl">
+                        <button type="button" id="btn-type-dine-in" onclick="selectOrderType('Dine-in')"
+                            class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-xs transition-all duration-200 bg-white text-gray-900 shadow-sm border border-gray-200/80">
+                            <i class="fas fa-utensils text-primary"></i>
+                            <span>Dine In (Di Tempat)</span>
+                        </button>
+                        <button type="button" id="btn-type-takeaway" onclick="selectOrderType('Takeaway')"
+                            class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-xs transition-all duration-200 text-gray-500 hover:text-gray-800">
+                            <i class="fas fa-bag-shopping"></i>
+                            <span>Take Away (Bungkus)</span>
+                        </button>
+                    </div>
+                    <input type="hidden" id="order-type" name="orderType" value="Dine-in">
                 </div>
+
+                <div class="space-y-4">
+                    <div id="table-input-container">
+                        <label for="customer-table" class="block text-xs font-bold text-gray-600 mb-1">Nomor Meja <span class="text-red-500">*</span></label>
+                        <input type="text" id="customer-table" name="customer-table" autocomplete="off" placeholder="Ketik nomor meja" class="w-full bg-transparent border border-gray-300 rounded-xl px-4 py-3 text-sm text-gray-600 font-bold focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors">
+                    </div>
+            @endif
 
                 <div id="takeaway-info-container" class="hidden p-3.5 rounded-xl bg-orange-50/80 border border-primary/20 text-xs text-gray-700 flex items-start gap-2.5">
                     <i class="fas fa-bag-shopping text-primary text-sm mt-0.5 shrink-0"></i>

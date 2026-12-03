@@ -169,6 +169,43 @@
                         <p class="text-xs text-muted">Ubah layout, tipografi, dan warna menu agar selaras dengan citra cafe Anda.</p>
                     </div>
                     <div class="p-6 flex flex-col gap-6">
+                        <!-- Mode Pemesanan Menu Pelanggan -->
+                        <div>
+                            <label class="block text-sm font-bold text-ink mb-1">Mode Pemesanan Menu Pelanggan</label>
+                            <p class="text-xs text-muted mb-3">Pilih apakah menu digunakan sebagai Menu QR Meja (Dine In &amp; Take Away) atau Mode Aplikasi khusus Pick Up.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button type="button" @click="settings.ordering_mode = 'qr_menu'"
+                                        :class="settings.ordering_mode !== 'pickup_only' ? 'border-primary bg-primary/5 ring-2 ring-primary/20' : 'border-line hover:border-gray-300 bg-white'"
+                                        class="p-4 rounded-2xl border text-left flex items-start gap-3 transition-all">
+                                    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-gray-100">
+                                        <i class="fas fa-qrcode text-sm" :class="settings.ordering_mode !== 'pickup_only' ? 'text-primary' : 'text-gray-500'"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-ink">Menu QR (Dine In &amp; Take Away)</span>
+                                            <span x-show="settings.ordering_mode !== 'pickup_only'" class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+                                        </div>
+                                        <p class="text-[11px] text-muted mt-1 leading-relaxed">Pelanggan bisa memilih Dine In (isi nomor meja / scan QR meja) atau Take Away.</p>
+                                    </div>
+                                </button>
+
+                                <button type="button" @click="settings.ordering_mode = 'pickup_only'"
+                                        :class="settings.ordering_mode === 'pickup_only' ? 'border-primary bg-primary/5 ring-2 ring-primary/20' : 'border-line hover:border-gray-300 bg-white'"
+                                        class="p-4 rounded-2xl border text-left flex items-start gap-3 transition-all">
+                                    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-gray-100">
+                                        <i class="fas fa-bag-shopping text-sm" :class="settings.ordering_mode === 'pickup_only' ? 'text-primary' : 'text-gray-500'"></i>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-ink">Mode Aplikasi (Pick Up Saja)</span>
+                                            <span x-show="settings.ordering_mode === 'pickup_only'" class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+                                        </div>
+                                        <p class="text-[11px] text-muted mt-1 leading-relaxed">Tanpa nomor meja. Saat checkout, pelanggan memilih outlet pengambilan beserta alamatnya.</p>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
                         <!-- Opsi Layout Menu -->
                         <div>
                             <label class="block text-sm font-bold text-ink mb-2">Opsi Layout Menu Pelanggan</label>

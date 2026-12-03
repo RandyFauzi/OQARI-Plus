@@ -30,6 +30,10 @@ class Shop extends Model
         });
     }
 
+    public const ORDERING_MODE_QR_MENU = 'qr_menu';
+
+    public const ORDERING_MODE_PICKUP_ONLY = 'pickup_only';
+
     protected $fillable = [
         'name',
         'address',
@@ -37,6 +41,7 @@ class Shop extends Model
         'logo_path',
         'primary_color',
         'theme_style',
+        'ordering_mode',
         'business_type',
         'sales_modes',
         'onboarding_status',
@@ -410,6 +415,11 @@ class Shop extends Model
     public function domains(): HasMany
     {
         return $this->hasMany(ShopDomain::class);
+    }
+
+    public function isPickupOnly(): bool
+    {
+        return ($this->ordering_mode ?? self::ORDERING_MODE_QR_MENU) === self::ORDERING_MODE_PICKUP_ONLY;
     }
 
     public function primaryCustomDomain(): HasOne

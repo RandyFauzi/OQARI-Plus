@@ -1133,18 +1133,48 @@ async function applyPromoCode() {
     }
 }
 
+function selectPickupOutlet(el) {
+    if (!el) return;
+    const branchSlug = el.dataset.branchSlug || '';
+    const orderUrl = el.dataset.orderUrl || '';
+    const voucherUrl = el.dataset.voucherUrl || '';
+
+    const hiddenInput = document.getElementById('pickup-branch-slug');
+    if (hiddenInput) hiddenInput.value = branchSlug;
+    if (branchSlug) window.SHOP_BRANCH_SLUG = branchSlug;
+    if (orderUrl) window.SHOP_ORDER_URL = orderUrl;
+    if (voucherUrl) window.SHOP_VOUCHER_URL = voucherUrl;
+
+    document.querySelectorAll('.pickup-outlet-option').forEach(btn => {
+        const isCurrent = btn === el;
+        btn.className = 'pickup-outlet-option w-full text-left rounded-2xl border p-3.5 transition flex items-start justify-between gap-3 ' +
+            (isCurrent ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-primary/40');
+        const iconBox = btn.querySelector('.h-8.w-8');
+        if (iconBox) {
+            iconBox.className = 'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ' +
+                (isCurrent ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500');
+        }
+        const check = btn.querySelector('.pickup-outlet-check');
+        if (check) check.classList.toggle('hidden', !isCurrent);
+    });
+}
+
 function openCustomerInfoModal() {
     if (CartStore.get().length === 0) return;
-    
-    // Auto-fill table from QR if exists
-    let qrTable = localStorage.getItem((window.SHOP_STORAGE_PREFIX || window.SHOP_SLUG || 'default') + '_table_qr');
-    const tableInput = document.getElementById('customer-table');
-    if (qrTable && tableInput) {
-        tableInput.value = qrTable;
-        // Kunci input agar tidak bisa diubah oleh pelanggan
-        tableInput.readOnly = true;
-        tableInput.classList.add('bg-gray-100', 'text-gray-500', 'cursor-not-allowed');
-        tableInput.classList.remove('bg-white');
+
+    const isPickupOnly = document.getElementById('pickup-only-mode')?.value === '1';
+
+    if (!isPickupOnly) {
+        // Auto-fill table from QR if exists
+        let qrTable = localStorage.getItem((window.SHOP_STORAGE_PREFIX || window.SHOP_SLUG || 'default') + '_table_qr');
+        const tableInput = document.getElementById('customer-table');
+        if (qrTable && tableInput) {
+            tableInput.value = qrTable;
+            // Kunci input agar tidak bisa diubah oleh pelanggan
+            tableInput.readOnly = true;
+            tableInput.classList.add('bg-gray-100', 'text-gray-500', 'cursor-not-allowed');
+            tableInput.classList.remove('bg-white');
+        }
     }
 
     const savedPromo = localStorage.getItem((window.SHOP_STORAGE_PREFIX || window.SHOP_SLUG || 'default') + '_customer_promo');
@@ -1202,9 +1232,18 @@ function selectOrderType(type) {
 }
 
 function reviewCheckout() {
-    const orderType = document.getElementById('order-type')?.value || 'Dine-in';
-    const isTakeaway = (orderType.toLowerCase() === 'takeaway');
+    const isPickupOnly = document.getElementById('pickup-only-mode')?.value === '1';
+    const orderType = isPickupOnly ? 'Takeaway' : (document.getElementById('order-type')?.value || 'Dine-in');
+    const isTakeaway = isPickupOnly || (orderType.toLowerCase() === 'takeaway');
     const fulfillmentType = isTakeaway ? 'TAKEAWAY' : 'DINE_IN';
+
+    if (isPickupOnly) {
+        const pickupBranchInput = document.getElementById('pickup-branch-slug');
+        if (pickupBranchInput && !pickupBranchInput.value) {
+            showToast("⚠️ Mohon pilih Outlet Pengambilan terlebih dahulu!");
+            return;
+        }
+    }
 
     const name = document.getElementById('customer-name')?.value.trim();
     const email = document.getElementById('customer-email')?.value.trim();
