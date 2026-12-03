@@ -19,7 +19,9 @@ class WarehouseController extends Controller
 {
     public function index(Request $request, InventoryService $inventory): View
     {
-        $shop = $request->user()->shop;
+        $user = $request->user();
+        abort_unless($user->shop_id && $user->role !== 'superadmin', 403);
+        $shop = $user->shop;
         $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
 
         $materials = RawMaterial::where('shop_id', $shop->id)

@@ -103,6 +103,11 @@ Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('
     Route::delete('/{branch}/staff/{user}', [BranchController::class, 'unassign'])->name('unassign');
 });
 
+Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_inventory'])->prefix('admin/warehouse')->name('admin.warehouse.')->group(function () {
+    Route::get('/', [WarehouseController::class, 'index'])->name('index');
+    Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
+});
+
 $operatingRoutes = function (): void {
     Route::middleware(['can:view-customers', 'schema:customers'])->controller(CustomerPurchaseController::class)
         ->prefix('admin/customers')->name('admin.customers.')->group(function () {
@@ -241,11 +246,6 @@ $operatingRoutes = function (): void {
         Route::post('/', [PurchaseOrderController::class, 'store'])->middleware('can:manage-purchases')->name('store');
         Route::post('/{id}/approve', [PurchaseOrderController::class, 'approve'])->whereNumber('id')->middleware('can:approve-purchases')->name('approve');
         Route::post('/{id}/receipts', [PurchaseOrderController::class, 'receive'])->whereNumber('id')->middleware('can:receive-purchases')->name('receive');
-    });
-
-    Route::middleware(['can:dispatch-stock', 'schema:inventory,location_inventory'])->prefix('admin/warehouse')->name('admin.warehouse.')->group(function () {
-        Route::get('/', [WarehouseController::class, 'index'])->name('index');
-        Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
     });
 
     Route::middleware(['can:manage-inventory', 'schema:inventory,location_inventory'])->prefix('admin/inventory/locations')->name('admin.inventory.locations.')->group(function () {

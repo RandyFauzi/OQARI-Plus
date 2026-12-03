@@ -20,7 +20,7 @@ $groups = [
         ['manage-menu', 'Kelola Menu', 'fa-burger', 'admin.menu.index', 'images/sparta/nav-menu.svg'],
         ['manage-menu', 'Kelola Add-ons', 'fa-layer-group', 'admin.addons.index', 'images/sparta/nav-addons.svg'],
         ['manage-inventory', 'Bahan & Stok', 'fa-boxes-stacked', 'admin.inventory.index', 'images/sparta/nav-stok.svg'],
-        ['dispatch-stock', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null],
+        ['access-warehouse', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null],
         ['view-purchases', 'Pembelian', 'fa-truck', 'admin.purchases.index', null],
         ['view-production', 'Central Kitchen', 'fa-kitchen-set', 'admin.production.index', null],
         ['view-inventory-controls', 'Kontrol Operasional', 'fa-list-check', 'admin.controls.index', null],

@@ -88,6 +88,23 @@ class AppServiceProvider extends ServiceProvider
         foreach (array_keys(config('access.permissions')) as $permission) {
             Gate::define($permission, fn (User $user): bool => in_array($permission, $user->effectivePermissions(), true));
         }
+
+        Gate::define('access-warehouse', function (User $user): bool {
+            if (! $user->isAccountActive() || ! $user->shop_id || $user->role === 'superadmin') {
+                return false;
+            }
+            if ($user->role === 'owner') {
+                return true;
+            }
+            if (! $user->can('dispatch-stock')) {
+                return false;
+            }
+            if ($user->branchMemberships()->exists()) {
+                return is_array($user->permissions) && in_array('dispatch-stock', $user->permissions, true);
+            }
+
+            return true;
+        });
         Gate::define('manage-branch-tables', fn (User $user): bool => $user->can('manage-settings') || in_array('manage-branch-tables', $user->effectivePermissions(), true));
         Gate::define('manage-inventory-master', fn (User $user): bool => $user->can('manage-inventory') &&
             (app(BranchContext::class)->roleFor($user) === null || $user->role === 'owner'));

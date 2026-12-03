@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Branch\ManageBranches;
 use App\Actions\Inventory\ManagePurchasing;
 use App\Models\Branch;
 use App\Models\InventoryLocation;
@@ -70,8 +71,13 @@ class WarehouseDispatchTest extends TestCase
             ->get(route('admin.warehouse.index'))
             ->assertOk()
             ->assertSee('Stok Gudang Utama')
+            ->assertSee('Tingkat Bisnis')
             ->assertSee('Daging Patty')
             ->assertSee('Outlet Tamalanrea');
+
+        $this->actingAs($owner)
+            ->get('/cabang/'.$branchA->slug.'/admin/warehouse')
+            ->assertNotFound();
 
         $requestId = (string) Str::uuid();
         $payload = [
@@ -111,7 +117,14 @@ class WarehouseDispatchTest extends TestCase
 
         $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
         $cashier = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier']);
+        $branchManager = User::factory()->create(['shop_id' => $shop->id, 'role' => 'manager']);
+        $warehouseStaff = User::factory()->create([
+            'shop_id' => $shop->id,
+            'role' => 'manager',
+            'permissions' => ['manage-inventory', 'dispatch-stock'],
+        ]);
         $branch = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet A', 'slug' => 'outlet-a', 'is_active' => true]);
+        app(ManageBranches::class)->assign($branch, $branchManager, 'manager');
 
         $material = RawMaterial::create([
             'shop_id' => $shop->id,
@@ -123,6 +136,8 @@ class WarehouseDispatchTest extends TestCase
         ]);
 
         $this->actingAs($cashier)->get(route('admin.warehouse.index'))->assertForbidden();
+        $this->actingAs($branchManager)->get(route('admin.warehouse.index'))->assertForbidden();
+        $this->actingAs($warehouseStaff)->get(route('admin.warehouse.index'))->assertOk();
 
         $this->actingAs($owner)
             ->post(route('admin.warehouse.dispatch'), [

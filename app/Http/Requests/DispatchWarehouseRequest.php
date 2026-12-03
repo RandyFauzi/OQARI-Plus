@@ -8,7 +8,12 @@ class DispatchWarehouseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('dispatch-stock') ?? false;
+        $user = $this->user();
+
+        return $user !== null
+            && $user->shop_id !== null
+            && $user->role !== 'superadmin'
+            && $user->can('access-warehouse');
     }
 
     /**
