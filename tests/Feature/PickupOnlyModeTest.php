@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\BranchProduct;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -102,5 +103,25 @@ class PickupOnlyModeTest extends TestCase
             'branch_id' => $branchB->id,
             'fulfillment_type' => 'TAKEAWAY',
         ]);
+
+        // Stock check returns available=true on Branch A and available=false when sold out on Branch B
+        BranchProduct::create([
+            'branch_id' => $branchB->id,
+            'product_id' => $product->id,
+            'is_available' => true,
+            'is_sold_out' => true,
+        ]);
+
+        $this->postJson(route('shop.branch.stock-check', ['slug' => $shop->slug, 'branchSlug' => $branchA->slug]), [
+            'branch_slug' => $branchA->slug,
+            'items' => [['id' => $product->id, 'qty' => 1]],
+        ])->assertOk()->assertJsonPath('available', true);
+
+        $this->postJson(route('shop.branch.stock-check', ['slug' => $shop->slug, 'branchSlug' => $branchB->slug]), [
+            'branch_slug' => $branchB->slug,
+            'items' => [['id' => $product->id, 'qty' => 1]],
+        ])->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('unavailable_items.0.id', $product->id);
     }
 }

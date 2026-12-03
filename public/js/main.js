@@ -1133,17 +1133,87 @@ async function applyPromoCode() {
     }
 }
 
+window.pickupStockAvailable = true;
+
+async function verifyPickupOutletStock() {
+    const isPickupOnly = document.getElementById('pickup-only-mode')?.value === '1';
+    if (!isPickupOnly) {
+        window.pickupStockAvailable = true;
+        return true;
+    }
+
+    const items = CartStore.get();
+    if (!items || items.length === 0) {
+        window.pickupStockAvailable = true;
+        return true;
+    }
+
+    const branchSlug = document.getElementById('pickup-branch-slug')?.value || window.SHOP_BRANCH_SLUG || null;
+    const stockCheckUrl = window.SHOP_STOCK_CHECK_URL;
+    if (!stockCheckUrl) {
+        window.pickupStockAvailable = true;
+        return true;
+    }
+
+    const alertEl = document.getElementById('pickup-stock-alert');
+    const listEl = document.getElementById('pickup-stock-alert-items');
+    const descEl = document.getElementById('pickup-stock-alert-desc');
+    const menuLinkEl = document.getElementById('pickup-stock-menu-link');
+
+    try {
+        const res = await fetch(stockCheckUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            },
+            body: JSON.stringify({
+                branch_slug: branchSlug,
+                items: items.map(i => ({ id: i.id, qty: i.qty }))
+            })
+        });
+        const data = await res.json();
+        window.pickupStockAvailable = Boolean(data.available);
+
+        if (alertEl) {
+            if (window.pickupStockAvailable) {
+                alertEl.classList.add('hidden');
+            } else {
+                if (descEl) {
+                    descEl.innerText = `Menu di keranjangmu habis atau tidak tersedia di ${data.branch_name || 'outlet ini'}. Coba pilih outlet lain atau cobain menu lain.`;
+                }
+                if (listEl) {
+                    listEl.innerHTML = (data.unavailable_items || []).map(item =>
+                        `<li class="flex items-center gap-1.5 text-[11px] font-semibold text-rose-700"><i class="fas fa-times-circle text-[10px]"></i><span>${item.name}</span></li>`
+                    ).join('');
+                }
+                if (menuLinkEl && data.menu_url) {
+                    menuLinkEl.href = data.menu_url;
+                }
+                alertEl.classList.remove('hidden');
+            }
+        }
+        return window.pickupStockAvailable;
+    } catch (e) {
+        window.pickupStockAvailable = true;
+        return true;
+    }
+}
+
 function selectPickupOutlet(el) {
     if (!el) return;
     const branchSlug = el.dataset.branchSlug || '';
     const orderUrl = el.dataset.orderUrl || '';
     const voucherUrl = el.dataset.voucherUrl || '';
+    const stockCheckUrl = el.dataset.stockCheckUrl || '';
 
     const hiddenInput = document.getElementById('pickup-branch-slug');
     if (hiddenInput) hiddenInput.value = branchSlug;
     if (branchSlug) window.SHOP_BRANCH_SLUG = branchSlug;
     if (orderUrl) window.SHOP_ORDER_URL = orderUrl;
     if (voucherUrl) window.SHOP_VOUCHER_URL = voucherUrl;
+    if (stockCheckUrl) window.SHOP_STOCK_CHECK_URL = stockCheckUrl;
 
     document.querySelectorAll('.pickup-outlet-option').forEach(btn => {
         const isCurrent = btn === el;
@@ -1157,6 +1227,8 @@ function selectPickupOutlet(el) {
         const check = btn.querySelector('.pickup-outlet-check');
         if (check) check.classList.toggle('hidden', !isCurrent);
     });
+
+    verifyPickupOutletStock();
 }
 
 function openCustomerInfoModal() {
@@ -1164,7 +1236,9 @@ function openCustomerInfoModal() {
 
     const isPickupOnly = document.getElementById('pickup-only-mode')?.value === '1';
 
-    if (!isPickupOnly) {
+    if (isPickupOnly) {
+        verifyPickupOutletStock();
+    } else {
         // Auto-fill table from QR if exists
         let qrTable = localStorage.getItem((window.SHOP_STORAGE_PREFIX || window.SHOP_SLUG || 'default') + '_table_qr');
         const tableInput = document.getElementById('customer-table');
@@ -1231,7 +1305,7 @@ function selectOrderType(type) {
     }
 }
 
-function reviewCheckout() {
+async function reviewCheckout() {
     const isPickupOnly = document.getElementById('pickup-only-mode')?.value === '1';
     const orderType = isPickupOnly ? 'Takeaway' : (document.getElementById('order-type')?.value || 'Dine-in');
     const isTakeaway = isPickupOnly || (orderType.toLowerCase() === 'takeaway');
@@ -1241,6 +1315,11 @@ function reviewCheckout() {
         const pickupBranchInput = document.getElementById('pickup-branch-slug');
         if (pickupBranchInput && !pickupBranchInput.value) {
             showToast("⚠️ Mohon pilih Outlet Pengambilan terlebih dahulu!");
+            return;
+        }
+        const stockOk = await verifyPickupOutletStock();
+        if (!stockOk) {
+            document.getElementById('pickup-stock-alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
     }

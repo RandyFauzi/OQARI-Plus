@@ -15,12 +15,14 @@
                 window.SHOP_TRACKING_URL = '{{ route("custom-domain.branch.tracking", ["branchSlug" => $activeBranch->slug]) }}';
                 window.SHOP_ORDER_URL = '{{ route("custom-domain.branch.order.submit", ["branchSlug" => $activeBranch->slug]) }}';
                 window.SHOP_VOUCHER_URL = '{{ route("custom-domain.branch.voucher.validate", ["branchSlug" => $activeBranch->slug]) }}';
+                window.SHOP_STOCK_CHECK_URL = '{{ route("custom-domain.branch.stock-check", ["branchSlug" => $activeBranch->slug]) }}';
             @else
                 window.SHOP_HOME_URL = '{{ route("custom-domain.menu") }}';
                 window.SHOP_CART_URL = '{{ route("custom-domain.cart") }}';
                 window.SHOP_TRACKING_URL = '{{ route("custom-domain.tracking") }}';
                 window.SHOP_ORDER_URL = '{{ route("custom-domain.order.submit") }}';
                 window.SHOP_VOUCHER_URL = '{{ route("custom-domain.voucher.validate") }}';
+                window.SHOP_STOCK_CHECK_URL = '{{ route("custom-domain.stock-check") }}';
             @endif
         @elseif($shop->branches_enabled && ! empty($activeBranch))
             window.SHOP_HOME_URL = '{{ route("shop.branch.menu", ["slug" => $shop->slug, "branchSlug" => $activeBranch->slug]) }}';
@@ -28,12 +30,14 @@
             window.SHOP_TRACKING_URL = '{{ route("shop.branch.tracking", ["slug" => $shop->slug, "branchSlug" => $activeBranch->slug]) }}';
             window.SHOP_ORDER_URL = '{{ route("shop.branch.order.submit", ["slug" => $shop->slug, "branchSlug" => $activeBranch->slug]) }}';
             window.SHOP_VOUCHER_URL = '{{ route("shop.branch.voucher.validate", ["slug" => $shop->slug, "branchSlug" => $activeBranch->slug]) }}';
+            window.SHOP_STOCK_CHECK_URL = '{{ route("shop.branch.stock-check", ["slug" => $shop->slug, "branchSlug" => $activeBranch->slug]) }}';
         @else
             window.SHOP_HOME_URL = '{{ route("shop.menu", $shop->slug) }}';
             window.SHOP_CART_URL = '{{ route("shop.cart", $shop->slug) }}';
             window.SHOP_TRACKING_URL = '{{ route("shop.tracking", $shop->slug) }}';
             window.SHOP_ORDER_URL = '{{ route("shop.order.submit", $shop->slug) }}';
             window.SHOP_VOUCHER_URL = '{{ route("shop.voucher.validate", $shop->slug) }}';
+            window.SHOP_STOCK_CHECK_URL = '{{ route("shop.stock-check", $shop->slug) }}';
         @endif
 
         // Initialize apiData to replace legacy data.js

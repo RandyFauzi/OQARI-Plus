@@ -1011,12 +1011,12 @@
                         <div class="bg-[#f8f9fa] rounded-full p-0.5 flex items-center shadow-2xs border border-gray-200/70 text-[9.5px]">
                             <div class="flex items-center gap-1 pl-1.5 pr-2 border-r border-gray-200 py-0.5 shrink-0 max-w-[55%]">
                                 <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" :style="'background-color: ' + (settings.primary_color ? settings.primary_color + '15' : '#1c453215')">
-                                    <i class="fas fa-map-marker-alt text-[7px]" :style="'color: ' + (settings.primary_color || '#1e5a7a')"></i>
+                                    <i class="fas text-[7px]" :class="settings.ordering_mode === 'pickup_only' ? 'fa-bag-shopping' : 'fa-map-marker-alt'" :style="'color: ' + (settings.primary_color || '#1e5a7a')"></i>
                                 </div>
                                 <div class="flex flex-col leading-none min-w-0">
-                                    <span class="text-[6.5px] text-gray-400 font-bold uppercase tracking-wider truncate">DELIVER TO / MEJA</span>
+                                    <span class="text-[6.5px] text-gray-400 font-bold uppercase tracking-wider truncate" x-text="settings.ordering_mode === 'pickup_only' ? 'PICK UP DI OUTLET' : 'DELIVER TO / MEJA'">DELIVER TO / MEJA</span>
                                     <span class="text-[8.5px] font-bold text-gray-800 flex items-center gap-0.5 truncate">
-                                        (...) <i class="fas fa-chevron-down text-[6px] text-gray-400"></i>
+                                        <span x-text="settings.ordering_mode === 'pickup_only' ? (settings.name || 'Outlet') : '(...)'">(...)</span> <i class="fas fa-chevron-down text-[6px] text-gray-400"></i>
                                     </span>
                                 </div>
                             </div>

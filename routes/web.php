@@ -403,12 +403,14 @@ Route::get('/menu', [ShopController::class, 'showCustomDomain'])->name('custom-d
 Route::get('/cart', [ShopController::class, 'cartCustomDomain'])->name('custom-domain.cart');
 Route::get('/tracking', [ShopController::class, 'trackingCustomDomain'])->name('custom-domain.tracking');
 Route::post('/voucher/validate', [ShopController::class, 'validateVoucherCustomDomain'])->middleware(['throttle:30,1', 'schema:checkout'])->name('custom-domain.voucher.validate');
+Route::post('/stock-check', [ShopController::class, 'checkStockCustomDomain'])->middleware(['throttle:30,1', 'schema:catalog'])->name('custom-domain.stock-check');
 Route::post('/order', [ShopController::class, 'submitOrderCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.order.submit');
 
 Route::get('/menu/{branchSlug}', [ShopController::class, 'showBranchCustomDomain'])->middleware('schema:catalog')->name('custom-domain.branch.menu');
 Route::get('/menu/{branchSlug}/cart', [ShopController::class, 'cartBranchCustomDomain'])->name('custom-domain.branch.cart');
 Route::get('/menu/{branchSlug}/tracking', [ShopController::class, 'trackingBranchCustomDomain'])->name('custom-domain.branch.tracking');
 Route::post('/menu/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranchCustomDomain'])->middleware(['throttle:30,1', 'schema:checkout'])->name('custom-domain.branch.voucher.validate');
+Route::post('/menu/{branchSlug}/stock-check', [ShopController::class, 'checkStockBranchCustomDomain'])->middleware(['throttle:30,1', 'schema:catalog'])->name('custom-domain.branch.stock-check');
 Route::post('/menu/{branchSlug}/order', [ShopController::class, 'submitOrderBranchCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.branch.order.submit');
 
 // Public Customer Menu
@@ -416,6 +418,7 @@ Route::get('/{slug}', [ShopController::class, 'show'])->middleware('schema:catal
 Route::get('/{slug}/cart', [ShopController::class, 'cart'])->name('shop.cart');
 Route::get('/{slug}/tracking', [ShopController::class, 'tracking'])->name('shop.tracking');
 Route::post('/{slug}/voucher/validate', [ShopController::class, 'validateVoucher'])->middleware(['throttle:30,1', 'schema:checkout'])->name('shop.voucher.validate');
+Route::post('/{slug}/stock-check', [ShopController::class, 'checkStock'])->middleware(['throttle:30,1', 'schema:catalog'])->name('shop.stock-check');
 Route::post('/{slug}/order', [ShopController::class, 'submitOrder'])->middleware(['throttle:20,1', 'schema:checkout'])->name('shop.order.submit');
 
 // Branch-scoped Public Customer Menu
@@ -426,4 +429,5 @@ Route::get('/{slug}/{branchSlug}', [ShopController::class, 'showBranch'])
 Route::get('/{slug}/{branchSlug}/cart', [ShopController::class, 'cartBranch'])->name('shop.branch.cart');
 Route::get('/{slug}/{branchSlug}/tracking', [ShopController::class, 'trackingBranch'])->name('shop.branch.tracking');
 Route::post('/{slug}/{branchSlug}/voucher/validate', [ShopController::class, 'validateVoucherBranch'])->middleware(['throttle:30,1', 'schema:checkout'])->name('shop.branch.voucher.validate');
+Route::post('/{slug}/{branchSlug}/stock-check', [ShopController::class, 'checkStockBranch'])->middleware(['throttle:30,1', 'schema:catalog'])->name('shop.branch.stock-check');
 Route::post('/{slug}/{branchSlug}/order', [ShopController::class, 'submitOrderBranch'])->middleware(['throttle:20,1', 'schema:checkout'])->name('shop.branch.order.submit');

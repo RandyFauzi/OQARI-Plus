@@ -7,6 +7,7 @@ use App\Events\OrderCreated;
 use App\Jobs\SendOrderReceiptEmail;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\InventoryLocation;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
@@ -16,6 +17,7 @@ use App\Models\Voucher;
 use App\Services\BranchContext;
 use App\Services\BranchMenuResolver;
 use App\Services\BranchStorefrontResolver;
+use App\Services\InventoryService;
 use App\Services\MediaService;
 use App\Services\SchemaCompatibility;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -174,6 +176,96 @@ class ShopController extends Controller
         abort_unless($shop, 404);
 
         return $this->submitOrderBranch($request, $shop->slug, $branchSlug);
+    }
+
+    public function checkStockCustomDomain(Request $request): JsonResponse
+    {
+        $shop = $request->attributes->get('custom_domain_shop');
+        abort_unless($shop, 404);
+
+        return $this->checkStock($request, $shop->slug);
+    }
+
+    public function checkStockBranchCustomDomain(Request $request, string $branchSlug): JsonResponse
+    {
+        $shop = $request->attributes->get('custom_domain_shop');
+        abort_unless($shop, 404);
+
+        return $this->checkStock($request, $shop->slug, $branchSlug);
+    }
+
+    public function checkStockBranch(Request $request, string $slug, string $branchSlug): JsonResponse
+    {
+        return $this->checkStock($request, $slug, $branchSlug);
+    }
+
+    public function checkStock(Request $request, $slug, ?string $branchSlug = null): JsonResponse
+    {
+        $shop = $this->resolveShop($slug);
+        $validated = $request->validate([
+            'branch_slug' => 'nullable|string|max:120',
+            'items' => 'required|array|min:1|max:50',
+            'items.*.id' => 'required|integer',
+            'items.*.qty' => 'required|integer|min:1|max:100',
+        ]);
+
+        $effectiveBranchSlug = ($validated['branch_slug'] ?? null) ?: $branchSlug;
+        $branch = $this->resolveBranchContext($request, $shop, $effectiveBranchSlug);
+        $menuResolver = app(BranchMenuResolver::class);
+        $inventory = app(InventoryService::class);
+        $location = $inventory->location($shop->id, InventoryLocation::Outlet, $branch?->id);
+
+        $productIds = collect($validated['items'])->pluck('id')->unique()->values();
+        $products = Product::where('shop_id', $shop->id)
+            ->whereIn('id', $productIds)
+            ->with('recipes.rawMaterial')
+            ->get()
+            ->keyBy('id');
+
+        $materialBalances = $location->balances()->pluck('quantity', 'raw_material_id');
+        $unavailable = [];
+        $materialDemand = [];
+
+        foreach ($validated['items'] as $line) {
+            $product = $products->get((int) $line['id']);
+            if (! $product) {
+                $unavailable[] = ['id' => (int) $line['id'], 'name' => 'Menu tidak ditemukan', 'reason' => 'Menu tidak tersedia di outlet ini.'];
+
+                continue;
+            }
+
+            $resolved = $shop->branches_enabled && $branch
+                ? $menuResolver->applyToProduct($product, $branch)
+                : $product;
+
+            if (! ($resolved->getAttribute('is_available') ?? true) || (bool) $resolved->is_sold_out) {
+                $unavailable[] = ['id' => $product->id, 'name' => $product->name, 'reason' => 'Menu habis di outlet ini.'];
+
+                continue;
+            }
+
+            foreach ($product->recipes as $recipe) {
+                $matId = $recipe->raw_material_id;
+                $materialDemand[$matId] = ($materialDemand[$matId] ?? 0) + ((float) $recipe->amount * (int) $line['qty']);
+                $availableQty = (float) ($materialBalances->get($matId) ?? ($location->code === InventoryLocation::Outlet ? ($recipe->rawMaterial?->current_stock ?? 0) : 0));
+                if ($materialDemand[$matId] > $availableQty) {
+                    $unavailable[] = ['id' => $product->id, 'name' => $product->name, 'reason' => 'Stok bahan habis di outlet ini.'];
+                    break;
+                }
+            }
+        }
+
+        $isCustomDomain = $request->attributes->has('custom_domain_shop');
+        $menuUrl = $isCustomDomain
+            ? ($branch ? route('custom-domain.branch.menu', ['branchSlug' => $branch->slug]) : route('custom-domain.menu'))
+            : ($branch ? route('shop.branch.menu', ['slug' => $shop->slug, 'branchSlug' => $branch->slug]) : route('shop.menu', ['slug' => $shop->slug]));
+
+        return response()->json([
+            'available' => count($unavailable) === 0,
+            'branch_name' => $branch?->name ?? $shop->name,
+            'menu_url' => $menuUrl,
+            'unavailable_items' => collect($unavailable)->unique('id')->values()->all(),
+        ]);
     }
 
     public function showBranch(Request $request, string $slug, string $branchSlug)

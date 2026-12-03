@@ -106,12 +106,21 @@
                                         $optVoucherUrl = $isCustomDomainCart
                                             ? route('custom-domain.branch.voucher.validate', ['branchSlug' => $branchOpt->slug])
                                             : route('shop.branch.voucher.validate', ['slug' => $shop->slug, 'branchSlug' => $branchOpt->slug]);
+                                        $optStockCheckUrl = $isCustomDomainCart
+                                            ? route('custom-domain.branch.stock-check', ['branchSlug' => $branchOpt->slug])
+                                            : route('shop.branch.stock-check', ['slug' => $shop->slug, 'branchSlug' => $branchOpt->slug]);
+                                        $optMenuUrl = $isCustomDomainCart
+                                            ? route('custom-domain.branch.menu', ['branchSlug' => $branchOpt->slug])
+                                            : route('shop.branch.menu', ['slug' => $shop->slug, 'branchSlug' => $branchOpt->slug]);
                                     @endphp
                                     <button type="button"
                                             onclick="selectPickupOutlet(this)"
                                             data-branch-slug="{{ $branchOpt->slug }}"
+                                            data-branch-name="{{ $branchOpt->name }}"
                                             data-order-url="{{ $optOrderUrl }}"
                                             data-voucher-url="{{ $optVoucherUrl }}"
+                                            data-stock-check-url="{{ $optStockCheckUrl }}"
+                                            data-menu-url="{{ $optMenuUrl }}"
                                             class="pickup-outlet-option w-full text-left rounded-2xl border p-3.5 transition flex items-start justify-between gap-3 {{ $isSelectedOpt ? 'border-primary bg-primary/5 ring-1 ring-primary/20' : 'border-gray-200 bg-white hover:border-primary/40' }}">
                                         <div class="flex items-start gap-3 min-w-0">
                                             <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {{ $isSelectedOpt ? 'bg-primary text-white' : 'bg-gray-100 text-gray-500' }}">
@@ -127,6 +136,34 @@
                                         <i class="fas fa-check-circle text-sm text-primary shrink-0 mt-1 {{ $isSelectedOpt ? '' : 'hidden' }} pickup-outlet-check"></i>
                                     </button>
                                 @endforeach
+                            </div>
+                        </div>
+
+                        <!-- OQARI Out-of-Stock Alert Card -->
+                        <div id="pickup-stock-alert" class="hidden rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-amber-50/70 p-4 shadow-sm">
+                            <div class="flex items-start gap-3">
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                                    <i class="fas fa-circle-exclamation text-base"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-extrabold text-gray-900">Menu yang kamu pesan habis di outlet ini</p>
+                                    <p class="mt-1 text-[11px] leading-relaxed text-gray-600" id="pickup-stock-alert-desc">
+                                        Coba pilih outlet lain di atas atau cobain menu lain yang tersedia.
+                                    </p>
+                                    <ul id="pickup-stock-alert-items" class="mt-2 space-y-1"></ul>
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" onclick="document.querySelector('.pickup-outlet-option')?.scrollIntoView({ behavior: 'smooth', block: 'center' })"
+                                                class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-bold text-gray-800 shadow-2xs hover:bg-gray-50">
+                                            <i class="fas fa-store text-primary text-[10px]"></i>
+                                            <span>Pilih Outlet Lain</span>
+                                        </button>
+                                        <a id="pickup-stock-menu-link" href="{{ $isCustomDomainCart ? route('custom-domain.menu') : route('shop.menu', ['slug' => $shop->slug]) }}"
+                                           class="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:opacity-95">
+                                            <i class="fas fa-utensils text-[10px]"></i>
+                                            <span>Cobain Menu Lain</span>
+                                        </a>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     @else
