@@ -75,7 +75,7 @@ class HandcapWhatsappIntegrationTest extends TestCase
             ->get(route('admin.integrations.whatsapp'))
             ->assertOk()
             ->assertSee('WhatsApp Toko')
-            ->assertSee('Pesan Otomatis &amp; Template Chat', false)
+            ->assertSee('Custom Struk Pesanan')
             ->assertDontSee('tenant_'.$shopA->id)
             ->assertDontSee('HANDCAP');
 
