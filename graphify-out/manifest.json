@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "app/Providers/AppServiceProvider.php": {
-    "mtime": 1796260995.3598888,
-    "seen": 1796261071.544744,
-    "ast_hash": "060b203f3378a7d9e9ce8e0492751ee1",
+    "mtime": 1796263768.9666507,
+    "seen": 1796264012.1476252,
+    "ast_hash": "456941f39e5aebc10222919b74933dd5",
     "semantic_hash": ""
   },
   "app/Services/GoBizService.php": {
@@ -1500,9 +1500,9 @@
     "semantic_hash": "3c6ce2e6d16444282b24a9aa63885563"
   },
   "routes/web.php": {
-    "mtime": 1796260506.1017697,
-    "seen": 1796261071.5458674,
-    "ast_hash": "03053b80ecda63751941de8961f82217",
+    "mtime": 1796263768.9656532,
+    "seen": 1796264012.1501684,
+    "ast_hash": "3a3037084ba7d4eb4a5f143ca0721694",
     "semantic_hash": ""
   },
   "tailwind.config.js": {
@@ -2310,9 +2310,9 @@
     "semantic_hash": ""
   },
   "config/access.php": {
-    "mtime": 1795354151.3481488,
-    "seen": 1795354466.8020656,
-    "ast_hash": "5897c41f3518c07da2bbbc4e08aecd22",
+    "mtime": 1796263770.482686,
+    "seen": 1796264012.1477025,
+    "ast_hash": "33ed8a135cd1764dde6b887209885ece",
     "semantic_hash": ""
   },
   "database/migrations/2026_10_20_034632_add_cafe_access_settings_to_users_table.php": {
@@ -2352,9 +2352,9 @@
     "semantic_hash": ""
   },
   "resources/views/components/cafe-sidebar.blade.php": {
-    "mtime": 1796261011.269382,
-    "seen": 1796261071.5453866,
-    "ast_hash": "5f2e4559316ce7835420af0b28cd0b66",
+    "mtime": 1796263768.9676478,
+    "seen": 1796264012.149906,
+    "ast_hash": "ef43f41a6e4bd08a49fe2011c7d47626",
     "semantic_hash": ""
   },
   "app/Console/Commands/CheckDatabaseSchema.php": {
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "config/database_schema.php": {
-    "mtime": 1795685173.299168,
-    "seen": 1795685338.2811007,
-    "ast_hash": "dff7c66942d8c025862ea187d27c0dee",
+    "mtime": 1796263768.9676478,
+    "seen": 1796264012.147726,
+    "ast_hash": "426ff941fa3a45c1fba6f841baf13bd9",
     "semantic_hash": ""
   },
   "database/migrations/2026_10_20_065451_repair_legacy_database_columns.php": {
@@ -3660,9 +3660,9 @@
     "semantic_hash": ""
   },
   "resources/views/Admin/Branches/dashboard.blade.php": {
-    "mtime": 1795348332.4383762,
-    "seen": 1795351295.9414523,
-    "ast_hash": "62bd393196482df515d51963aa402569",
+    "mtime": 1796263768.9686456,
+    "seen": 1796264012.1495843,
+    "ast_hash": "4eca123773e73925132c5cdd31960f6d",
     "semantic_hash": ""
   },
   "tests/Feature/OwnerDashboardTest.php": {
@@ -4413,6 +4413,36 @@
     "mtime": 1796260506.1123314,
     "seen": 1796261071.5460916,
     "ast_hash": "41dfb063ef0d256e2d51e4c082a4c02c",
+    "semantic_hash": ""
+  },
+  "app/Http/Controllers/Admin/CustomerPurchaseController.php": {
+    "mtime": 1796263913.6276941,
+    "seen": 1796264012.1472476,
+    "ast_hash": "fe6dedeb14d34c42fdd9577056e09cc6",
+    "semantic_hash": ""
+  },
+  "app/Services/CustomerPurchaseQuery.php": {
+    "mtime": 1796263967.7801178,
+    "seen": 1796264012.1476424,
+    "ast_hash": "688947077a3fc35032c91510390e2326",
+    "semantic_hash": ""
+  },
+  "resources/views/Admin/Customers/index.blade.php": {
+    "mtime": 1796263967.7801178,
+    "seen": 1796264012.1496036,
+    "ast_hash": "8f604e8e7f9fd14731f3978e7a6bfbb5",
+    "semantic_hash": ""
+  },
+  "resources/views/Admin/Customers/show.blade.php": {
+    "mtime": 1796263967.7811115,
+    "seen": 1796264012.1496062,
+    "ast_hash": "e51540edb4af6f88706df8e76f642533",
+    "semantic_hash": ""
+  },
+  "tests/Feature/CustomerPurchaseTest.php": {
+    "mtime": 1796263967.7821093,
+    "seen": 1796264012.15037,
+    "ast_hash": "cdc703f71befcaa6631477b2b79d6240",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -9,7 +9,10 @@
             <h1 class="text-[25px] font-semibold leading-[30px] tracking-tight text-[#111827]">Dashboard Owner</h1>
             <p class="mt-1 text-[13px] leading-[18px] text-[#7f837e]">{{ auth()->user()->shop->name }} · Pantau performa penjualan seluruh outlet.</p>
         </div>
-        <div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('admin.owner.customers.index') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-orange-700">
+                <i class="fas fa-address-book" aria-hidden="true"></i> Pelanggan
+            </a>
             <a href="{{ route('admin.branches.index') }}"
                class="inline-flex items-center justify-center gap-2 rounded-[8px] bg-gradient-to-r from-[#f9731f] to-[#ea580c] px-4 py-2.5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(234,88,12,0.2)] transition-all hover:from-[#ea580c] hover:to-[#c2410c] active:scale-95">
                 <i class="fas fa-store text-[13px]" aria-hidden="true"></i>

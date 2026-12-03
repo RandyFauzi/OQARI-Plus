@@ -60,7 +60,7 @@ class AppServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(now()->addDays(14));
 
         URL::formatPathUsing(function (string $path, ?Route $route): string {
-            if ($route === null || str_starts_with($path, '/admin/branches') || $route->named('admin.owner.dashboard', 'admin.integrations.mcp*') ||
+            if ($route === null || str_starts_with($path, '/admin/branches') || $route->named('admin.owner.*', 'admin.integrations.mcp*') ||
                 (! str_starts_with($path, '/admin/') && ! str_starts_with($path, '/shift/'))) {
                 return $path;
             }

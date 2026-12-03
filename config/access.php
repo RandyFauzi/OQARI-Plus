@@ -7,6 +7,7 @@ return [
         'manage-payments' => ['group' => 'Kasir', 'label' => 'Terima pembayaran'],
         'manage-register' => ['group' => 'Kasir', 'label' => 'Buka/tutup dan rekonsiliasi kas sendiri'],
         'view-orders' => ['group' => 'Pesanan', 'label' => 'Lihat pesanan'],
+        'view-customers' => ['group' => 'Pesanan', 'label' => 'Lihat kontak dan riwayat pembelian pelanggan'],
         'manage-orders' => ['group' => 'Pesanan', 'label' => 'Kelola status pesanan'],
         'view-kitchen' => ['group' => 'Dapur', 'label' => 'Lihat layar dapur'],
         'update-kitchen-status' => ['group' => 'Dapur', 'label' => 'Ubah status dapur'],
@@ -47,15 +48,15 @@ return [
     ],
     'defaults' => [
         'owner' => ['*'], 'admin' => ['*'],
-        'manager' => ['access-pos', 'view-orders', 'manage-orders', 'manage-menu', 'manage-hpp', 'manage-crew', 'manage-settings', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'dispatch-stock', 'receive-stock', 'view-purchases', 'manage-purchases', 'approve-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule'],
+        'manager' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'manage-menu', 'manage-hpp', 'manage-crew', 'manage-settings', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'dispatch-stock', 'receive-stock', 'view-purchases', 'manage-purchases', 'approve-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule'],
         'cashier' => ['record-attendance', 'view-own-schedule', 'access-pos', 'view-orders', 'manage-orders', 'manage-register', 'manage-payments'],
         'barista' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],
         'kitchen' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],
         'crew' => ['record-attendance', 'view-own-schedule'],
     ],
     'branch_defaults' => [
-        'admin' => ['access-pos', 'view-orders', 'manage-orders', 'view-kitchen', 'update-kitchen-status', 'manage-users', 'manage-crew', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'receive-stock', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule', 'manage-branch-tables'],
-        'manager' => ['access-pos', 'view-orders', 'manage-orders', 'view-kitchen', 'update-kitchen-status', 'manage-users', 'manage-crew', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'receive-stock', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule', 'manage-branch-tables'],
+        'admin' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'view-kitchen', 'update-kitchen-status', 'manage-users', 'manage-crew', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'receive-stock', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule', 'manage-branch-tables'],
+        'manager' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'view-kitchen', 'update-kitchen-status', 'manage-users', 'manage-crew', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'receive-stock', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule', 'manage-branch-tables'],
     ],
     'dependencies' => [
         'access-pos' => ['view-orders'], 'manage-payments' => ['access-pos', 'manage-register'],

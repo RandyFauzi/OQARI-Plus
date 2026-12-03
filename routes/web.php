@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\CafeUserController;
 use App\Http\Controllers\Admin\CashRegisterController;
 use App\Http\Controllers\Admin\CentralKitchenController;
 use App\Http\Controllers\Admin\CustomDomainController;
+use App\Http\Controllers\Admin\CustomerPurchaseController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\HppCalculatorController;
 use App\Http\Controllers\Admin\InventoryController;
@@ -72,6 +73,12 @@ Route::get('/harga', function () {
 Route::get('/admin/owner/dashboard', OwnerDashboardController::class)
     ->middleware(['auth', 'schema:branches,orders'])->name('admin.owner.dashboard');
 
+Route::middleware(['auth', 'can:view-customers', 'schema:customers'])->controller(CustomerPurchaseController::class)
+    ->prefix('admin/owner/customers')->name('admin.owner.customers.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{purchase}', 'show')->whereNumber('purchase')->name('show');
+    });
+
 Route::middleware('auth')->controller(McpConnectionController::class)->group(function () {
     Route::get('/admin/integrations/mcp', 'index')->name('admin.integrations.mcp');
     Route::post('/admin/integrations/mcp', 'store')->name('admin.integrations.mcp.store');
@@ -97,6 +104,12 @@ Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('
 });
 
 $operatingRoutes = function (): void {
+    Route::middleware(['can:view-customers', 'schema:customers'])->controller(CustomerPurchaseController::class)
+        ->prefix('admin/customers')->name('admin.customers.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{purchase}', 'show')->whereNumber('purchase')->name('show');
+        });
+
     // Onboarding
     Route::middleware(['can:manage-settings', 'schema:settings'])->group(function () {
         Route::get('/admin/onboarding', [OnboardingController::class, 'index'])->name('admin.onboarding');

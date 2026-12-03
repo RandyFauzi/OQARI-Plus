@@ -1,17 +1,17 @@
 # Graph Report - OQARI Advance  (2026-12-03)
 
 ## Corpus Check
-- 637 files · ~333,123 words
+- 642 files · ~335,128 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: (none) 8, .css 3, .example 1)
 
 ## Summary
-- 4788 nodes · 11805 edges · 454 communities (147 shown, 307 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 923 edges (avg confidence: 0.85)
+- 4822 nodes · 11901 edges · 466 communities (155 shown, 311 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 934 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `96723446`
+- Built from commit: `ce1fc28e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - Shop
 - Illuminate\Database\Eloquent\Factories\Factory
 - package.json
-- Illuminate\Http\Request
+- Closure
 - App\Http\Controllers\Admin\CafeUserController
 - Illuminate\Database\Schema\Blueprint
 - main.js
@@ -47,10 +47,10 @@
 - ShiftSchedulingTest
 - BuildFinancialReport.php
 - Architecture Best Practices
-- App\Jobs\SendOrderReceiptEmail
+- App\Models\Branch
 - a
 - Controller
-- App\Models\Product
+- App\Http\Controllers\Controller
 - CashReconciliation.test.cjs
 - config
 - require-dev
@@ -64,7 +64,7 @@
 - 2026_11_06_120713_add_photo_and_gps_to_attendances_and_shops_tables.php
 - Process
 - require
-- App\Actions\Crew\ArchiveCafeUser
+- RawMaterial
 - VoucherAndDiscountTest
 - PosItemNotesTest
 - Eloquent Best Practices
@@ -76,29 +76,29 @@
 - Illuminate\Http\Request
 - McpReadQueries.php
 - laravel-best-practices/SKILL.md
-- App\Http\Controllers\Admin\ModifierController
+- App\Services\BranchStorefrontResolver
 - Error Handling Best Practices
 - HppCalculatorTest
-- AdjustInventoryStockRequest
+- Voucher
 - App\Jobs\SendOrderReceiptEmail
 - Security Best Practices
 - fetchLiveOrders
 - HppWizard.test.cjs
 - Tailwind CSS Development
 - fix-fixed.cjs
-- SubscriptionService
-- .download
+- SaasPaymentGateway
+- App\Http\Controllers\ReceiptController
 - Advanced Query Best Practices
 - App\Models\Attendance
 - Illuminate\Http\RedirectResponse
-- PurchaseOrderTest
+- PurchaseOrder
 - PosCartNotes.test.cjs
 - AdminDashboardTest
 - vb
 - dev-runner.cjs
 - SuperAdminAuditLog
 - InventoryUnits.test.cjs
-- 2026_11_21_104344_create_branches_and_scope_outlet_operations.php
+- SubscriptionService
 - App\Http\Controllers\Admin\HppCalculatorController
 - Caching Best Practices
 - customer-display.js
@@ -151,12 +151,12 @@
 - Endpoint Tests
 - Konteks Project: OQARI SaaS (Multi-Tenant Coffee Shop POS & Smart QR Menu)
 - pos-offline.js
-- ModifierGroup
+- App\Models\ActivityLog
 - Test Suite Performance
 - Reviewing Tests
 - Testing Best Practices
 - 2026_09_02_090000_add_lifecycle_fields_to_shops_table.php
-- 2026_09_02_005912_restructure_media_columns.php
+- App\Actions\ActivityLogs\ListActivityLogs
 - ThemeContrast.test.cjs
 - Laravel Application
 - McpConnection
@@ -167,7 +167,7 @@
 - CustomerMenu.test.cjs
 - CustomDomainService
 - acceptOrder
-- ManagePurchasing
+- bootstrap/app.php
 - Illuminate\Database\Migrations\Migration
 - App\Actions\POS\RelayCustomerDisplay
 - 2026_11_06_160000_add_discount_settings_and_voucher_columns.php
@@ -176,7 +176,7 @@
 - Illuminate\Support\Facades\Schema
 - ref_node_fs
 - ActivityLogTest
-- 2026_09_02_033948_change_default_role_to_owner_in_users_table.php
+- 2026_10_20_021611_extend_hpp_production_settings.php
 - McpAccess
 - Branch
 - 2026_11_21_070251_create_supplier_purchasing_tables.php
@@ -198,6 +198,7 @@
 - Branches/dashboard.blade.php
 - BranchAccessTest
 - AppServiceProvider.php
+- BuildVarianceReport.php
 - 2026_10_16_030932_add_variant_id_to_order_items_table.php
 - 2026_10_16_030347_add_checkout_request_id_to_orders_table.php
 - 0001_01_01_000001_create_cache_table.php
@@ -207,30 +208,30 @@
 - 2026_11_22_123433_create_oauth_refresh_tokens_table.php
 - 2026_11_05_212000_add_branding_enhancements_to_shops_and_products.php
 - 2026_09_02_053445_add_category_name_to_products_table.php
-- App\Http\Requests\ReplicateMonthShiftsRequest
+- ShiftController
 - 2026_11_08_133418_add_icon_to_categories_table.php
 - App\Mcp\McpOAuthAccessToken
 - 2026_11_22_122826_add_settings_to_branches_table.php
 - 2026_11_22_123432_create_oauth_access_tokens_table.php
 - 5f3227cab3d4bf4419aad9d647f84819.php
 - 2026_11_22_123434_create_oauth_clients_table.php
-- Table
+- 2026_11_21_071251_create_central_kitchen_tables.php
 - 2026_10_20_073603_reconcile_legacy_order_item_and_shift_columns.php
 - 2026_11_24_014735_add_token_encrypted_to_mcp_connections_table.php
 - 2026_10_20_012647_add_hpp_settings_to_products_table.php
 - 0000_01_01_000000_create_shops_table.php
 - 2026_08_31_041527_create_shift_templates_table.php
 - CustomDomainTest.php
-- CentralKitchenController
+- api.php
 - 2026_09_02_035527_create_payments_table.php
-- SaveCafeUserRequest
+- Configuration Best Practices
 - McpAccess.php
 - ShopBrandingTest
 - 2026_09_02_035824_create_cash_drawer_transactions_table.php
-- 2026_11_05_203000_make_legacy_price_nullable_on_order_items_table.php
+- OAuthClientRegistrationController.php
 - ref_node_assert
 - App\Services\McpAccess
-- CustomDomainService.php
+- CustomerMenuCategorySyncTest
 - ShiftScheduling.test.cjs
 - PosOfflineSyncTest
 - 2026_11_15_085816_add_custom_units_to_shops_table.php
@@ -239,7 +240,7 @@
 - 2026_11_15_160000_add_batch_and_status_to_order_items_table.php
 - UpdateAttendanceLocationRequest
 - SaveModifierGroupRequest
-- App\Models\OrderItem
+- FinancialReportTest
 - 0001_01_01_000002_create_jobs_table.php
 - 2026_11_22_123435_create_oauth_device_codes_table.php
 - 2026_11_15_092000_add_user_id_to_cash_drawer_transactions_if_missing.php
@@ -251,7 +252,7 @@
 - SaveInventoryMaterialRequest
 - OrderCreationTest
 - 2026_08_28_104623_add_role_to_users_table.php
-- 2026_11_04_021313_add_archived_at_to_users_table.php
+- MenuBulkUploadTest
 - ReplicateShiftsTest
 - editAddonGroup
 - fetchOpenBillProducts
@@ -260,7 +261,7 @@
 - filteredMaterials
 - getTrendPoints
 - openStockAdjustModal
-- CloudflareForSaaSService
+- ReceiptAndPrinterTest
 - ThemeRenderingTest
 - Branches/index.blade.php
 - staff.blade.php
@@ -270,29 +271,41 @@
 - 2026_08_30_130702_add_is_banner_active_to_shops_table.php
 - 7608348a2903ac7cf79873686e135877.php
 - formatRp
-- 2026_09_03_045523_add_unique_constraint_to_categories_table.php
+- .handle
 - 2026_11_06_170000_add_discount_price_to_products_table.php
-- 2026_11_06_140001_create_printers_table.php
-- 2026_11_22_131607_add_branch_id_to_vouchers_table.php
+- CloseRegisterRequest
+- StoreHppMaterialRequest
 - 2026_12_01_113920_add_offline_sync_fields_to_orders_table.php
-- AttendanceReportRequest
+- AttendanceController
 - form.blade.php
 - BranchStorefrontSettingsTest
-- 2026_08_28_014638_create_products_table.php
+- 2026_09_22_005113_add_title_font_family_to_shops_table.php
 - BranchMenuOverrideTest
-- 2026_08_28_014640_create_orders_table.php
-- 2026_08_28_014641_create_order_items_table.php
-- 2026_09_02_035814_create_cash_registers_table.php
-- 2026_09_02_041632_create_payment_methods_table.php
-- 2026_09_02_090100_create_superadmin_audit_logs_table.php
+- 2026_09_22_010707_add_receipt_fields_to_shops_table.php
+- 2026_11_06_140000_add_receipt_and_printer_settings_to_shops_table.php
+- 2026_11_08_125526_add_serving_type_to_order_items_table.php
+- 2026_11_22_125657_add_trace_details_to_mcp_tool_calls_table.php
+- RecordAttendanceRequest
 - 2026_09_03_101206_create_receipt_deliveries_table.php
 - 2026_11_06_160001_create_vouchers_table.php
 - 2026_11_22_123719_create_branch_products_table.php
 - 2026_11_24_062844_create_saas_subscriptions_table.php
 - 2026_11_24_062845_create_saas_invoices_table.php
-- 2026_11_27_093054_create_shop_domains_table.php
+- 2026_08_28_014637_create_categories_table.php
 - CustomDomain/index.blade.php
 - custom-domains/index.blade.php
+- 2026_08_30_084041_create_personal_access_tokens_table.php
+- 2026_09_02_034952_create_product_variants_table.php
+- 2026_09_02_034958_create_modifier_groups_table.php
+- 2026_09_02_035819_create_cash_register_sessions_table.php
+- 2026_10_20_010108_create_attendances_table.php
+- 2026_11_24_062843_create_saas_plans_table.php
+- BranchUserManagementTest
+- BranchVoucherTest
+- CentralKitchenDispatchTest
+- GoBizWebhookController
+- Customers/index.blade.php
+- Customers/show.blade.php
 
 ## God Nodes (most connected - your core abstractions)
 1. `make_xlsx_lib()` - 515 edges
@@ -302,8 +315,8 @@
 5. `a()` - 79 edges
 6. `n()` - 73 edges
 7. `S()` - 72 edges
-8. `Order` - 62 edges
-9. `l()` - 62 edges
+8. `l()` - 62 edges
+9. `Order` - 61 edges
 10. `T()` - 61 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -321,11 +334,11 @@
 ## Import Cycles
 - None detected.
 
-## Communities (454 total, 307 thin omitted)
+## Communities (466 total, 311 thin omitted)
 
 ### Community 0 - "Shop"
-Cohesion: 0.06
-Nodes (7): ActivateShopAction, DeleteShopAction, SuspendShopAction, {closure#1}(), ShopController, Shop, ArchiveCafeUserTest
+Cohesion: 0.05
+Nodes (8): ActivateShopAction, DeleteShopAction, SuspendShopAction, GoBizIntegrationController, {closure#1}(), ShopController, Shop, ArchiveCafeUserTest
 
 ### Community 1 - "Illuminate\Database\Eloquent\Factories\Factory"
 Cohesion: 0.06
@@ -335,17 +348,17 @@ Nodes (12): AttendanceFactory, BranchFactory, BranchMembershipFactory, CategoryF
 Cohesion: 0.08
 Nodes (32): devDependencies, alpinejs@^3.4.2, autoprefixer@^10.4.2, concurrently@^10.0.3, laravel-echo@^2.4.0, laravel-vite-plugin@^3.1, postcss@^8.4.31, pusher-js@^8.6.0 (+24 more)
 
-### Community 3 - "Illuminate\Http\Request"
-Cohesion: 0.05
-Nodes (16): {closure#1}(), OAuthClientRegistrationController, AuditOqariMcp, CheckRole, EnsureAccountIsActive, EnsureActiveSubscription, EnsureFeatureSchemaIsReady, EnsureShopIsNotSuspended (+8 more)
+### Community 3 - "Closure"
+Cohesion: 0.17
+Nodes (6): CheckRole, EnsureAccountIsActive, EnsureFeatureSchemaIsReady, EnsureShopIsNotSuspended, IsSuperAdmin, ResolveBranch
 
 ### Community 4 - "App\Http\Controllers\Admin\CafeUserController"
-Cohesion: 0.09
-Nodes (7): ManageCafeUser, CreateHppMaterial, CafeUserController, HppCalculatorController, CafeUserPolicy, AppLayout, GuestLayout
+Cohesion: 0.12
+Nodes (3): ManageCafeUser, CafeUserController, SaveCafeUserRequest
 
 ### Community 5 - "Illuminate\Database\Schema\Blueprint"
-Cohesion: 0.04
-Nodes (78): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+70 more)
+Cohesion: 0.03
+Nodes (80): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}() (+72 more)
 
 ### Community 6 - "main.js"
 Cohesion: 0.11
@@ -353,23 +366,19 @@ Nodes (37): applyPromoCode(), closeCustomerInfoModal(), closeItemDetail(), confi
 
 ### Community 7 - "Illuminate\Database\Eloquent\Model"
 Cohesion: 0.03
-Nodes (32): {closure#1}(), {closure#1}(), {closure#1}(), ActivityLog, Attendance, BranchMembership, BranchProduct, CashRegister (+24 more)
+Nodes (31): {closure#1}(), {closure#1}(), {closure#3}(), Attendance, BranchMembership, BranchProduct, GoodsReceipt, GoodsReceiptItem (+23 more)
 
 ### Community 8 - "Carbon\CarbonImmutable"
-Cohesion: 0.06
-Nodes (10): {closure#2}(), {closure#3}(), {closure#9}(), {closure#1}(), SaasInvoice, SaasPlan, SaasSubscription, MidtransGateway (+2 more)
+Cohesion: 0.08
+Nodes (5): {closure#1}(), SaasInvoice, SaasPlan, SaasSubscription, {closure#1}()
 
 ### Community 10 - "App\Http\Controllers\Admin\CashRegisterController"
-Cohesion: 0.09
-Nodes (3): CalculateExpectedCash, CloseRegister, CashRegisterController
+Cohesion: 0.08
+Nodes (4): CalculateExpectedCash, CloseRegister, CashRegisterController, RegisterHistoryRequest
 
 ### Community 12 - "BranchContext"
-Cohesion: 0.12
-Nodes (3): PosController, VoucherController, BranchContext
-
-### Community 13 - "web.php"
-Cohesion: 0.03
-Nodes (12): Choose Where to Report and Render Exceptions, AdminPageController, DashboardApiController, ProductApiController, AttendanceController, DashboardController, KitchenController, OwnerDashboardController (+4 more)
+Cohesion: 0.10
+Nodes (4): RelayCustomerDisplay, RenderAdminPage, PosController, BranchContext
 
 ### Community 15 - "SchemaCompatibility"
 Cohesion: 0.11
@@ -392,48 +401,48 @@ Cohesion: 0.07
 Nodes (28): APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Conventions, Deployment, Do Things the Laravel Way, Documentation Files, Foundational Context (+20 more)
 
 ### Community 20 - "ProductionWorkOrder"
-Cohesion: 0.16
-Nodes (7): {closure#3}(), {closure#4}(), {closure#7}(), ManageProduction, ProductionWorkOrder, BurgerkatProductionDemoSeeder, CentralKitchenTest
+Cohesion: 0.06
+Nodes (18): {closure#2}(), {closure#3}(), ManageOutletRequests, {closure#1}(), {closure#2}(), ManagePettyPurchases, {closure#3}(), {closure#4}() (+10 more)
 
 ### Community 22 - "4. Arsitektur Komponen Halaman"
 Cohesion: 0.09
 Nodes (21): 10. Testimoni Pemilik Usaha Nyata, 11. FAQ Accordion Interaktif, 12. Mega Footer, CTA Penutup & Floating WhatsApp, 1. Filosofi & Arah Visual, 1. Top Announcement Bar, 2. Design Tokens & Palet Warna, 2. Sticky Glass Header, 3. Hero Section (+13 more)
 
 ### Community 23 - "AuditRegressionTest"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (4): {closure#1}(), SaveProductAction, Product, AuditRegressionTest
 
 ### Community 26 - "Category"
-Cohesion: 0.10
-Nodes (10): Category, {closure#1}(), {closure#2}(), {closure#3}(), AttendanceSeeder, BurgerkatInventoryControlsDemoSeeder, BurgerkatPurchasingDemoSeeder, CategorySeeder (+2 more)
+Cohesion: 0.11
+Nodes (9): Category, {closure#1}(), {closure#2}(), {closure#3}(), AttendanceSeeder, BurgerkatInventoryControlsDemoSeeder, CategorySeeder, DatabaseSeeder (+1 more)
 
 ### Community 28 - "Detection Checklist"
-Cohesion: 0.18
-Nodes (10): B. Controllers & routing, C. Authorization, D. Eloquent & models, Detection Checklist, E. Architecture & organization, F. Frontend & views, G. Database & migrations, H. Testing (+2 more)
+Cohesion: 0.11
+Nodes (12): A. Validation & HTTP input, B. Controllers & routing, C. Authorization, D. Eloquent & models, Detection Checklist, E. Architecture & organization, F. Frontend & views, G. Database & migrations (+4 more)
 
 ### Community 30 - "BuildFinancialReport.php"
-Cohesion: 0.14
-Nodes (7): ListActivityLogs, BuildFinancialReport, {closure#1}(), {closure#2}(), {closure#3}(), {closure#6}(), {closure#9}()
+Cohesion: 0.13
+Nodes (7): BuildFinancialReport, {closure#1}(), {closure#2}(), {closure#3}(), {closure#6}(), {closure#9}(), ReportController
 
 ### Community 31 - "Architecture Best Practices"
 Cohesion: 0.18
 Nodes (11): Architecture Best Practices, Depend on Contracts at Boundaries, Extract Focused Business Operations, Follow Framework Conventions, Inject Required Dependencies, Specify a Deterministic Sort Order, Use Atomic Locks for Race Conditions, Use `Concurrency::run()` for Parallel Execution (+3 more)
 
-### Community 32 - "App\Jobs\SendOrderReceiptEmail"
-Cohesion: 0.17
-Nodes (3): CustomDomainRequestedMail, OrderReceiptMail, ReceiptData
+### Community 32 - "App\Models\Branch"
+Cohesion: 0.10
+Nodes (9): {closure#2}(), {closure#3}(), {closure#9}(), BranchMenuResolver, {closure#1}(), {closure#2}(), {closure#3}(), CustomerPurchaseTest (+1 more)
 
 ### Community 33 - "a"
 Cohesion: 0.16
 Nodes (78): a(), ae(), B(), Be(), bf(), c(), ca(), cd() (+70 more)
 
 ### Community 34 - "Controller"
-Cohesion: 0.04
-Nodes (21): ActivityLogController, AnalyticsApiController, OrderApiController, LoginAdminController, RegisterAdminController, CategoryController, CrewController, LiveOrderController (+13 more)
-
-### Community 35 - "App\Models\Product"
 Cohesion: 0.05
-Nodes (9): RenderAdminPage, {closure#1}(), {closure#15}(), {closure#2}(), {closure#1}(), BranchMenuResolver, {closure#1}(), {closure#2}() (+1 more)
+Nodes (19): ActivityLogController, AnalyticsApiController, OrderApiController, RegisterAdminController, CategoryController, CrewController, LiveOrderController, OrderController (+11 more)
+
+### Community 35 - "App\Http\Controllers\Controller"
+Cohesion: 0.06
+Nodes (7): RecordActivityLog, AdminPageController, DashboardApiController, ProductApiController, {closure#1}(), KitchenController, OwnerDashboardController
 
 ### Community 36 - "CashReconciliation.test.cjs"
 Cohesion: 0.22
@@ -448,8 +457,8 @@ Cohesion: 0.20
 Nodes (10): require-dev, fakerphp/faker, laravel/boost, laravel/breeze, laravel/pail, laravel/pao, laravel/pint, mockery/mockery (+2 more)
 
 ### Community 39 - "TestCase"
-Cohesion: 0.07
-Nodes (8): AttendanceTabsTest, PasswordResetTest, PasswordUpdateTest, RegistrationTest, ExampleTest, PaymentProcessingTest, SecurityIsolationTest, TestCase
+Cohesion: 0.08
+Nodes (7): AttendanceTabsTest, PasswordResetTest, RegistrationTest, ExampleTest, PaymentProcessingTest, SecurityIsolationTest, TestCase
 
 ### Community 42 - "Table"
 Cohesion: 0.29
@@ -479,6 +488,10 @@ Nodes (11): Edge cases, Glob mapping, Ground Rules (read before you start), Infe
 Cohesion: 0.20
 Nodes (10): require, barryvdh/laravel-dompdf, intervention/image, laravel/framework, laravel/mcp, laravel/passport, laravel/sanctum, laravel/tinker (+2 more)
 
+### Community 49 - "RawMaterial"
+Cohesion: 0.09
+Nodes (8): ArchiveCafeUser, {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), ActivityLog, RawMaterial, CafeUserPolicy
+
 ### Community 52 - "Eloquent Best Practices"
 Cohesion: 0.22
 Nodes (8): Apply Global Scopes Sparingly, Cast Date and Time Attributes, Define Attribute Casts, Define Precise Relationship Types, Eloquent Best Practices, Keep Application Queries Model-Aware, Use Local Scopes for Reusable Queries, Use `whereBelongsTo()` for Relationship Queries
@@ -500,28 +513,24 @@ Cohesion: 0.07
 Nodes (48): Ah(), ai(), al(), am(), bg(), bl(), ch(), eg() (+40 more)
 
 ### Community 60 - "Illuminate\Http\Request"
-Cohesion: 0.08
-Nodes (6): CreateOrderAction, GoBizIntegrationController, InventoryController, ShiftController, ReceiptController, ShopController
+Cohesion: 0.11
+Nodes (3): InventoryController, OnboardingController, ShopController
 
 ### Community 61 - "McpReadQueries.php"
-Cohesion: 0.05
-Nodes (42): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#1}(), {closure#2}() (+34 more)
+Cohesion: 0.06
+Nodes (34): {closure#1}(), {closure#2}(), {closure#3}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#12}() (+26 more)
 
 ### Community 62 - "laravel-best-practices/SKILL.md"
-Cohesion: 0.15
-Nodes (10): Configuration Best Practices, Name Repeated Domain Values, Protect Production Secrets, Read Environment Variables in Configuration Files, Use `App::environment()` for Environment Checks, Consistency First, Decision Rules, How to Apply (+2 more)
-
-### Community 63 - "App\Http\Controllers\Admin\ModifierController"
 Cohesion: 0.29
-Nodes (3): DeleteModifierGroupAction, SaveModifierGroupAction, ModifierController
+Nodes (5): Consistency First, Decision Rules, How to Apply, Laravel Best Practices, Rule Index
 
 ### Community 64 - "Error Handling Best Practices"
 Cohesion: 0.29
 Nodes (6): Add Context to Exception Classes, Define JSON Rendering for API Routes, Error Handling Best Practices, Mark Exceptions the Handler Should Not Report, Prevent Duplicate Reports of One Exception Instance, Throttle High-Volume Exception Reports
 
 ### Community 67 - "App\Jobs\SendOrderReceiptEmail"
-Cohesion: 0.17
-Nodes (5): {closure#3}(), {closure#3}(), SendOrderReceiptEmail, ReceiptDelivery, ReceiptService
+Cohesion: 0.12
+Nodes (7): {closure#3}(), {closure#3}(), SendOrderReceiptEmail, OrderReceiptMail, ReceiptDelivery, ReceiptData, ReceiptService
 
 ### Community 68 - "Security Best Practices"
 Cohesion: 0.17
@@ -539,21 +548,25 @@ Nodes (8): assert, blade, { join }, { readFileSync }, source, start, { test }, v
 Cohesion: 0.18
 Nodes (10): Basic Usage, Common Pitfalls, CSS-First Configuration, Dark Mode, Documentation, Import Syntax, Replaced Utilities, Spacing (+2 more)
 
-### Community 73 - "SubscriptionService"
-Cohesion: 0.11
-Nodes (6): SaasPaymentGateway, BillingWebhookController, MayarGateway, PaymentGatewayManager, SubscriptionService, GET /user()
+### Community 73 - "SaasPaymentGateway"
+Cohesion: 0.16
+Nodes (3): SaasPaymentGateway, MayarGateway, MidtransGateway
 
 ### Community 75 - "Advanced Query Best Practices"
 Cohesion: 0.20
 Nodes (9): Advanced Query Best Practices, Combine Related Counts with Conditional Aggregates, Compare `whereHas()` with an `IN` Subquery, Consider a Correlated Subquery for Has-Many Ordering, Create Dynamic Relationships with a Subquery Foreign Key, Design Composite Indexes for the Query, Measure Two Simple Queries Against One Complex Query, Reuse Loaded Parent Models with `setRelation()` (+1 more)
 
 ### Community 76 - "App\Models\Attendance"
-Cohesion: 0.22
+Cohesion: 0.17
 Nodes (3): {closure#1}(), {closure#2}(), RecordAttendance
 
 ### Community 77 - "Illuminate\Http\RedirectResponse"
-Cohesion: 0.07
-Nodes (8): BuildVarianceReport, {closure#1}(), {closure#2}(), ManagePettyPurchases, CustomDomainController, InventoryControlsController, ProfileController, CustomDomainController
+Cohesion: 0.06
+Nodes (10): LoginAdminController, CentralKitchenController, CustomDomainController, PurchaseOrderController, ConfirmablePasswordController, EmailVerificationPromptController, ProfileController, CustomDomainController (+2 more)
+
+### Community 78 - "PurchaseOrder"
+Cohesion: 0.12
+Nodes (8): {closure#2}(), {closure#4}(), {closure#5}(), ManagePurchasing, PurchaseOrder, BurgerkatPurchasingDemoSeeder, {closure#1}(), PurchaseOrderTest
 
 ### Community 79 - "PosCartNotes.test.cjs"
 Cohesion: 0.22
@@ -568,20 +581,20 @@ Cohesion: 0.20
 Nodes (6): createViteRoot(), { join }, main(), { mkdtempSync, realpathSync, rmdirSync, symlinkSync, unlinkSync }, { spawn }, { tmpdir }
 
 ### Community 83 - "SuperAdminAuditLog"
-Cohesion: 0.24
-Nodes (4): {closure#1}(), {closure#1}(), {closure#1}(), SuperAdminAuditLog
+Cohesion: 0.12
+Nodes (5): {closure#1}(), {closure#1}(), {closure#1}(), UserController, SuperAdminAuditLog
 
 ### Community 84 - "InventoryUnits.test.cjs"
 Cohesion: 0.25
 Nodes (6): assert, { join }, { readFileSync }, source, { test }, vm
 
-### Community 85 - "2026_11_21_104344_create_branches_and_scope_outlet_operations.php"
-Cohesion: 0.18
-Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}()
+### Community 85 - "SubscriptionService"
+Cohesion: 0.21
+Nodes (4): BillingWebhookController, EnsureActiveSubscription, PaymentGatewayManager, SubscriptionService
 
 ### Community 86 - "App\Http\Controllers\Admin\HppCalculatorController"
-Cohesion: 0.12
-Nodes (5): A. Validation & HTTP input, CalculateHpp, ConvertRecipeQuantity, SaveProductHpp, CalculateHppRequest
+Cohesion: 0.14
+Nodes (5): CalculateHpp, ConvertRecipeQuantity, CreateHppMaterial, SaveProductHpp, HppCalculatorController
 
 ### Community 87 - "Caching Best Practices"
 Cohesion: 0.20
@@ -592,36 +605,36 @@ Cohesion: 0.15
 Nodes (23): STATIC_ASSETS, acknowledgeCustomerAction(), applyCartAction(), cartItem(), customerDisplayDetails(), displayChannel(), displayItem(), flushCustomerDisplay() (+15 more)
 
 ### Community 90 - "Illuminate\Foundation\Testing\RefreshDatabase"
-Cohesion: 0.03
-Nodes (21): {closure#1}(), CalculateCart, {closure#1}(), OpenRegister, BranchInventoryIsolationTest, BranchPublicUrlAndRealtimeTest, BranchUserManagementTest, BranchVoucherTest (+13 more)
+Cohesion: 0.04
+Nodes (11): CashRegister, BranchInventoryIsolationTest, BranchPublicUrlAndRealtimeTest, {closure#3}(), OrderNotificationEventTest, PosDiscountSettingsTest, ReportingCompatibilityTest, SaasModulesTest (+3 more)
 
 ### Community 92 - "User"
 Cohesion: 0.06
-Nodes (13): {closure#1}(), UserController, User, {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#6}() (+5 more)
+Nodes (16): {closure#1}(), {closure#4}(), User, {closure#5}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+8 more)
 
 ### Community 94 - "profile/edit.blade.php"
 Cohesion: 0.50
 Nodes (3): profile.partials.delete-user-form, profile.partials.update-password-form, profile.partials.update-profile-information-form
 
 ### Community 97 - "Illuminate\Http\JsonResponse"
-Cohesion: 0.05
-Nodes (8): RecordActivityLog, SaveBulkMenuAction, {closure#1}(), {closure#2}(), LiveOrderManagementController, MenuCatalogController, ShopSettingsController, BranchStorefrontResolver
+Cohesion: 0.08
+Nodes (9): SaveModifierGroupAction, SaveBulkMenuAction, DashboardController, {closure#1}(), {closure#2}(), LiveOrderManagementController, MenuCatalogController, ModifierController (+1 more)
 
 ### Community 98 - "extra"
 Cohesion: 0.67
 Nodes (3): extra, laravel, dont-discover
 
 ### Community 106 - "Illuminate\Foundation\Http\FormRequest"
-Cohesion: 0.08
-Nodes (7): CloseRegisterRequest, DispatchCentralKitchenRequest, DispatchWarehouseRequest, ProfileUpdateRequest, RecordAttendanceRequest, RegisterHistoryRequest, StoreHppMaterialRequest
+Cohesion: 0.09
+Nodes (6): AdjustInventoryStockRequest, DispatchCentralKitchenRequest, DispatchWarehouseRequest, ProfileUpdateRequest, ReplicateMonthShiftsRequest, SaveShiftRequest
 
 ### Community 126 - "App\Http\Controllers\Admin\ShiftController"
-Cohesion: 0.19
-Nodes (9): {closure#1}(), CreateShift, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#7}() (+1 more)
+Cohesion: 0.20
+Nodes (8): {closure#1}(), CreateShift, {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#7}(), CrewShift
 
 ### Community 132 - "Order"
-Cohesion: 0.05
-Nodes (15): CancelOrder, CreateOrder, {closure#1}(), ConfirmStaticQrisPayment, {closure#1}(), ProcessPayment, ApplyDiscount, {closure#1}() (+7 more)
+Cohesion: 0.03
+Nodes (26): CancelOrder, CreateOrder, {closure#1}(), CreateOrderAction, {closure#1}(), ConfirmStaticQrisPayment, {closure#1}(), ProcessPayment (+18 more)
 
 ### Community 142 - "ReadTool"
 Cohesion: 0.05
@@ -715,9 +728,9 @@ Nodes (6): 🎯 Analisis Komparatif Layout Landing Page (Benchmark: Majoo.id), �
 Cohesion: 0.24
 Nodes (16): buildOfflineReceiptHtml(), escapeHtml(), generateLocalReceiptNo(), hasIndexedDb(), isLikelyNetworkError(), listOutboxOrders(), loadCatalogSnapshot(), memoryOutbox (+8 more)
 
-### Community 206 - "ModifierGroup"
-Cohesion: 0.20
-Nodes (3): {closure#1}(), Modifier, ModifierGroup
+### Community 206 - "App\Models\ActivityLog"
+Cohesion: 0.10
+Nodes (6): DeleteModifierGroupAction, {closure#1}(), CalculateCart, Modifier, ModifierGroup, ProductDiscountPriceTest
 
 ### Community 207 - "Test Suite Performance"
 Cohesion: 0.29
@@ -731,9 +744,9 @@ Nodes (6): Assertions, Coverage, Data and Determinism, Names and Structure, Revi
 Cohesion: 0.40
 Nodes (5): Consistency First, How to Apply, Rule Index, Testing Best Practices, What to Test
 
-### Community 211 - "2026_09_02_005912_restructure_media_columns.php"
-Cohesion: 0.29
-Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
+### Community 211 - "App\Actions\ActivityLogs\ListActivityLogs"
+Cohesion: 0.22
+Nodes (7): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), ListActivityLogs
 
 ### Community 212 - "ThemeContrast.test.cjs"
 Cohesion: 0.22
@@ -759,49 +772,61 @@ Nodes (10): assert, config, jawara, { join }, { randomUUID }, { readFileSync }, 
 Cohesion: 0.22
 Nodes (6): assert, { join }, { readFileSync }, source, { test }, vm
 
+### Community 220 - "CustomDomainService"
+Cohesion: 0.22
+Nodes (3): ResolveCustomDomain, CloudflareForSaaSService, CustomDomainService
+
 ### Community 221 - "acceptOrder"
 Cohesion: 0.33
 Nodes (9): acceptOrder(), autoCloseOrder(), closeActiveOrder(), confirmRejectOrder(), markOrderReady(), processIncomingQueue(), stopNotification(), updateBatchStatus() (+1 more)
 
+### Community 222 - "bootstrap/app.php"
+Cohesion: 0.24
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
+
 ### Community 225 - "Illuminate\Database\Migrations\Migration"
 Cohesion: 0.04
-Nodes (13): {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}() (+5 more)
+Nodes (12): {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}() (+4 more)
 
 ### Community 226 - "App\Actions\POS\RelayCustomerDisplay"
 Cohesion: 0.07
-Nodes (11): {closure#2}(), {closure#4}(), {closure#5}(), RelayCustomerDisplay, OrderCreated, PosCustomerAction, PosDisplayUpdated, {closure#1}() (+3 more)
+Nodes (10): {closure#2}(), {closure#4}(), {closure#5}(), OrderCreated, PosCustomerAction, PosDisplayUpdated, {closure#1}(), {closure#1}() (+2 more)
 
 ### Community 227 - "2026_11_06_160000_add_discount_settings_and_voucher_columns.php"
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
 ### Community 228 - "App\Http\Controllers\Admin\LocationInventoryController"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (3): {closure#5}(), {closure#6}(), LocationInventoryController
 
 ### Community 230 - "Illuminate\Support\Facades\Schema"
-Cohesion: 0.05
-Nodes (14): {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}() (+6 more)
+Cohesion: 0.04
+Nodes (15): {closure#1}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#1}(), {closure#1}(), {closure#1}(), {closure#1}() (+7 more)
 
 ### Community 231 - "ref_node_fs"
 Cohesion: 0.12
 Nodes (12): assert, { join }, { readFileSync }, source, { test }, vm, assert, { join } (+4 more)
 
+### Community 235 - "2026_10_20_021611_extend_hpp_production_settings.php"
+Cohesion: 0.22
+Nodes (6): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}()
+
 ### Community 237 - "McpAccess"
-Cohesion: 0.21
+Cohesion: 0.26
 Nodes (3): {closure#1}(), McpConnectionController, McpAccess
 
 ### Community 239 - "Branch"
-Cohesion: 0.08
-Nodes (14): {closure#1}(), {closure#2}(), {closure#3}(), ManageBranches, {closure#2}(), {closure#3}(), ManageStaticQris, Branch (+6 more)
+Cohesion: 0.07
+Nodes (15): {closure#1}(), {closure#2}(), {closure#3}(), ManageBranches, {closure#2}(), {closure#3}(), ManageStaticQris, Branch (+7 more)
 
 ### Community 240 - "2026_11_21_070251_create_supplier_purchasing_tables.php"
 Cohesion: 0.25
 Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
 
 ### Community 241 - "Illuminate\Support\Facades\DB"
-Cohesion: 0.04
-Nodes (34): AdjustStock, {closure#1}(), {closure#1}(), DispatchWarehouseToOutlet, {closure#1}(), {closure#2}(), {closure#3}(), ManageOutletRequests (+26 more)
+Cohesion: 0.05
+Nodes (19): AdjustStock, {closure#1}(), {closure#1}(), DispatchWarehouseToOutlet, {closure#3}(), {closure#1}(), {closure#1}(), {closure#3}() (+11 more)
 
 ### Community 242 - "fetchInventory"
 Cohesion: 0.19
@@ -816,16 +841,24 @@ Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
 ### Community 260 - "App\Mcp\McpOAuthResource"
-Cohesion: 0.22
-Nodes (3): McpOAuthResource, {closure#1}(), GET /.well-known/oauth-authorization-server()
+Cohesion: 0.13
+Nodes (4): ValidateOqariMcpOAuth, McpOAuthResource, {closure#1}(), GET /.well-known/oauth-authorization-server()
 
 ### Community 261 - "2026_11_26_075941_add_static_qris_configuration_and_order_channel.php"
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
+### Community 266 - "ShopDomain"
+Cohesion: 0.12
+Nodes (3): ShopDomain, {closure#1}(), GET /.well-known/oqari-domain-verification()
+
 ### Community 269 - "AppServiceProvider.php"
-Cohesion: 0.08
-Nodes (15): {closure#1}(), {closure#1}(), {closure#1}(), AppServiceProvider, {closure#1}(), {closure#10}(), {closure#11}(), {closure#3}() (+7 more)
+Cohesion: 0.11
+Nodes (10): AppServiceProvider, {closure#1}(), {closure#10}(), {closure#11}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#7}() (+2 more)
+
+### Community 270 - "BuildVarianceReport.php"
+Cohesion: 0.11
+Nodes (6): BuildVarianceReport, CustomerPurchaseController, {closure#1}(), {closure#2}(), {closure#4}(), CustomerPurchaseQuery
 
 ### Community 277 - "ref_node_assert"
 Cohesion: 0.20
@@ -835,24 +868,32 @@ Nodes (4): sidebarScroll(), assert, sidebar(), test
 Cohesion: 0.29
 Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
-### Community 284 - "App\Http\Requests\ReplicateMonthShiftsRequest"
-Cohesion: 0.20
-Nodes (3): {closure#1}(), ReplicateMonthShiftsAction, ReplicateMonthShiftsRequest
+### Community 284 - "ShiftController"
+Cohesion: 0.23
+Nodes (3): {closure#1}(), ReplicateMonthShiftsAction, ShiftController
 
 ### Community 292 - "5f3227cab3d4bf4419aad9d647f84819.php"
 Cohesion: 0.33
 Nodes (4): DB, existingCatIds, existingCatNames, iconMap
 
-### Community 294 - "Table"
-Cohesion: 0.18
-Nodes (3): {closure#1}(), Table, BurgerkatBranchesDemoSeeder
+### Community 294 - "2026_11_21_071251_create_central_kitchen_tables.php"
+Cohesion: 0.29
+Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}()
 
 ### Community 295 - "2026_10_20_073603_reconcile_legacy_order_item_and_shift_columns.php"
 Cohesion: 0.25
 Nodes (4): {closure#1}(), {closure#3}(), {closure#4}(), {closure#5}()
 
+### Community 300 - "CustomDomainTest.php"
+Cohesion: 0.15
+Nodes (3): CustomDomainRequestedMail, {closure#2}(), CustomDomainTest
+
+### Community 303 - "Configuration Best Practices"
+Cohesion: 0.33
+Nodes (5): Configuration Best Practices, Name Repeated Domain Values, Protect Production Secrets, Read Environment Variables in Configuration Files, Use `App::environment()` for Environment Checks
+
 ### Community 304 - "McpAccess.php"
-Cohesion: 0.27
+Cohesion: 0.24
 Nodes (3): BuildOwnerDashboard, BranchSalesQuery, {closure#1}()
 
 ### Community 311 - "ref_node_assert"
@@ -911,24 +952,28 @@ Nodes (3): getTrendAreaPath(), getTrendLinePath(), getTrendPoints()
 Cohesion: 0.67
 Nodes (3): openManageStock(), openStockAdjustModal(), quickRestock()
 
+### Community 429 - "AttendanceController"
+Cohesion: 0.31
+Nodes (3): Choose Where to Report and Render Exceptions, AttendanceController, AttendanceReportRequest
+
 ## Knowledge Gaps
-- **27 isolated node(s):** `Admin.Users.layout`, `Admin.Users.layout`, `Admin.Users.layout`, `SuperAdmin.layouts.app`, `SuperAdmin.layouts.app` (+22 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1619 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **307 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **29 isolated node(s):** `Admin.Users.layout`, `Admin.Branches.analytics`, `Admin.Users.layout`, `Admin.Users.layout`, `layouts.sidebar` (+24 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1628 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **311 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `User` connect `User` to `Shop`, `Illuminate\Database\Eloquent\Factories\Factory`, `Illuminate\Http\Request`, `Order`, `App\Http\Controllers\Admin\CafeUserController`, `Illuminate\Database\Eloquent\Model`, `Carbon\CarbonImmutable`, `App\Http\Controllers\Admin\CashRegisterController`, `BranchContext`, `AppServiceProvider.php`, `web.php`, `SchemaCompatibility`, `ProductionWorkOrder`, `AuditRegressionTest`, `RegisterReconciliationTest`, `Category`, `App\Http\Requests\ReplicateMonthShiftsRequest`, `BuildFinancialReport.php`, `Controller`, `App\Models\Product`, `Table`, `TestCase`, `CentralKitchenController`, `App\Actions\Crew\ArchiveCafeUser`, `McpReadQueries.php`, `Convention and Style Best Practices`, `Illuminate\Http\RedirectResponse`, `ModifierGroup`, `PurchaseOrderTest`, `SuperAdminAuditLog`, `App\Http\Controllers\Admin\HppCalculatorController`, `McpConnection`, `FaviconTest`, `Illuminate\Foundation\Testing\RefreshDatabase`, `ManagePurchasing`, `App\Actions\POS\RelayCustomerDisplay`, `Illuminate\Support\Facades\Schema`, `Illuminate\Foundation\Http\FormRequest`, `Branch`, `Illuminate\Support\Facades\DB`, `App\Http\Controllers\Admin\ShiftController`?**
-  _High betweenness centrality (0.142) - this node is a cross-community bridge._
+- **Why does `User` connect `User` to `Shop`, `Illuminate\Database\Eloquent\Factories\Factory`, `App\Http\Controllers\Admin\CafeUserController`, `Order`, `Illuminate\Database\Eloquent\Model`, `Carbon\CarbonImmutable`, `App\Http\Controllers\Admin\CashRegisterController`, `BranchContext`, `AppServiceProvider.php`, `SchemaCompatibility`, `ProductionWorkOrder`, `AuditRegressionTest`, `RegisterReconciliationTest`, `Category`, `ShiftController`, `BuildFinancialReport.php`, `Controller`, `App\Http\Controllers\Controller`, `TestCase`, `RawMaterial`, `McpReadQueries.php`, `Convention and Style Best Practices`, `App\Models\Attendance`, `Illuminate\Http\RedirectResponse`, `PurchaseOrder`, `SuperAdminAuditLog`, `App\Http\Controllers\Admin\HppCalculatorController`, `McpConnection`, `FaviconTest`, `Illuminate\Foundation\Testing\RefreshDatabase`, `App\Actions\POS\RelayCustomerDisplay`, `App\Http\Controllers\Admin\LocationInventoryController`, `Illuminate\Support\Facades\Schema`, `Illuminate\Foundation\Http\FormRequest`, `Branch`, `Illuminate\Support\Facades\DB`, `App\Http\Controllers\Admin\ShiftController`?**
+  _High betweenness centrality (0.152) - this node is a cross-community bridge._
 - **Are the 167 inferred relationships involving `make_xlsx_lib()` (e.g. with `ao()` and `au()`) actually correct?**
   _`make_xlsx_lib()` has 167 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Admin.Users.layout`, `Admin.Users.layout`, `Admin.Users.layout` to the rest of the system?**
-  _27 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **What connects `Admin.Users.layout`, `Admin.Branches.analytics`, `Admin.Users.layout` to the rest of the system?**
+  _29 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Shop` be split into smaller, more focused modules?**
-  _Cohesion score 0.05731523378582202 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.053185271770894216 - nodes in this community are weakly interconnected._
 - **Why does `Follow Project Naming Conventions` connect `Convention and Style Best Practices` to `User`?**
-  _High betweenness centrality (0.107) - this node is a cross-community bridge._
+  _High betweenness centrality (0.111) - this node is a cross-community bridge._
 - **Should `Illuminate\Database\Eloquent\Factories\Factory` be split into smaller, more focused modules?**
   _Cohesion score 0.06342780026990553 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**

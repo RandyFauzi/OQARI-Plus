@@ -31,6 +31,7 @@ $groups = [
         ['view-own-schedule', 'Jadwal Saya', 'fa-calendar', 'admin.my-schedule', 'images/sparta/nav-jadwal-saya.svg'],
     ],
     'Laporan' => [
+        ['view-customers', 'Pelanggan', 'fa-address-book', $showOwnerDashboard ? 'admin.owner.customers.index' : 'admin.customers.index', null],
         ['view-reports', 'Laporan Keuangan', 'fa-book', 'admin.reports.index', 'images/sparta/nav-laporan.svg'],
         ['view-reports', 'Log Aktivitas', 'fa-clock-rotate-left', 'admin.activity-logs.index', 'images/sparta/nav-log.svg'],
     ],
@@ -49,7 +50,7 @@ $groups = [
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.purchases.index', 'admin.production.index',
-        'admin.users.index', 'admin.settings.index', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index',
+        'admin.users.index', 'admin.settings.index', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);
 }

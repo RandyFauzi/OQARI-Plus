@@ -45,6 +45,11 @@ return [
             'order_items' => ['id', 'order_id', 'product_id', 'product_name', 'variant_name', 'quantity', 'unit_price', 'subtotal', 'discount_amount', 'tax_amount', 'cogs_total', 'modifiers', 'notes', 'created_at', 'updated_at'],
             'tables' => ['id', 'shop_id', 'name', 'public_token'],
         ],
+        'customers' => [
+            'branches' => ['id', 'shop_id', 'name', 'is_active'],
+            'orders' => ['id', 'shop_id', 'branch_id', 'customer_name', 'customer_email', 'customer_phone', 'grand_total', 'payment_status', 'order_status', 'payment_method', 'fulfillment_type', 'created_at'],
+            'order_items' => ['id', 'order_id', 'product_name', 'variant_name', 'quantity', 'status'],
+        ],
         'variant_costs' => [
             'product_variants' => ['cogs_adjustment'],
             'modifiers' => ['cogs_adjustment'],
@@ -131,6 +136,7 @@ return [
     'features' => [
         'branches' => ['branches', 'users', 'user_archive', 'location_inventory'],
         'summary' => ['summary'],
+        'customers' => ['customers'],
         'catalog' => ['catalog'], 'orders' => ['orders', 'catalog'],
         'pos' => ['catalog', 'orders', 'register'],
         'checkout' => ['catalog', 'orders', 'checkout', 'register', 'inventory', 'location_inventory', 'receipts'],
