@@ -355,7 +355,7 @@
                     <p class="text-[11.5px] text-[#8b8e93] mt-1">Tambahkan produk melalui halaman Kelola Menu terlebih dahulu.</p>
                 </div>
             @else
-                <div class="pt-3.5 sm:pt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5 sm:gap-3.5 xl:gap-4">
+                <div class="pt-3.5 sm:pt-4 grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-2.5 sm:gap-3.5 xl:gap-4">
                     @foreach($products as $product)
                     @php
                         $productPayload = [
@@ -420,8 +420,8 @@
                                 </div>
 
                                 {{-- Category • Sold Count & Price Row (Figma Screen 2) --}}
-                                <div class="flex items-center justify-between gap-2 pt-1">
-                                    <div class="text-[11.5px] text-[#71717a] font-normal truncate">
+                                <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-1">
+                                    <div class="text-[11px] xl:text-[11.5px] text-[#71717a] font-normal truncate min-w-0">
                                         <span>{{ $product->category_name ?? ($product->category?->name ?? 'Menu') }}</span>
                                         <span class="mx-0.5">•</span>
                                         <span>{{ (int) ($product->sold_count ?? 0) }} sold</span>
@@ -431,12 +431,12 @@
                                             <span class="text-[10px] text-[#8b8e93] line-through">
                                                 Rp{{ number_format($product->price, 0, ',', '.') }}
                                             </span>
-                                            <span class="text-[14px] sm:text-[15px] font-extrabold text-[#df5826] leading-none">
+                                            <span class="text-[13.5px] xl:text-[15px] font-extrabold text-[#df5826] leading-none">
                                                 Rp{{ number_format($product->effective_price, 0, ',', '.') }}
                                             </span>
                                         </div>
                                     @else
-                                        <span class="text-[14px] sm:text-[15px] font-extrabold text-[#111827] leading-none shrink-0">
+                                        <span class="text-[13.5px] xl:text-[15px] font-extrabold text-[#111827] leading-none shrink-0">
                                             Rp{{ number_format($product->price, 0, ',', '.') }}
                                         </span>
                                     @endif
@@ -455,14 +455,14 @@
                                     <div x-show="fulfillmentType !== 'DELIVERY'" class="grid grid-cols-2 gap-1.5 w-full">
                                         <button type="button"
                                             @click="handleProductClick({{ Illuminate\Support\Js::from($productPayload) }}, 'DINE_IN')"
-                                            class="w-full py-2 px-1.5 sm:px-2.5 rounded-[10px] bg-gradient-to-r from-[#f97316] to-[#ea580c] hover:opacity-95 text-white text-[11px] sm:text-[12px] font-bold flex items-center justify-center gap-1.5 shadow-xs hover:shadow transition active:scale-[0.98] cursor-pointer">
-                                            <i class="fas fa-utensils text-[10px]"></i>
+                                            class="w-full py-2 px-2 rounded-[10px] bg-gradient-to-r from-[#f97316] to-[#ea580c] hover:opacity-95 text-white text-[11px] xl:text-[12px] font-bold flex items-center justify-center gap-1 whitespace-nowrap shadow-xs hover:shadow transition active:scale-[0.98] cursor-pointer">
+                                            <i class="fas fa-utensils text-[10px] shrink-0"></i>
                                             <span>Dine In</span>
                                         </button>
                                         <button type="button"
                                             @click="handleProductClick({{ Illuminate\Support\Js::from($productPayload) }}, 'TAKEAWAY')"
-                                            class="w-full py-2 px-1.5 sm:px-2.5 rounded-[10px] bg-white hover:bg-[#fff9f6] border border-[#ea580c] text-[#ea580c] text-[11px] sm:text-[12px] font-bold flex items-center justify-center gap-1.5 shadow-2xs transition active:scale-[0.98] cursor-pointer">
-                                            <i class="fas fa-shopping-bag text-[10px]"></i>
+                                            class="w-full py-2 px-2 rounded-[10px] bg-white hover:bg-[#fff9f6] border border-[#ea580c] text-[#ea580c] text-[11px] xl:text-[12px] font-bold flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition active:scale-[0.98] cursor-pointer">
+                                            <i class="fas fa-shopping-bag text-[10px] shrink-0"></i>
                                             <span>Takeaway</span>
                                         </button>
                                     </div>
@@ -541,7 +541,7 @@
 
     {{-- RIGHT SIDEBAR: CURRENT ORDER / Pesanan Baru (Figma 45:12496) --}}
     <aside :class="showMobileCart ? 'translate-x-0' : (isCartMinimized ? 'translate-x-full lg:hidden' : 'translate-x-full lg:translate-x-0')"
-        class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:sticky lg:top-[68px] lg:right-auto lg:bottom-auto lg:z-10 lg:w-[310px] xl:w-[350px] 2xl:w-[374px] shrink-0 transition-transform duration-300 ease-in-out bg-white border border-[#e6e5e0] lg:rounded-[16px] flex flex-col overflow-hidden shadow-2xl lg:shadow-none h-[100dvh] max-h-[100dvh] lg:h-[calc(100dvh-84px)] lg:max-h-[calc(100dvh-84px)]">
+        class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:sticky lg:top-[68px] lg:right-auto lg:bottom-auto lg:z-10 lg:w-[290px] xl:w-[330px] 2xl:w-[374px] shrink-0 transition-transform duration-300 ease-in-out bg-white border border-[#e6e5e0] lg:rounded-[16px] flex flex-col overflow-hidden shadow-2xl lg:shadow-none h-[100dvh] max-h-[100dvh] lg:h-[calc(100dvh-84px)] lg:max-h-[calc(100dvh-84px)]">
 
         {{-- Mobile Close Bar --}}
         <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-[#e6e5e0] shrink-0">
