@@ -6,6 +6,7 @@ use App\Exceptions\HandcapApiException;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\WhatsappConnection;
+use App\Models\WhatsappMessageLog;
 use App\Services\HandcapSaasService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
@@ -199,6 +200,95 @@ class HandcapWhatsappIntegrationTest extends TestCase
             'tenant_id' => $tenantId,
             'status' => 'connected',
             'phone_number' => '628123456789',
+        ]);
+
+        // session.update with status=qr stores qrDataUrl
+        $qrPayload = json_encode([
+            'data' => [
+                'tenantId' => $tenantId,
+                'sessionId' => 'default',
+                'status' => 'qr',
+                'qrDataUrl' => 'data:image/png;base64,QR123',
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $qrSig = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$qrPayload, 'hc_webhook_secret_123');
+
+        $this->call('POST', '/api/webhooks/handcap', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HANDCAP_TIMESTAMP' => $timestamp,
+            'HTTP_X_HANDCAP_EVENT' => 'session.update',
+            'HTTP_X_HANDCAP_SIGNATURE' => $qrSig,
+        ], $qrPayload)->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_connections', [
+            'shop_id' => $shop->id,
+            'status' => 'qr',
+            'qr_data_url' => 'data:image/png;base64,QR123',
+        ]);
+
+        // message.status updates outbound log
+        WhatsappMessageLog::create([
+            'shop_id' => $shop->id,
+            'tenant_id' => $tenantId,
+            'session_id' => 'default',
+            'direction' => 'outbound',
+            'job_id' => 'JOB_WEBHOOK_1',
+            'phone' => '628123456789',
+            'message' => 'Test status',
+            'priority' => 'high',
+            'status' => 'queued',
+        ]);
+
+        $msgStatusPayload = json_encode([
+            'data' => [
+                'tenantId' => $tenantId,
+                'sessionId' => 'default',
+                'jobId' => 'JOB_WEBHOOK_1',
+                'msgId' => 'MSG_ABC_1',
+                'recipient' => '628123456789',
+                'status' => 'sent',
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $msgStatusSig = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$msgStatusPayload, 'hc_webhook_secret_123');
+
+        $this->call('POST', '/api/webhooks/handcap', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HANDCAP_TIMESTAMP' => $timestamp,
+            'HTTP_X_HANDCAP_EVENT' => 'message.status',
+            'HTTP_X_HANDCAP_SIGNATURE' => $msgStatusSig,
+        ], $msgStatusPayload)->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_message_logs', [
+            'job_id' => 'JOB_WEBHOOK_1',
+            'msg_id' => 'MSG_ABC_1',
+            'status' => 'sent',
+        ]);
+
+        // message.inbound stores incoming chat
+        $inboundPayload = json_encode([
+            'data' => [
+                'tenantId' => $tenantId,
+                'sessionId' => 'default',
+                'msgId' => 'INBOUND_1',
+                'from' => '628999888777',
+                'message' => 'Halo kak, pesanan saya ready?',
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $inboundSig = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$inboundPayload, 'hc_webhook_secret_123');
+
+        $this->call('POST', '/api/webhooks/handcap', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HANDCAP_TIMESTAMP' => $timestamp,
+            'HTTP_X_HANDCAP_EVENT' => 'message.inbound',
+            'HTTP_X_HANDCAP_SIGNATURE' => $inboundSig,
+        ], $inboundPayload)->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_message_logs', [
+            'shop_id' => $shop->id,
+            'direction' => 'inbound',
+            'msg_id' => 'INBOUND_1',
+            'phone' => '628999888777',
+            'status' => 'received',
         ]);
     }
 }

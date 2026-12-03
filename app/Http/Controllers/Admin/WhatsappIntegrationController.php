@@ -6,6 +6,7 @@ use App\Exceptions\HandcapApiException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\WhatsappConnection;
+use App\Models\WhatsappMessageLog;
 use App\Services\HandcapSaasService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,8 +72,16 @@ class WhatsappIntegrationController extends Controller
             $result = $handcap->getSessionStatus($tenantId, $sessionId);
             $status = (string) ($result['data']['status'] ?? 'disconnected');
             $phone = $result['data']['phoneNumber'] ?? $result['data']['phone'] ?? null;
+            $qrDataUrl = $result['data']['qrDataUrl'] ?? null;
 
-            $this->syncConnection($shop->id, $tenantId, $sessionId, $status, is_string($phone) ? $phone : null);
+            $this->syncConnection(
+                $shop->id,
+                $tenantId,
+                $sessionId,
+                $status,
+                is_string($phone) ? $phone : null,
+                is_string($qrDataUrl) ? $qrDataUrl : null,
+            );
 
             return response()->json($result);
         } catch (HandcapApiException $e) {
@@ -134,6 +143,20 @@ class WhatsappIntegrationController extends Controller
                 'idempotencyKey' => $validated['idempotency_key'] ?? ('test-'.$shop->id.'-'.Str::uuid()),
             ]);
 
+            if (Schema::hasTable('whatsapp_message_logs')) {
+                WhatsappMessageLog::create([
+                    'shop_id' => $shop->id,
+                    'tenant_id' => $tenantId,
+                    'session_id' => $validated['session'] ?? 'default',
+                    'direction' => 'outbound',
+                    'job_id' => $result['data']['jobId'] ?? null,
+                    'phone' => (string) ($result['data']['recipient'] ?? $validated['phone']),
+                    'message' => $validated['message'],
+                    'priority' => $validated['priority'] ?? 'normal',
+                    'status' => (string) ($result['data']['status'] ?? 'queued'),
+                ]);
+            }
+
             return response()->json($result, 202);
         } catch (HandcapApiException $e) {
             return $this->errorResponse($e);
@@ -163,7 +186,7 @@ class WhatsappIntegrationController extends Controller
         return $validated['session'] ?? 'default';
     }
 
-    private function syncConnection(int $shopId, string $tenantId, string $sessionId, string $status, ?string $phone = null): void
+    private function syncConnection(int $shopId, string $tenantId, string $sessionId, string $status, ?string $phone = null, ?string $qrDataUrl = null): void
     {
         if (! Schema::hasTable('whatsapp_connections')) {
             return;
@@ -174,6 +197,9 @@ class WhatsappIntegrationController extends Controller
             'status' => $status,
             'last_error' => null,
         ];
+        if (Schema::hasColumn('whatsapp_connections', 'qr_data_url')) {
+            $attributes['qr_data_url'] = $status === 'qr' ? $qrDataUrl : null;
+        }
         if ($phone !== null && $phone !== '') {
             $attributes['phone_number'] = $phone;
         }

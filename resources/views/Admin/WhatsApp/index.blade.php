@@ -5,6 +5,7 @@
 @section('content')
     <div class="space-y-6" x-data="whatsappIntegration({
         initialStatus: @js($connection->status ?? 'disconnected'),
+        initialPhone: @js($connection->phone_number ?? ''),
         tenantId: @js($tenantId),
         isConfigured: @js($isConfigured),
         connectUrl: @js(route('api.wa.connect')),
@@ -118,7 +119,9 @@
                                 <i class="fas fa-check text-[15px]" aria-hidden="true"></i>
                             </span>
                             <div>
-                                <p class="text-[14px] font-bold text-emerald-900">Terhubung</p>
+                                <p class="text-[14px] font-bold text-emerald-900">
+                                    Terhubung <span x-show="phoneNumber" x-text="'· +' + phoneNumber" class="font-mono text-[12.5px] font-semibold"></span>
+                                </p>
                                 <p class="text-[12px] text-emerald-700">WhatsApp siap mengirim notifikasi &amp; OTP pelanggan.</p>
                             </div>
                         </div>
@@ -187,6 +190,7 @@
         function whatsappIntegration(config) {
             return {
                 status: config.initialStatus || 'disconnected',
+                phoneNumber: config.initialPhone || '',
                 qrImageSrc: '',
                 busy: false,
                 testBusy: false,
@@ -247,6 +251,9 @@
 
                         const payload = data?.data || {};
                         this.status = payload.status || 'disconnected';
+                        if (payload.phoneNumber || payload.phone) {
+                            this.phoneNumber = String(payload.phoneNumber || payload.phone).replace(/^\+/, '');
+                        }
                         const qrData = payload.qrDataUrl || payload.qr || '';
 
                         if (this.status === 'qr' && qrData) {
@@ -290,6 +297,7 @@
                         const data = await res.json();
                         if (!res.ok) throw new Error(data.message || 'Gagal memutuskan koneksi WhatsApp.');
                         this.status = 'disconnected';
+                        this.phoneNumber = '';
                         this.qrImageSrc = '';
                         this.feedback = { type: 'success', message: 'Koneksi WhatsApp berhasil diputuskan.' };
                     } catch (err) {

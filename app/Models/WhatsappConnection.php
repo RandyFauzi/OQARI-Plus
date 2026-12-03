@@ -16,6 +16,7 @@ class WhatsappConnection extends Model
         'tenant_id',
         'status',
         'phone_number',
+        'qr_data_url',
         'last_connected_at',
         'last_error',
     ];
