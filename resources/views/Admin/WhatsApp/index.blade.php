@@ -166,6 +166,20 @@
                         <span x-text="testBusy ? 'Mengirim ke Antrean...' : 'Kirim Pesan Uji Coba'">Kirim Pesan Uji Coba</span>
                     </button>
                 </form>
+
+                {{-- Webhook Endpoint Info for HANDCAP --}}
+                <div class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-4 space-y-2" x-data="{ copiedWebhook: false }">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[12px] font-bold text-[#111827]">Webhook URL (Untuk Pengaturan di HANDCAP)</span>
+                        <button type="button"
+                                @click="navigator.clipboard?.writeText('{{ url('/api/webhooks/handcap') }}'); copiedWebhook = true; setTimeout(() => copiedWebhook = false, 2000)"
+                                class="cursor-pointer text-[11px] font-semibold text-[#df5826] hover:underline">
+                            <span x-text="copiedWebhook ? 'Tersalin!' : 'Salin URL'">Salin URL</span>
+                        </button>
+                    </div>
+                    <p class="break-all font-mono text-[11.5px] font-semibold text-[#111827]">{{ url('/api/webhooks/handcap') }}</p>
+                    <p class="text-[11px] text-[#7f837e]">Tempel URL ini di dashboard HANDCAP agar status koneksi (`session.update`) &amp; status pesan (`message.status`) otomatis tersinkron.</p>
+                </div>
             </section>
         </div>
     </div>
