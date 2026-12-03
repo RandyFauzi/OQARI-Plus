@@ -1,0 +1,203 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Exceptions\HandcapApiException;
+use App\Models\Shop;
+use App\Models\User;
+use App\Models\WhatsappConnection;
+use App\Services\HandcapSaasService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class HandcapWhatsappIntegrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.handcap.base_url' => 'https://handcap.appku.site',
+            'services.handcap.api_key' => 'hc_test_secret_key',
+            'services.handcap.webhook_secret' => 'hc_webhook_secret_123',
+            'services.handcap.timeout' => 15,
+        ]);
+    }
+
+    public function test_owner_can_connect_poll_qr_send_test_message_and_disconnect_with_tenant_isolation(): void
+    {
+        $shopA = Shop::factory()->create(['name' => 'Shop A']);
+        $shopB = Shop::factory()->create(['name' => 'Shop B']);
+        $ownerA = User::factory()->create(['shop_id' => $shopA->id, 'role' => 'owner']);
+        $cashierA = User::factory()->create(['shop_id' => $shopA->id, 'role' => 'cashier']);
+
+        Http::fake([
+            'https://handcap.appku.site/api/v1/sessions' => Http::response([
+                'status' => 'success',
+                'data' => ['sessionId' => 'default', 'tenantId' => 'tenant_'.$shopA->id, 'status' => 'connecting'],
+            ], 200),
+            'https://handcap.appku.site/api/v1/sessions/default' => Http::sequence()
+                ->push([
+                    'status' => 'success',
+                    'data' => [
+                        'sessionId' => 'default',
+                        'tenantId' => 'tenant_'.$shopA->id,
+                        'status' => 'qr',
+                        'qr' => '2@mock-qr-string',
+                    ],
+                ], 200)
+                ->push(['status' => 'success', 'data' => ['status' => 'disconnected']], 200),
+            'https://handcap.appku.site/api/v2/messages' => Http::response([
+                'status' => 'success',
+                'data' => [
+                    'jobId' => 'JOB_12345',
+                    'recipient' => '628123456789',
+                    'status' => 'queued',
+                    'deduplicated' => false,
+                ],
+            ], 202),
+        ]);
+
+        // Cashier without manage-settings is forbidden
+        $this->actingAs($cashierA)->get(route('admin.integrations.whatsapp'))->assertForbidden();
+        $this->actingAs($cashierA)->postJson(route('api.wa.connect'))->assertForbidden();
+
+        // Owner loads dashboard page
+        $this->actingAs($ownerA)
+            ->get(route('admin.integrations.whatsapp'))
+            ->assertOk()
+            ->assertSee('Integrasi WhatsApp')
+            ->assertSee('tenant_'.$shopA->id);
+
+        // Connect session
+        $this->actingAs($ownerA)
+            ->postJson(route('api.wa.connect'))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'connecting');
+
+        // Poll QR status
+        $this->actingAs($ownerA)
+            ->getJson(route('api.wa.status'))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'qr')
+            ->assertJsonPath('data.qr', '2@mock-qr-string');
+
+        // Test send message (v2 queue + Idempotency-Key)
+        $this->actingAs($ownerA)
+            ->postJson(route('api.wa.test-send'), [
+                'phone' => '08123456789',
+                'message' => 'Halo OTP 1234',
+                'priority' => 'high',
+                'idempotency_key' => 'otp-test-1',
+            ])
+            ->assertStatus(202)
+            ->assertJsonPath('data.jobId', 'JOB_12345');
+
+        // Disconnect session
+        $this->actingAs($ownerA)
+            ->postJson(route('api.wa.disconnect'))
+            ->assertOk();
+
+        // Verify strict X-Tenant-Id & Bearer token headers on every request
+        Http::assertSent(function (HttpClientRequest $request) use ($shopA, $shopB): bool {
+            $hasAuth = $request->hasHeader('Authorization', 'Bearer hc_test_secret_key');
+            $hasTenant = $request->hasHeader('X-Tenant-Id', 'tenant_'.$shopA->id)
+                && ! $request->hasHeader('X-Tenant-Id', 'tenant_'.$shopB->id);
+
+            return $hasAuth && $hasTenant;
+        });
+
+        Http::assertSent(function (HttpClientRequest $request): bool {
+            return $request->url() === 'https://handcap.appku.site/api/v2/messages'
+                && $request->hasHeader('Idempotency-Key', 'otp-test-1')
+                && $request['phone'] === '628123456789'
+                && $request['priority'] === 'high';
+        });
+    }
+
+    public function test_handcap_service_handles_v2_error_codes_and_tenant_admin_methods(): void
+    {
+        Http::fake([
+            'https://handcap.appku.site/api/v1/tenants' => Http::response(['status' => 'success'], 200),
+            'https://handcap.appku.site/api/v1/tenants/tenant_101' => Http::response(['status' => 'success'], 200),
+            'https://handcap.appku.site/api/v2/messages/JOB_99' => Http::response(['status' => 'success', 'data' => ['status' => 'sent']], 200),
+            'https://handcap.appku.site/api/v2/messages' => Http::sequence()
+                ->push(['message' => 'Suspended'], 403)
+                ->push(['message' => 'Conflict'], 409)
+                ->push(['message' => 'Rate limited'], 429),
+        ]);
+
+        $service = app(HandcapSaasService::class);
+        $service->upsertTenant('tenant_101', ['name' => 'Toko 101', 'rateLimitPerMin' => 30]);
+        $service->updateTenantStatus('tenant_101', ['status' => 'active', 'rateLimitPerMin' => 60]);
+        $job = $service->getMessageJobStatus('JOB_99', 'tenant_101');
+        $this->assertSame('sent', $job['data']['status']);
+
+        foreach ([403, 409, 429] as $expectedCode) {
+            try {
+                $service->sendMessage('tenant_101', [
+                    'phone' => '628111111111',
+                    'message' => 'Test',
+                    'idempotencyKey' => 'key-'.$expectedCode,
+                ]);
+                $this->fail('Expected HandcapApiException for HTTP '.$expectedCode);
+            } catch (HandcapApiException $e) {
+                $this->assertSame($expectedCode, $e->statusCode);
+            }
+        }
+    }
+
+    public function test_handcap_webhook_verifies_hmac_signature_and_updates_connection_status(): void
+    {
+        $shop = Shop::factory()->create();
+        $tenantId = 'tenant_'.$shop->id;
+
+        WhatsappConnection::create([
+            'shop_id' => $shop->id,
+            'session_id' => 'default',
+            'tenant_id' => $tenantId,
+            'status' => 'qr',
+        ]);
+
+        $payload = json_encode([
+            'data' => [
+                'tenantId' => $tenantId,
+                'sessionId' => 'default',
+                'status' => 'connected',
+                'phoneNumber' => '628123456789',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $timestamp = (string) time();
+        $validSig = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$payload, 'hc_webhook_secret_123');
+
+        // Invalid signature -> 401
+        $this->call('POST', '/api/webhooks/handcap', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HANDCAP_TIMESTAMP' => $timestamp,
+            'HTTP_X_HANDCAP_EVENT' => 'session.update',
+            'HTTP_X_HANDCAP_SIGNATURE' => 'sha256=invalid',
+        ], $payload)->assertStatus(401);
+
+        // Valid signature -> 200 & updates DB
+        $this->call('POST', '/api/webhooks/handcap', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_HANDCAP_TIMESTAMP' => $timestamp,
+            'HTTP_X_HANDCAP_EVENT' => 'session.update',
+            'HTTP_X_HANDCAP_SIGNATURE' => $validSig,
+        ], $payload)
+            ->assertOk()
+            ->assertJson(['received' => true]);
+
+        $this->assertDatabaseHas('whatsapp_connections', [
+            'shop_id' => $shop->id,
+            'tenant_id' => $tenantId,
+            'status' => 'connected',
+            'phone_number' => '628123456789',
+        ]);
+    }
+}

@@ -31,6 +31,7 @@ use App\Http\Controllers\Admin\ShiftController;
 use App\Http\Controllers\Admin\ShopSettingsController;
 use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Admin\WarehouseController;
+use App\Http\Controllers\Admin\WhatsappIntegrationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ShopController;
@@ -84,6 +85,14 @@ Route::middleware('auth')->controller(McpConnectionController::class)->group(fun
     Route::post('/admin/integrations/mcp', 'store')->name('admin.integrations.mcp.store');
     Route::post('/admin/integrations/mcp/{connection}/reveal', 'reveal')->name('admin.integrations.mcp.reveal');
     Route::delete('/admin/integrations/mcp/{connection}', 'destroy')->name('admin.integrations.mcp.destroy');
+});
+
+Route::middleware('auth')->controller(WhatsappIntegrationController::class)->group(function () {
+    Route::get('/admin/integrations/whatsapp', 'index')->name('admin.integrations.whatsapp');
+    Route::post('/api/wa/connect', 'connect')->name('api.wa.connect');
+    Route::get('/api/wa/status', 'status')->name('api.wa.status');
+    Route::post('/api/wa/disconnect', 'disconnect')->name('api.wa.disconnect');
+    Route::post('/api/wa/test-send', 'testSend')->name('api.wa.test-send');
 });
 
 Route::middleware('auth')->controller(CustomDomainController::class)->group(function (): void {

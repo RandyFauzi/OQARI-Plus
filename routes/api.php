@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Saas\BillingWebhookController;
+use App\Http\Controllers\Webhooks\HandcapWebhookController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -51,3 +52,8 @@ Route::post('/saas/webhooks/{gateway}', BillingWebhookController::class)
     ->whereIn('gateway', ['midtrans', 'mayar'])
     ->middleware('throttle:60,1')
     ->name('saas.webhooks');
+
+// HANDCAP Multi-Tenant WhatsApp Gateway Webhook (stateless, HMAC-SHA256 verified)
+Route::post('/webhooks/handcap', HandcapWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.handcap');

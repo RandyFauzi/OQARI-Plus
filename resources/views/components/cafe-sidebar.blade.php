@@ -38,6 +38,7 @@ $groups = [
     'Pengaturan' => array_values(array_filter([
         ['manage-branch-tables', 'Meja & QR', 'fa-qrcode', 'admin.tables.index', 'images/sparta/nav-meja-qr.svg'],
         ['manage-settings', 'Toko Saya', 'fa-store', 'admin.settings.index', 'images/sparta/nav-toko.svg'],
+        ['manage-settings', 'Integrasi WhatsApp', 'fab fa-whatsapp', 'admin.integrations.whatsapp', null],
         ($member?->role === 'owner' && config('custom_domains.enabled'))
             ? [null, 'Domain Kustom', 'fa-globe', 'admin.custom-domain.index', null]
             : null,
@@ -50,7 +51,7 @@ $groups = [
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.purchases.index', 'admin.production.index',
-        'admin.users.index', 'admin.settings.index', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
+        'admin.users.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);
 }
@@ -169,7 +170,7 @@ if ($member?->role === 'superadmin') {
                             @if($svgIcon)
                                 <img src="{{ asset($svgIcon) }}" class="nav-icon-mono w-[18px] h-[18px] shrink-0 opacity-80 group-hover:opacity-100 transition-all" alt="">
                             @else
-                                <i class="fas {{ $icon }}" aria-hidden="true"></i>
+                                <i class="{{ str_contains($icon, ' ') ? $icon : 'fas '.$icon }}" aria-hidden="true"></i>
                             @endif
                             <span x-show="!isMinimized || mobileNavOpen" class="truncate">{{ $label }}</span>
                         </a>

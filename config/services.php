@@ -41,4 +41,11 @@ return [
         'webhook_token' => env('XENDIT_WEBHOOK_TOKEN'),
     ],
 
+    'handcap' => [
+        'base_url' => rtrim((string) env('HANDCAP_BASE_URL', 'https://handcap.appku.site'), '/'),
+        'api_key' => env('HANDCAP_API_KEY'),
+        'webhook_secret' => env('HANDCAP_WEBHOOK_SECRET'),
+        'timeout' => (int) env('HANDCAP_TIMEOUT', 15),
+    ],
+
 ];
