@@ -83,8 +83,8 @@
                         <i class="fas fa-bag-shopping text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                        <span class="block text-xs font-bold text-gray-900">Mode Pick Up (Ambil di Outlet)</span>
-                        <span class="block text-[11px] text-gray-600">Pilih outlet tujuan pengambilan pesanan Anda di bawah ini.</span>
+                        <span class="block text-xs font-bold text-gray-900">Pick Up di Outlet</span>
+                        <span class="block text-[11px] leading-snug text-gray-600">Ambil langsung pesananmu di outlet dalam ±15 menit tanpa perlu antre.</span>
                     </div>
                 </div>
 
