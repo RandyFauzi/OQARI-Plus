@@ -16,15 +16,15 @@ $groups = [
         ['view-kitchen', 'Layar Dapur', 'fa-fire-burner', 'admin.kitchen.index', 'images/sparta/nav-dapur.svg'],
         ['manage-register', 'Hitung Uang Kas', 'fa-wallet', 'admin.register.index', 'images/sparta/nav-rekonsiliasi.svg'],
     ],
-    'Menu & Stok' => [
+    'Menu & Stok' => array_values(array_filter([
         ['manage-menu', 'Kelola Menu', 'fa-burger', 'admin.menu.index', 'images/sparta/nav-menu.svg'],
         ['manage-menu', 'Kelola Add-ons', 'fa-layer-group', 'admin.addons.index', 'images/sparta/nav-addons.svg'],
         ['manage-inventory', 'Bahan & Stok', 'fa-boxes-stacked', 'admin.inventory.index', 'images/sparta/nav-stok.svg'],
-        ['access-warehouse', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null],
+        ! $activeBranch ? ['access-warehouse', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null] : null,
         ['view-purchases', 'Pembelian', 'fa-truck', 'admin.purchases.index', null],
         ['view-production', 'Central Kitchen', 'fa-kitchen-set', 'admin.production.index', null],
         ['view-inventory-controls', 'Kontrol Operasional', 'fa-list-check', 'admin.controls.index', null],
-    ],
+    ])),
     'Manajemen Tim' => [
         ['manage-users', 'Manajemen Staf', 'fa-user-shield', 'admin.users.index', 'images/sparta/nav-staf.svg'],
         ['manage-crew', 'Jadwal Shift', 'fa-calendar-days', 'admin.shifts.index', 'images/sparta/nav-shift.svg'],
