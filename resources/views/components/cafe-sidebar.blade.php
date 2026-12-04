@@ -75,7 +75,7 @@ if ($member?->role === 'superadmin') {
             </a>
             <div x-show="!isMinimized || mobileNavOpen" class="min-w-0 flex-1">
                 <p class="font-bold text-sm text-gray-900 truncate leading-tight">{{ $cafe?->name ?? 'OQARI' }}</p>
-                <p class="text-[11px] text-gray-500 mt-0.5">{{ $activeBranch?->name ?? ($member->role === 'superadmin' ? 'Administrasi Platform' : ($cafe?->branches_enabled ? 'Tingkat Bisnis' : 'Cafe Management')) }}</p>
+                <p class="text-[11px] text-gray-500 mt-0.5">{{ $activeBranch?->name ?? ($member->role === 'superadmin' ? 'Administrasi Platform' : ($member->role === 'warehouse' ? 'Gudang Pusat' : ($cafe?->branches_enabled ? 'Tingkat Bisnis' : 'Cafe Management'))) }}</p>
             </div>
             <button type="button" @click="isMinimized = !isMinimized" class="hidden md:flex p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 border border-transparent hover:border-gray-200 transition-all items-center justify-center" :title="isMinimized ? 'Lebarkan Sidebar' : 'Kecilkan Sidebar'" aria-label="Ubah ukuran sidebar" x-show="!mobileNavOpen">
                 <img src="{{ asset('images/sparta/panel-collapse.svg') }}" class="w-4 h-4 transition-transform duration-200" :class="isMinimized ? 'rotate-180' : ''" alt="">
@@ -128,7 +128,7 @@ if ($member?->role === 'superadmin') {
                 </div>
             @endif
             
-            @if($member?->role !== 'superadmin')
+            @if($member?->role !== 'superadmin' && $member?->role !== 'warehouse')
                 <!-- Top Primary Dashboard Link (Sparta Style) -->
                 <div class="mb-2">
                     <a href="{{ route($dashboardRoute) }}" class="sidebar-link group relative transition-all {{ $dashboardActive ? 'is-active' : '' }}" title="{{ $dashboardLabel }}" aria-label="{{ $dashboardLabel }}" @if($dashboardActive) aria-current="page" @endif>

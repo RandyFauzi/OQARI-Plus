@@ -139,6 +139,16 @@ class WarehouseDispatchTest extends TestCase
         $this->actingAs($branchManager)->get(route('admin.warehouse.index'))->assertForbidden();
         $this->actingAs($warehouseStaff)->get(route('admin.warehouse.index'))->assertOk();
 
+        // Central 'warehouse' (Admin Gudang) role without outlet membership
+        $adminGudang = User::factory()->create([
+            'shop_id' => $shop->id,
+            'role' => 'warehouse',
+        ]);
+        $this->assertSame('admin.warehouse.index', $adminGudang->homeRoute());
+        $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))->assertOk();
+        $this->actingAs($adminGudang)->get(route('admin.purchases.index'))->assertOk();
+        $this->actingAs($adminGudang)->get(route('admin.pos.index'))->assertForbidden();
+
         $this->actingAs($owner)
             ->post(route('admin.warehouse.dispatch'), [
                 'request_id' => (string) Str::uuid(),

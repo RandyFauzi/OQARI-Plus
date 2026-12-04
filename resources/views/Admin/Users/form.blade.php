@@ -71,6 +71,9 @@
                             @endforeach
                         </div>
                         <p class="mt-1.5 text-[11px] text-[#7f837e]">Pilih outlet/cabang tempat pekerja atau manajer ini bertugas.</p>
+                        <p x-show="role === 'warehouse'" x-cloak class="mt-1.5 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3 py-2 text-[11.5px] font-medium text-[#df5826]">
+                            Role <strong>Admin Gudang</strong> beroperasi di Gudang Pusat (tingkat bisnis) — tidak perlu mencentang outlet mana pun.
+                        </p>
                         @error('branch_ids')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                         @error('branch_ids.*')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                     </div>

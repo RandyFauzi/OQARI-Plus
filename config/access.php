@@ -37,10 +37,11 @@ return [
         'manage-settings' => ['group' => 'Administrasi', 'label' => 'Kelola pengaturan cafe dan meja'],
         'view-reports' => ['group' => 'Laporan', 'label' => 'Lihat laporan, audit, dan kas seluruh cafe'],
     ],
-    'roles' => ['admin' => 'Admin Cafe', 'manager' => 'Manager', 'cashier' => 'Kasir', 'barista' => 'Barista', 'kitchen' => 'Dapur', 'crew' => 'Kru'],
+    'roles' => ['admin' => 'Admin Cafe', 'manager' => 'Manager', 'warehouse' => 'Admin Gudang', 'cashier' => 'Kasir', 'barista' => 'Barista', 'kitchen' => 'Dapur', 'crew' => 'Kru'],
     'role_descriptions' => [
         'admin' => 'Untuk pengelola kepercayaan owner yang menangani hampir seluruh operasional kafe. Kelola akun hanya jika diberi izin owner; Rekap Tim khusus owner.',
         'manager' => 'Untuk penanggung jawab operasional: pesanan, menu, stok, jadwal, kas, dan laporan. Pengelolaan akun memerlukan delegasi owner.',
+        'warehouse' => 'Untuk staf Gudang Pusat (bukan akun outlet): mengelola Stok Gudang Utama, penerimaan PO, dan pengeluaran barang ke outlet.',
         'cashier' => 'Untuk penerima pesanan dan pembayaran: POS, pesanan, kas shift sendiri, dan absensi sendiri.',
         'barista' => 'Untuk peracik minuman: daftar pesanan, layar dapur, pembaruan status persiapan, dan absensi sendiri.',
         'kitchen' => 'Untuk tim dapur: daftar pesanan, layar dapur, pembaruan status persiapan, dan absensi sendiri.',
@@ -49,6 +50,7 @@ return [
     'defaults' => [
         'owner' => ['*'], 'admin' => ['*'],
         'manager' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'manage-menu', 'manage-hpp', 'manage-crew', 'manage-settings', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'dispatch-stock', 'receive-stock', 'view-purchases', 'manage-purchases', 'approve-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule'],
+        'warehouse' => ['manage-inventory', 'dispatch-stock', 'view-purchases', 'receive-purchases', 'view-production', 'view-inventory-controls', 'record-inventory-controls', 'record-attendance', 'view-own-schedule'],
         'cashier' => ['record-attendance', 'view-own-schedule', 'access-pos', 'view-orders', 'manage-orders', 'manage-register', 'manage-payments'],
         'barista' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],
         'kitchen' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],

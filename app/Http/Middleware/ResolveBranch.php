@@ -33,6 +33,12 @@ class ResolveBranch
             return $next($request);
         }
 
+        if ($slug === null && $user->role === 'warehouse' && $request->routeIs(
+            'admin.purchases.*', 'admin.production.*', 'admin.inventory.*', 'admin.controls.*', 'admin.attendance.*', 'admin.my-schedule',
+        )) {
+            return $next($request);
+        }
+
         $available = $context->accessible($user);
         $branch = $slug !== null
             ? $available->where('slug', $slug)->firstOrFail()
