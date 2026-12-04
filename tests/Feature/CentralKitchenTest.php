@@ -249,6 +249,40 @@ class CentralKitchenTest extends TestCase
         ])->assertRedirect();
         $this->assertBalance($patty, InventoryLocation::Kitchen, 10);
         $this->assertBalance($patty, InventoryLocation::Warehouse, 30);
+
+        // 4. Buat menu baru langsung dari resep (new_output_name: Daging Slice, 10 kg daging -> 20 pcs) lalu bukukan ke Gudang Utama
+        $this->postJson(route('admin.warehouse.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'target_type' => 'kitchen',
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 10]],
+        ]);
+        $this->postJson(route('admin.inventory.locations.stock'), [
+            'raw_material_id' => $meat->id, 'quantity' => 10, 'notes' => 'Tambah daging',
+        ])->assertRedirect();
+        $this->postJson(route('admin.production.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'direction' => 'from_warehouse',
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 10]],
+        ])->assertRedirect();
+
+        $this->postJson(route('admin.production.recipe'), [
+            'request_id' => (string) Str::uuid(),
+            'new_output_name' => 'Daging Slice',
+            'new_output_unit' => 'pcs',
+            'yield_quantity' => 20,
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 10]],
+        ])->assertRedirect(route('admin.production.index'));
+
+        $slice = RawMaterial::where('shop_id', $shop->id)->where('name', 'Daging Slice')->firstOrFail();
+        $sliceRecipe = ProductionRecipe::where('output_material_id', $slice->id)->firstOrFail();
+        $sliceOrder = $this->createOrder($sliceRecipe, 20);
+        $this->assertSame('10.000000', $sliceOrder->items()->sole()->planned_quantity);
+        $this->postJson(route('admin.production.result', $sliceOrder), $this->resultPayload($sliceOrder, 20, 0))->assertRedirect();
+        $this->postJson(route('admin.production.post', $sliceOrder), [
+            'revision' => 1,
+            'output_destination' => InventoryLocation::Warehouse,
+        ])->assertRedirect();
+        $this->assertBalance($slice, InventoryLocation::Warehouse, 20);
     }
 
     private function assertBalance(RawMaterial $material, string $code, int $quantity): void

@@ -77,7 +77,9 @@ class CentralKitchenController extends Controller
     {
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
-            'output_material_id' => ['required', 'integer'],
+            'output_material_id' => ['nullable', 'integer', 'required_without:new_output_name'],
+            'new_output_name' => ['nullable', 'string', 'max:120', 'required_without:output_material_id'],
+            'new_output_unit' => ['nullable', 'string', 'max:30', 'required_with:new_output_name'],
             'yield_quantity' => $this->quantityRules(),
             'notes' => ['nullable', 'string', 'max:250'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
@@ -87,7 +89,7 @@ class CentralKitchenController extends Controller
         ]);
         $recipe = $production->createRecipe($request->user(), $data);
 
-        return redirect()->route('admin.production.index')->with('status', 'Resep versi '.$recipe->version.' tersimpan.');
+        return redirect()->route('admin.production.index')->with('status', 'Resep '.$recipe->outputMaterial->name.' versi '.$recipe->version.' tersimpan.');
     }
 
     public function workOrder(Request $request, ManageProduction $production): RedirectResponse

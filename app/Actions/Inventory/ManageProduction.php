@@ -18,7 +18,7 @@ class ManageProduction
     public function __construct(private InventoryService $inventory) {}
 
     /**
-     * @param  array{request_id: string, output_material_id: int, yield_quantity: numeric, notes?: ?string, items: array<array{raw_material_id: int, quantity: numeric}>}  $data
+     * @param  array{request_id: string, output_material_id?: int|null, new_output_name?: string|null, new_output_unit?: string|null, yield_quantity: numeric, notes?: ?string, items: array<array{raw_material_id: int, quantity: numeric}>}  $data
      */
     public function createRecipe(User $user, array $data): ProductionRecipe
     {
@@ -29,7 +29,23 @@ class ManageProduction
                 return $existing;
             }
 
-            $output = RawMaterial::where('shop_id', $shop->id)->whereKey($data['output_material_id'])->firstOrFail();
+            if (! empty($data['output_material_id'])) {
+                $output = RawMaterial::where('shop_id', $shop->id)->whereKey($data['output_material_id'])->firstOrFail();
+            } else {
+                $newName = trim((string) ($data['new_output_name'] ?? ''));
+                $newUnit = strtolower(trim((string) ($data['new_output_unit'] ?? 'pcs')));
+                $output = RawMaterial::where('shop_id', $shop->id)
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower($newName)])
+                    ->first()
+                    ?? RawMaterial::create([
+                        'shop_id' => $shop->id,
+                        'name' => $newName,
+                        'unit' => $newUnit,
+                        'current_stock' => 0,
+                        'minimum_stock' => 0,
+                        'cost_per_unit' => 0,
+                    ]);
+            }
             $ingredientIds = array_column($data['items'], 'raw_material_id');
             if (in_array($output->id, array_map('intval', $ingredientIds), true)) {
                 throw ValidationException::withMessages(['items' => 'Bahan hasil produksi tidak boleh dipakai dalam resepnya sendiri.']);

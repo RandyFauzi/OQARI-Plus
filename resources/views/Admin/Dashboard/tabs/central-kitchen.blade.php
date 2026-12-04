@@ -294,7 +294,15 @@
                 'version' => $r->version,
                 'unit' => $r->unit,
                 'yield_quantity' => $number($r->yield_quantity),
+                'yield_raw' => (float) $r->yield_quantity,
+                'items' => $r->items->map(fn ($it) => [
+                    'name' => $it->rawMaterial?->name ?? 'Bahan',
+                    'unit' => $it->rawMaterial?->unit_label ?? $it->unit,
+                    'quantity' => (float) $it->quantity,
+                    'kitchen_stock' => (float) ($kitchenBalances[$it->raw_material_id] ?? 0),
+                ])->values()->all(),
             ])->values();
+            $availableUnits = array_merge(config('inventory.units', []), $shop->custom_units ?? []);
 
             $materialPayload = $materials->map(fn ($m) => [
                 'id' => (string) $m->id,
@@ -348,13 +356,17 @@
 
             // Work Order modal state
             selectedRecipeId: @js((string) old('production_recipe_id', '')),
+            woTargetQty: @js((string) old('target_quantity', '')),
             recipeSelectOpen: false,
             recipeSelectSearch: '',
             woSubmitting: false,
             woClientError: '',
 
             // Recipe modal state
+            outputMode: @js(old('new_output_name') ? 'new' : 'existing'),
             outputMaterialId: @js((string) old('output_material_id', '')),
+            newOutputName: @js((string) old('new_output_name', '')),
+            newOutputUnit: @js((string) old('new_output_unit', 'pcs')),
             outputSelectOpen: false,
             outputSelectSearch: '',
             recipeSubmitting: false,
@@ -378,9 +390,20 @@
             },
             selectRecipe(r) {
                 this.selectedRecipeId = r.id;
+                if (!this.woTargetQty) {
+                    this.woTargetQty = String(r.yield_raw || '');
+                }
                 this.recipeSelectOpen = false;
                 this.recipeSelectSearch = '';
                 this.woClientError = '';
+            },
+            woScaledQty(itemQty) {
+                const rec = this.selectedRecipe();
+                const target = parseFloat(this.woTargetQty);
+                if (!rec || !rec.yield_raw || !Number.isFinite(target) || target <= 0) {
+                    return itemQty;
+                }
+                return Math.round((itemQty * target / rec.yield_raw) * 1000000) / 1000000;
             },
             filteredMaterials(query) {
                 const q = (query || '').trim().toLowerCase();
@@ -410,15 +433,39 @@
                 this.rows.push({ key: this.nextKey++, raw_material_id: '', quantity: '', open: false, search: '' });
             },
             removeRow(index) {
-                if (this.rows.length < 2) return;
+                if (this.rows.length <= 1) return;
                 this.rows.splice(index, 1);
             },
             openWorkOrderModal(preselectedRecipeId = '') {
                 if (preselectedRecipeId) {
                     this.selectedRecipeId = String(preselectedRecipeId);
+                    const rec = this.selectedRecipe();
+                    if (rec && !this.woTargetQty) {
+                        this.woTargetQty = String(rec.yield_raw || '');
+                    }
                 }
                 this.woClientError = '';
                 this.workOrderModal = true;
+            },
+            openRecipeAdjustModal(outputId, yieldQty, ingredientItems) {
+                this.outputMode = 'existing';
+                this.outputMaterialId = String(outputId);
+                this.recipeClientError = '';
+                this.rows = (ingredientItems || []).map((it, idx) => ({
+                    key: this.nextKey++,
+                    raw_material_id: String(it.raw_material_id),
+                    quantity: String(it.quantity),
+                    open: false,
+                    search: '',
+                }));
+                if (this.rows.length === 0) {
+                    this.rows = [{ key: this.nextKey++, raw_material_id: '', quantity: '', open: false, search: '' }];
+                }
+                this.recipeModal = true;
+                this.$nextTick(() => {
+                    const input = document.getElementById('yield-qty-input');
+                    if (input) input.value = String(yieldQty || '');
+                });
             },
             validateAndSubmitWorkOrder(event) {
                 if (this.woSubmitting) {
@@ -439,10 +486,15 @@
                     event.preventDefault();
                     return;
                 }
-                if (!this.outputMaterialId) {
+                if (this.outputMode === 'existing' && !this.outputMaterialId) {
                     event.preventDefault();
                     this.recipeClientError = 'Pilih bahan hasil produksi terlebih dahulu.';
                     this.outputSelectOpen = true;
+                    return;
+                }
+                if (this.outputMode === 'new' && !(this.newOutputName || '').trim()) {
+                    event.preventDefault();
+                    this.recipeClientError = 'Isi nama menu / bahan jadi baru terlebih dahulu.';
                     return;
                 }
                 if (this.rows.some(r => !r.raw_material_id)) {
@@ -564,7 +616,7 @@
                             <svg class="h-4 w-4 text-white" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                 <path fill-rule="evenodd" d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" clip-rule="evenodd"/>
                             </svg>
-                            <span>Buat surat kerja</span>
+                            <span>Olah Bahan Jadi</span>
                         </button>
                     @endcan
                 </div>
@@ -629,7 +681,7 @@
                         :class="activeTab === 'recipes' ? 'border-[#df5826] text-[#df5826] font-bold' : 'border-transparent text-[#53565a] hover:text-[#111827] font-medium'"
                         class="flex cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-[13px] transition shrink-0">
                     <i class="fas fa-book-open text-[13px]" aria-hidden="true"></i>
-                    <span>Versi Resep Produksi</span>
+                    <span>Daftar Bahan Jadi</span>
                     <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
                           :class="activeTab === 'recipes' ? 'bg-[#fff6f0] text-[#df5826] border border-[#ffdec9]' : 'bg-[#f1f3f5] text-[#53565a]'">
                         {{ $recipes->count() }}
@@ -768,8 +820,8 @@
             <section x-show="activeTab === 'recipes'" x-cloak aria-labelledby="recipes-heading" class="space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 id="recipes-heading" class="text-[14px] font-bold text-[#111827]">Versi Resep Produksi</h2>
-                        <p class="text-[12px] text-[#7f837e]">Setiap surat kerja mengunci versi resep yang dipilih saat pembuatan.</p>
+                        <h2 id="recipes-heading" class="text-[14px] font-bold text-[#111827]">Daftar Bahan Jadi &amp; Formula</h2>
+                        <p class="text-[12px] text-[#7f837e]">Sesuaikan aturan konversi bahan baku ke bahan jadi kapan saja (otomatis tersimpan sebagai versi baru).</p>
                     </div>
                     <div class="flex h-[36px] w-full items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3 shadow-2xs transition focus-within:border-[#df5826] sm:w-64">
                         <i class="fas fa-search text-[12px] text-gray-400" aria-hidden="true"></i>
@@ -804,13 +856,23 @@
                                                 Hasil standar: <span class="font-semibold text-[#111827]">{{ $number($recipe->yield_quantity) }} {{ $recipe->unit }}</span>
                                             </p>
                                         </div>
-                                        @can('manage-production-orders')
-                                            <button type="button" @click="openWorkOrderModal({{ $recipe->id }})"
-                                                    class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 text-[11px] font-semibold text-[#111827] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
-                                                <i class="fas fa-plus text-[10px]" aria-hidden="true"></i>
-                                                <span>Buat Surat Kerja</span>
-                                            </button>
-                                        @endcan
+                                        <div class="flex shrink-0 items-center gap-1.5">
+                                            @can('manage-production-recipes')
+                                                <button type="button"
+                                                        @click="openRecipeAdjustModal(@js($recipe->output_material_id), @js((float) $recipe->yield_quantity), @js($recipe->items->map(fn ($i) => ['raw_material_id' => $i->raw_material_id, 'quantity' => (float) $i->quantity])->values()))"
+                                                        class="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
+                                                    <i class="fas fa-sliders text-[10px]" aria-hidden="true"></i>
+                                                    <span>Sesuaikan</span>
+                                                </button>
+                                            @endcan
+                                            @can('manage-production-orders')
+                                                <button type="button" @click="openWorkOrderModal({{ $recipe->id }})"
+                                                        class="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#ffdec9] bg-[#fff6f0] px-2.5 py-1.5 text-[11px] font-semibold text-[#df5826] transition hover:bg-[#ffecdf]">
+                                                    <i class="fas fa-fire-burner text-[10px]" aria-hidden="true"></i>
+                                                    <span>Olah</span>
+                                                </button>
+                                            @endcan
+                                        </div>
                                     </div>
 
                                     @if ($recipe->notes)
@@ -845,8 +907,8 @@
                     <div class="w-full max-w-lg overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
                         <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
                             <div>
-                                <h2 class="text-[16px] font-bold text-[#111827]">Buat surat kerja</h2>
-                                <p class="text-[12px] text-[#53565a]">Jadwalkan batch produksi baru berdasarkan versi resep.</p>
+                                <h2 class="text-[16px] font-bold text-[#111827]">Olah Bahan Jadi</h2>
+                                <p class="text-[12px] text-[#53565a]">Pilih menu bahan jadi dan target hasil; kebutuhan bahan baku dihitung otomatis.</p>
                             </div>
                             <button type="button" @click="workOrderModal = false"
                                     class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#53565a] transition hover:bg-gray-100 hover:text-[#111827]"
@@ -856,8 +918,15 @@
                         </div>
 
                         @if ($recipes->isEmpty())
-                            <div class="p-6 text-center">
-                                <p class="text-[13px] text-[#53565a]">Tambahkan versi resep terlebih dahulu sebelum membuat surat kerja.</p>
+                            <div class="p-6 text-center space-y-3">
+                                <p class="text-[13px] text-[#53565a]">Belum ada menu / versi resep produksi. Buat formula konversi bahan terlebih dahulu (misal: 10 kg daging → 20 pcs Daging Slice).</p>
+                                @can('manage-production-recipes')
+                                    <button type="button" @click="workOrderModal = false; recipeModal = true"
+                                            class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white hover:bg-[#c94d00]">
+                                        <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
+                                        <span>Buat Menu / Resep Baru</span>
+                                    </button>
+                                @endcan
                             </div>
                         @else
                             <form method="POST" action="{{ route('admin.production.work-order') }}" @submit="validateAndSubmitWorkOrder($event)" class="space-y-4 p-6">
@@ -872,9 +941,17 @@
 
                                 {{-- Custom Searchable Recipe Dropdown --}}
                                 <div class="relative space-y-1.5" @click.outside="recipeSelectOpen = false">
-                                    <label class="block text-[12px] font-semibold text-[#111827]">
-                                        Versi Resep <span class="text-rose-500">*</span>
-                                    </label>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="block text-[12px] font-semibold text-[#111827]">
+                                            Menu / Versi Resep <span class="text-rose-500">*</span>
+                                        </label>
+                                        @can('manage-production-recipes')
+                                            <button type="button" @click="workOrderModal = false; recipeModal = true"
+                                                    class="cursor-pointer text-[11px] font-semibold text-[#df5826] hover:underline">
+                                                + Tambah Menu / Resep Baru
+                                            </button>
+                                        @endcan
+                                    </div>
                                     <button type="button" @click="recipeSelectOpen = !recipeSelectOpen"
                                             class="flex h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3.5 text-left text-[13px] transition"
                                             :class="recipeSelectOpen ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
@@ -916,9 +993,28 @@
                                     <label for="target-qty-input" class="block text-[12px] font-semibold text-[#111827]">
                                         Target hasil dalam satuan resep <span x-show="selectedRecipe()" x-text="'(' + selectedRecipe()?.unit + ')'"></span> <span class="text-rose-500">*</span>
                                     </label>
-                                    <input id="target-qty-input" name="target_quantity" type="number" min="0.000001" step="0.000001"
-                                           value="{{ old('target_quantity') }}" placeholder="Contoh: 5000"
+                                    <input id="target-qty-input" name="target_quantity" x-model="woTargetQty" type="number" min="0.000001" step="0.000001"
+                                           placeholder="Contoh: 20"
                                            class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none transition focus:border-[#df5826]" required>
+                                </div>
+
+                                {{-- Live Conversion Preview --}}
+                                <div x-show="selectedRecipe()" x-cloak class="rounded-[12px] border border-[#ffdec9] bg-[#fffaf7] p-3.5 space-y-2">
+                                    <div class="flex items-center justify-between text-[11px] font-semibold text-[#9a3412]">
+                                        <span>Aturan Konversi Otomatis</span>
+                                        <span x-text="'Standar: ' + (selectedRecipe()?.yield_quantity || '') + ' ' + (selectedRecipe()?.unit || '')"></span>
+                                    </div>
+                                    <div class="space-y-1.5">
+                                        <template x-for="(it, idx) in (selectedRecipe()?.items || [])" :key="idx">
+                                            <div class="flex items-center justify-between text-[12px]">
+                                                <span class="font-medium text-[#111827]" x-text="it.name"></span>
+                                                <div class="flex items-center gap-2 tabular-nums">
+                                                    <span class="font-bold text-[#df5826]" x-text="formatDispatchQty(woScaledQty(it.quantity)) + ' ' + it.unit"></span>
+                                                    <span class="text-[11px] text-[#7f837e]" x-text="'(Stok Kitchen: ' + formatDispatchQty(it.kitchen_stock) + ')'"></span>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
                                 </div>
 
                                 <div class="space-y-1.5">
@@ -936,7 +1032,7 @@
                                     <button type="submit" :disabled="woSubmitting"
                                             class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
                                         <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
-                                        <span x-text="woSubmitting ? 'Membuat...' : 'Buat surat kerja'">Buat surat kerja</span>
+                                        <span x-text="woSubmitting ? 'Memproses...' : 'Olah Bahan Jadi'">Olah Bahan Jadi</span>
                                     </button>
                                 </div>
                             </form>
@@ -965,15 +1061,15 @@
                             </button>
                         </div>
 
-                        @if ($materials->count() < 2)
+                        @if ($materials->isEmpty())
                             <div class="p-6 text-center">
-                                <p class="text-[13px] text-[#53565a]">Minimal 2 bahan baku diperlukan (1 bahan hasil produksi dan minimal 1 bahan penyusun).</p>
+                                <p class="text-[13px] text-[#53565a]">Minimal 1 bahan baku penyusun diperlukan. Tambahkan bahan baku di halaman Pembelian terlebih dahulu.</p>
                             </div>
                         @else
                             <form method="POST" action="{{ route('admin.production.recipe') }}" @submit="validateAndSubmitRecipe($event)" class="flex min-h-0 flex-1 flex-col">
                                 @csrf
                                 <input type="hidden" name="request_id" value="{{ old('request_id', (string) \Illuminate\Support\Str::uuid()) }}">
-                                <input type="hidden" name="output_material_id" :value="outputMaterialId">
+                                <input type="hidden" name="output_material_id" :value="outputMode === 'existing' ? outputMaterialId : ''">
 
                                 <div class="flex-1 space-y-5 overflow-y-auto p-6">
                                     <div x-show="recipeClientError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
@@ -982,21 +1078,42 @@
                                     </div>
 
                                     <div class="grid gap-4 md:grid-cols-3">
-                                        {{-- Custom Searchable Output Material Dropdown --}}
+                                        {{-- Output Material (Existing or Inline New) --}}
                                         <div class="relative space-y-1.5" @click.outside="outputSelectOpen = false">
-                                            <label class="block text-[12px] font-semibold text-[#111827]">
-                                                Bahan hasil produksi <span class="text-rose-500">*</span>
-                                            </label>
-                                            <button type="button" @click="outputSelectOpen = !outputSelectOpen"
-                                                    class="flex h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3.5 text-left text-[13px] transition"
-                                                    :class="outputSelectOpen ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
-                                                <span class="truncate" :class="materialById(outputMaterialId) ? 'font-medium text-[#111827]' : 'text-[#7f837e]'"
-                                                      x-text="materialById(outputMaterialId) ? (materialById(outputMaterialId).name + ' (' + materialById(outputMaterialId).unit + ')') : 'Pilih hasil'"></span>
-                                                <i class="fas fa-chevron-down text-[11px] text-[#7f837e] transition-transform"
-                                                   :class="outputSelectOpen ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
-                                            </button>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <label class="block text-[12px] font-semibold text-[#111827]">
+                                                    Menu / Bahan Jadi <span class="text-rose-500">*</span>
+                                                </label>
+                                                <button type="button"
+                                                        @click="outputMode = (outputMode === 'existing' ? 'new' : 'existing'); recipeClientError = ''"
+                                                        class="cursor-pointer text-[11px] font-semibold text-[#df5826] hover:underline"
+                                                        x-text="outputMode === 'existing' ? '+ Buat Baru' : 'Pilih yang Ada'"></button>
+                                            </div>
 
-                                            <div x-show="outputSelectOpen" x-cloak
+                                            <div x-show="outputMode === 'existing'">
+                                                <button type="button" @click="outputSelectOpen = !outputSelectOpen"
+                                                        class="flex h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3.5 text-left text-[13px] transition"
+                                                        :class="outputSelectOpen ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
+                                                    <span class="truncate" :class="materialById(outputMaterialId) ? 'font-medium text-[#111827]' : 'text-[#7f837e]'"
+                                                          x-text="materialById(outputMaterialId) ? (materialById(outputMaterialId).name + ' (' + materialById(outputMaterialId).unit + ')') : 'Pilih hasil'"></span>
+                                                    <i class="fas fa-chevron-down text-[11px] text-[#7f837e] transition-transform"
+                                                       :class="outputSelectOpen ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
+                                                </button>
+                                            </div>
+
+                                            <div x-show="outputMode === 'new'" x-cloak class="grid grid-cols-12 gap-2">
+                                                <input type="text" name="new_output_name" x-model="newOutputName" :disabled="outputMode !== 'new'" maxlength="120"
+                                                       placeholder="Contoh: Daging Slice"
+                                                       class="col-span-8 h-[40px] rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] text-[#111827] outline-none focus:border-[#df5826]">
+                                                <select name="new_output_unit" x-model="newOutputUnit" :disabled="outputMode !== 'new'"
+                                                        class="col-span-4 h-[40px] rounded-[10px] border border-[#e9ebf0] bg-white px-2 text-[12px] text-[#111827] outline-none focus:border-[#df5826]">
+                                                    @foreach ($availableUnits as $unitKey => $unitLabel)
+                                                        <option value="{{ $unitKey }}">{{ $unitKey }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+
+                                            <div x-show="outputSelectOpen && outputMode === 'existing'" x-cloak
                                                  class="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-xl">
                                                 <div class="border-b border-[#f1f3f5] p-2">
                                                     <div class="flex items-center gap-2 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 focus-within:border-[#df5826] focus-within:bg-white">
@@ -1020,10 +1137,10 @@
 
                                         <div class="space-y-1.5">
                                             <label for="yield-qty-input" class="block text-[12px] font-semibold text-[#111827]">
-                                                Hasil standar <span x-show="materialById(outputMaterialId)" x-text="'(' + materialById(outputMaterialId)?.unit + ')'"></span> <span class="text-rose-500">*</span>
+                                                Hasil standar <span x-text="outputMode === 'new' ? ('(' + newOutputUnit + ')') : (materialById(outputMaterialId) ? '(' + materialById(outputMaterialId)?.unit + ')' : '')"></span> <span class="text-rose-500">*</span>
                                             </label>
                                             <input id="yield-qty-input" name="yield_quantity" type="number" min="0.000001" step="0.000001"
-                                                   value="{{ old('yield_quantity') }}" placeholder="Contoh: 4000"
+                                                   value="{{ old('yield_quantity') }}" placeholder="Contoh: 20"
                                                    class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none transition focus:border-[#df5826]" required>
                                         </div>
 
@@ -1049,7 +1166,7 @@
                                             <div class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-3.5">
                                                 <div class="mb-2.5 flex items-center justify-between">
                                                     <span class="text-[12px] font-bold text-[#111827]" x-text="'Bahan #' + (index + 1)"></span>
-                                                    <button type="button" @click="removeRow(index)" :disabled="rows.length < 2"
+                                                    <button type="button" @click="removeRow(index)" :disabled="rows.length <= 1"
                                                             class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-rose-500 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-35"
                                                             title="Hapus bahan">
                                                         <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
