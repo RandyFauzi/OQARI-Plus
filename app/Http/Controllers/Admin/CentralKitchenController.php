@@ -15,6 +15,7 @@ use App\Services\InventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CentralKitchenController extends Controller
@@ -37,6 +38,7 @@ class CentralKitchenController extends Controller
         $branches = $shop->branches_enabled
             ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'address'])
             : collect();
+        $producedOutputIds = $this->producedOutputMaterialIds($shop->id);
         $kitchenTransfers = ($kitchen && Schema::hasTable('stock_transfers'))
             ? StockTransfer::where('shop_id', $shop->id)
                 ->where(fn ($q) => $q->where('from_location_id', $kitchen->id)->orWhere('to_location_id', $kitchen->id))
@@ -55,6 +57,7 @@ class CentralKitchenController extends Controller
             'warehouseBalances',
             'kitchenBalances',
             'branches',
+            'producedOutputIds',
             'kitchenTransfers',
         ));
     }
@@ -137,6 +140,18 @@ class CentralKitchenController extends Controller
     {
         $validated = $request->validated();
         $direction = $validated['direction'];
+
+        if ($direction === 'to_warehouse') {
+            $producedOutputIds = $this->producedOutputMaterialIds((int) $request->user()->shop_id);
+
+            $requestedIds = collect($validated['items'])->pluck('raw_material_id')->map(fn ($id) => (int) $id);
+            if ($requestedIds->diff($producedOutputIds)->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Hanya bahan jadi hasil produksi Central Kitchen yang dapat dikembalikan ke Gudang Utama.',
+                ]);
+            }
+        }
+
         [$fromCode, $toCode, $branchId] = match ($direction) {
             'from_warehouse' => [InventoryLocation::Warehouse, InventoryLocation::Kitchen, null],
             'to_warehouse' => [InventoryLocation::Kitchen, InventoryLocation::Warehouse, null],
@@ -162,6 +177,19 @@ class CentralKitchenController extends Controller
         };
 
         return redirect()->route('admin.production.index')->with('status', $message);
+    }
+
+    /** @return list<int> */
+    private function producedOutputMaterialIds(int $shopId): array
+    {
+        return ProductionWorkOrder::where('production_work_orders.shop_id', $shopId)
+            ->where('production_work_orders.status', ProductionWorkOrder::Posted)
+            ->join('production_recipes', 'production_recipes.id', '=', 'production_work_orders.production_recipe_id')
+            ->pluck('production_recipes.output_material_id')
+            ->unique()
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     /** @return list<string> */

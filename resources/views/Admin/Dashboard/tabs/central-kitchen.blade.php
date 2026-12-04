@@ -302,12 +302,14 @@
                 'unit' => $m->unit,
             ])->values();
 
+            $producedOutputIds = $producedOutputIds ?? [];
             $dispatchMaterialPayload = $allMaterials->map(fn ($m) => [
                 'id' => (string) $m->id,
                 'name' => $m->name,
                 'unit' => $m->unit_label,
                 'warehouse_stock' => (float) ($warehouseBalances[$m->id] ?? $m->current_stock ?? 0),
                 'kitchen_stock' => (float) ($kitchenBalances[$m->id] ?? 0),
+                'is_kitchen_output' => in_array((int) $m->id, $producedOutputIds, true),
             ])->values();
 
             $branchPayload = $branches->map(fn ($b) => [
@@ -1171,10 +1173,12 @@
                                                             class="cursor-pointer rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111827] hover:border-[#df5826] hover:text-[#df5826]">
                                                         Ambil Gudang
                                                     </button>
-                                                    <button type="button" @click="openDispatchModal('to_warehouse', @js((string) $mat->id))"
-                                                            class="cursor-pointer rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
-                                                        Kembalikan Gudang
-                                                    </button>
+                                                    @if(in_array((int) $mat->id, $producedOutputIds ?? [], true))
+                                                        <button type="button" @click="openDispatchModal('to_warehouse', @js((string) $mat->id))"
+                                                                class="cursor-pointer rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
+                                                            Kembalikan Gudang
+                                                        </button>
+                                                    @endif
                                                 </div>
                                             </td>
                                         @endcan
@@ -1285,14 +1289,14 @@
                                     <label class="block text-[12px] font-semibold text-[#111827]">Jenis Pergerakan Stok</label>
                                     <div class="mt-1.5 grid grid-cols-2 gap-2">
                                         <button type="button"
-                                                @click="dispatchDirection = 'from_warehouse'; dispatchClientError = ''"
+                                                @click="dispatchDirection = 'from_warehouse'; dispatchClientError = ''; dispatchRows.forEach(r => { r.raw_material_id = ''; r.quantity = ''; })"
                                                 class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[12px] font-semibold transition"
                                                 :class="dispatchDirection === 'from_warehouse' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-dolly text-[11px]" aria-hidden="true"></i>
                                             <span>Gudang &rarr; Kitchen</span>
                                         </button>
                                         <button type="button"
-                                                @click="dispatchDirection = 'to_warehouse'; dispatchClientError = ''"
+                                                @click="dispatchDirection = 'to_warehouse'; dispatchClientError = ''; dispatchRows.forEach(r => { r.raw_material_id = ''; r.quantity = ''; })"
                                                 class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[12px] font-semibold transition"
                                                 :class="dispatchDirection === 'to_warehouse' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-rotate-left text-[11px]" aria-hidden="true"></i>
@@ -1403,8 +1407,11 @@
                                                          },
                                                          get filtered() {
                                                              const q = this.query.trim().toLowerCase();
-                                                             if (!q) return dispatchMaterials;
-                                                             return dispatchMaterials.filter(m => m.name.toLowerCase().includes(q) || m.unit.toLowerCase().includes(q));
+                                                             const base = dispatchDirection === 'to_warehouse'
+                                                                 ? dispatchMaterials.filter(m => m.is_kitchen_output)
+                                                                 : dispatchMaterials;
+                                                             if (!q) return base;
+                                                             return base.filter(m => m.name.toLowerCase().includes(q) || m.unit.toLowerCase().includes(q));
                                                          },
                                                          updatePos() {
                                                              if (!this.$refs.ckMatTrigger) return;

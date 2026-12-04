@@ -222,19 +222,33 @@ class CentralKitchenTest extends TestCase
         $this->assertBalance($patty, InventoryLocation::Warehouse, 20);
         $this->assertSame('6000.000000', $order->fresh()->output_unit_cost);
 
-        // 3. Kembalikan manual stok dari Central Kitchen ke Gudang Utama (to_warehouse)
+        // 3. Kembalikan bahan jadi (Patty) dari Central Kitchen ke Gudang Utama (to_warehouse), dan tolak bahan mentah
         $this->postJson(route('admin.production.dispatch'), [
             'request_id' => (string) Str::uuid(),
             'direction' => 'from_warehouse',
-            'items' => [['raw_material_id' => $meat->id, 'quantity' => 2]],
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 1]],
         ])->assertRedirect();
         $this->postJson(route('admin.production.dispatch'), [
             'request_id' => (string) Str::uuid(),
             'direction' => 'to_warehouse',
             'items' => [['raw_material_id' => $meat->id, 'quantity' => 1]],
+        ])->assertUnprocessable();
+
+        $order2 = $this->createOrder($recipe, 20);
+        $this->postJson(route('admin.production.result', $order2), $this->resultPayload($order2, 20, 0))->assertRedirect();
+        $this->postJson(route('admin.production.post', $order2), [
+            'revision' => 1,
+            'output_destination' => InventoryLocation::Kitchen,
         ])->assertRedirect();
-        $this->assertBalance($meat, InventoryLocation::Kitchen, 1);
-        $this->assertBalance($meat, InventoryLocation::Warehouse, 3);
+        $this->assertBalance($patty, InventoryLocation::Kitchen, 20);
+
+        $this->postJson(route('admin.production.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'direction' => 'to_warehouse',
+            'items' => [['raw_material_id' => $patty->id, 'quantity' => 10]],
+        ])->assertRedirect();
+        $this->assertBalance($patty, InventoryLocation::Kitchen, 10);
+        $this->assertBalance($patty, InventoryLocation::Warehouse, 30);
     }
 
     private function assertBalance(RawMaterial $material, string $code, int $quantity): void
