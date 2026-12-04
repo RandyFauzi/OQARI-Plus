@@ -146,7 +146,8 @@ class WarehouseDispatchTest extends TestCase
         ]);
         $this->assertSame('admin.warehouse.index', $adminGudang->homeRoute());
         $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))->assertOk()->assertDontSee('Bahan & Stok');
-        $this->actingAs($adminGudang)->get(route('admin.purchases.index'))->assertOk();
+        $this->actingAs($adminGudang)->get(route('admin.purchases.index'))->assertOk()->assertSee('Buat PO')->assertSee('Kelola Jenis Bahan');
+        $this->actingAs($adminGudang)->get(route('admin.production.index'))->assertOk()->assertSee('Buat surat kerja');
         $this->actingAs($adminGudang)->get(route('admin.inventory.index'))->assertForbidden();
         $this->actingAs($adminGudang)->get(route('admin.pos.index'))->assertForbidden();
 
