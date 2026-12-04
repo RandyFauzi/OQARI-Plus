@@ -319,10 +319,10 @@
             ])->values();
         @endphp
 
-        <div data-materials-store-url="{{ route('admin.purchases.materials.store') }}"
-             data-materials-destroy-url="{{ route('admin.purchases.materials.destroy', ['id' => '__ID__']) }}"
-             data-csrf="{{ csrf_token() }}"
-             x-data="{
+        <div x-data="{
+            materialsStoreUrl: '{{ route('admin.purchases.materials.store') }}',
+            materialsDestroyUrl: '{{ route('admin.purchases.materials.destroy', ['id' => '__ID__']) }}',
+            csrfToken: '{{ csrf_token() }}',
             activeTab: @js($initialTab),
             poFilterStatus: 'all',
             poSearch: '',
@@ -437,12 +437,12 @@
                 this.materialError = '';
                 this.materialFeedback = '';
                 try {
-                    const res = await fetch(this.$el.dataset.materialsStoreUrl, {
+                    const res = await fetch(this.materialsStoreUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'Accept': 'application/json',
-                            'X-CSRF-TOKEN': this.$el.dataset.csrf || '',
+                            'X-CSRF-TOKEN': this.csrfToken,
                         },
                         body: JSON.stringify({
                             name,
@@ -476,12 +476,12 @@
                 this.materialError = '';
                 this.materialFeedback = '';
                 try {
-                    const url = this.$el.dataset.materialsDestroyUrl.replace('__ID__', mat.id);
+                    const url = this.materialsDestroyUrl.replace('__ID__', mat.id);
                     const res = await fetch(url, {
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
-                            'X-CSRF-TOKEN': this.$el.dataset.csrf || '',
+                            'X-CSRF-TOKEN': this.csrfToken,
                         },
                     });
                     const data = await res.json();
