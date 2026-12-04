@@ -119,31 +119,47 @@ class CentralKitchenController extends Controller
 
     public function post(Request $request, int $id, ManageProduction $production): RedirectResponse
     {
-        $data = $request->validate(['revision' => ['required', 'integer', 'min:0']]);
-        $production->postResult($request->user(), $id, (int) $data['revision']);
+        $data = $request->validate([
+            'revision' => ['required', 'integer', 'min:0'],
+            'output_destination' => ['nullable', 'in:kitchen,warehouse'],
+        ]);
+        $destination = $data['output_destination'] ?? InventoryLocation::Kitchen;
+        $production->postResult($request->user(), $id, (int) $data['revision'], $destination);
 
-        return redirect()->route('admin.production.show', $id)->with('status', 'Hasil produksi dibukukan.');
+        $message = $destination === InventoryLocation::Warehouse
+            ? 'Hasil produksi dibukukan dan langsung masuk ke Gudang Utama.'
+            : 'Hasil produksi dibukukan ke Central Kitchen.';
+
+        return redirect()->route('admin.production.show', $id)->with('status', $message);
     }
 
     public function dispatch(DispatchCentralKitchenRequest $request, DispatchWarehouseToOutlet $action): RedirectResponse
     {
         $validated = $request->validated();
-        $isFromWarehouse = $validated['direction'] === 'from_warehouse';
+        $direction = $validated['direction'];
+        [$fromCode, $toCode, $branchId] = match ($direction) {
+            'from_warehouse' => [InventoryLocation::Warehouse, InventoryLocation::Kitchen, null],
+            'to_warehouse' => [InventoryLocation::Kitchen, InventoryLocation::Warehouse, null],
+            default => [InventoryLocation::Kitchen, InventoryLocation::Outlet, isset($validated['branch_id']) ? (int) $validated['branch_id'] : null],
+        };
 
         $transfers = $action->dispatchBetweenLocations(
             $request->user(),
             (int) $request->user()->shop_id,
-            $isFromWarehouse ? InventoryLocation::Warehouse : InventoryLocation::Kitchen,
-            $isFromWarehouse ? InventoryLocation::Kitchen : InventoryLocation::Outlet,
-            $isFromWarehouse ? null : (isset($validated['branch_id']) ? (int) $validated['branch_id'] : null),
+            $fromCode,
+            $toCode,
+            $branchId,
             $validated['items'],
             $validated['request_id'],
             $validated['notes'] ?? null,
         );
 
-        $message = $isFromWarehouse
-            ? count($transfers).' barang berhasil diambil dari Gudang Utama ke Central Kitchen.'
-            : count($transfers).' barang berhasil dikeluarkan dari Central Kitchen ke stok outlet.';
+        $count = count($transfers);
+        $message = match ($direction) {
+            'from_warehouse' => $count.' barang berhasil diambil dari Gudang Utama ke Central Kitchen.',
+            'to_warehouse' => $count.' bahan jadi berhasil dikembalikan dari Central Kitchen ke Gudang Utama.',
+            default => $count.' barang berhasil dikeluarkan dari Central Kitchen ke stok outlet.',
+        };
 
         return redirect()->route('admin.production.index')->with('status', $message);
     }

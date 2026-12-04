@@ -54,7 +54,7 @@ class DispatchWarehouseToOutlet
         ?string $notes = null,
     ): array {
         $routeKey = $fromCode.'->'.$toCode;
-        if (! in_array($routeKey, ['warehouse->outlet', 'warehouse->kitchen', 'kitchen->outlet'], true)) {
+        if (! in_array($routeKey, ['warehouse->outlet', 'warehouse->kitchen', 'kitchen->outlet', 'kitchen->warehouse'], true)) {
             throw ValidationException::withMessages(['direction' => 'Rute pengambilan barang tidak valid.']);
         }
 
@@ -179,6 +179,7 @@ class DispatchWarehouseToOutlet
                 $actionName = match ($routeKey) {
                     'warehouse->kitchen' => 'warehouse.dispatched_to_kitchen',
                     'kitchen->outlet' => 'kitchen.dispatched_to_outlet',
+                    'kitchen->warehouse' => 'kitchen.returned_to_warehouse',
                     default => 'warehouse.dispatched_to_outlet',
                 };
 

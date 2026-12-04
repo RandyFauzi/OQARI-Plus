@@ -182,6 +182,61 @@ class CentralKitchenTest extends TestCase
         $this->postJson(route('admin.inventory.locations.receive', $transfer), ['quantity' => $quantity])->assertRedirect();
     }
 
+    public function test_central_kitchen_processes_raw_material_from_warehouse_and_returns_finished_goods_to_warehouse(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => false]);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $meat = RawMaterial::create(['shop_id' => $shop->id, 'name' => 'Daging Giling', 'unit' => 'kg', 'cost_per_unit' => 120000]);
+        $patty = RawMaterial::create(['shop_id' => $shop->id, 'name' => 'Patty Burger', 'unit' => 'pcs', 'cost_per_unit' => 0]);
+
+        $this->actingAs($owner);
+        $this->postJson(route('admin.inventory.locations.stock'), [
+            'raw_material_id' => $meat->id, 'quantity' => 5, 'notes' => 'Stok daging awal',
+        ])->assertRedirect();
+
+        // 1. Ambil 1 kg daging dari Gudang Utama ke Central Kitchen
+        $this->postJson(route('admin.production.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'direction' => 'from_warehouse',
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 1]],
+        ])->assertRedirect();
+        $this->assertBalance($meat, InventoryLocation::Warehouse, 4);
+        $this->assertBalance($meat, InventoryLocation::Kitchen, 1);
+
+        // 2. Buat resep: 1 kg daging -> 20 pcs patty, lalu olah & bukukan langsung ke Gudang Utama
+        $this->postJson(route('admin.production.recipe'), [
+            'request_id' => (string) Str::uuid(),
+            'output_material_id' => $patty->id,
+            'yield_quantity' => 20,
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 1]],
+        ])->assertRedirect(route('admin.production.index'));
+        $recipe = ProductionRecipe::latest('id')->firstOrFail();
+        $order = $this->createOrder($recipe, 20);
+        $this->postJson(route('admin.production.result', $order), $this->resultPayload($order, 20, 0))->assertRedirect();
+        $this->postJson(route('admin.production.post', $order), [
+            'revision' => 1,
+            'output_destination' => InventoryLocation::Warehouse,
+        ])->assertRedirect();
+
+        $this->assertBalance($meat, InventoryLocation::Kitchen, 0);
+        $this->assertBalance($patty, InventoryLocation::Warehouse, 20);
+        $this->assertSame('6000.000000', $order->fresh()->output_unit_cost);
+
+        // 3. Kembalikan manual stok dari Central Kitchen ke Gudang Utama (to_warehouse)
+        $this->postJson(route('admin.production.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'direction' => 'from_warehouse',
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 2]],
+        ])->assertRedirect();
+        $this->postJson(route('admin.production.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'direction' => 'to_warehouse',
+            'items' => [['raw_material_id' => $meat->id, 'quantity' => 1]],
+        ])->assertRedirect();
+        $this->assertBalance($meat, InventoryLocation::Kitchen, 1);
+        $this->assertBalance($meat, InventoryLocation::Warehouse, 3);
+    }
+
     private function assertBalance(RawMaterial $material, string $code, int $quantity): void
     {
         $location = InventoryLocation::where('shop_id', $material->shop_id)->where('code', $code)->sole();

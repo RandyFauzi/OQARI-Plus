@@ -18,7 +18,7 @@ class DispatchCentralKitchenRequest extends FormRequest
     {
         return [
             'request_id' => ['required', 'uuid'],
-            'direction' => ['required', 'in:from_warehouse,to_outlet'],
+            'direction' => ['required', 'in:from_warehouse,to_warehouse,to_outlet'],
             'branch_id' => ['nullable', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:250'],
             'items' => ['required', 'array', 'min:1', 'max:50'],

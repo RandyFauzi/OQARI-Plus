@@ -242,19 +242,24 @@
 
             @can('post-production')
                 @if ($order->status === \App\Models\ProductionWorkOrder::Review)
-                    <div class="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-sky-200 bg-sky-50/70 p-4">
+                    <div class="flex flex-col gap-4 rounded-[14px] border border-sky-200 bg-sky-50/70 p-4 md:flex-row md:items-center md:justify-between">
                         <div class="flex items-start gap-3">
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
                                 <i class="fas fa-clipboard-check" aria-hidden="true"></i>
                             </span>
                             <div>
                                 <h2 class="text-[14px] font-bold text-[#111827]">Siap Divalidasi &amp; Dibukukan</h2>
-                                <p class="text-[12px] text-[#53565a]">Setelah dibukukan, bahan aktual keluar dan hasil layak pakai masuk ke saldo Central Kitchen.</p>
+                                <p class="text-[12px] text-[#53565a]">Bahan terpakai dipotong dari Central Kitchen, lalu hasil layak pakai otomatis masuk ke lokasi tujuan.</p>
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('admin.production.post', $order) }}" x-data="{ submitting: false }" @submit="submitting = true">
+                        <form method="POST" action="{{ route('admin.production.post', $order) }}" x-data="{ submitting: false, dest: 'warehouse' }" @submit="submitting = true" class="flex flex-wrap items-center gap-2.5">
                             @csrf
                             <input type="hidden" name="revision" value="{{ $order->result_revision }}">
+                            <select name="output_destination" x-model="dest"
+                                    class="h-[38px] rounded-[10px] border border-sky-200 bg-white px-3 text-[12px] font-semibold text-[#111827] outline-none focus:border-[#df5826]">
+                                <option value="warehouse">Kembalikan ke Gudang Utama</option>
+                                <option value="kitchen">Simpan di Central Kitchen</option>
+                            </select>
                             <button type="submit" :disabled="submitting"
                                     class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
                                 <i class="fas fa-check-double text-[12px]" aria-hidden="true"></i>
@@ -534,6 +539,12 @@
                                 class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
                             <i class="fas fa-dolly text-[12px] text-[#df5826]" aria-hidden="true"></i>
                             <span>Ambil dari Gudang</span>
+                        </button>
+
+                        <button type="button" @click="openDispatchModal('to_warehouse')"
+                                class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700">
+                            <i class="fas fa-rotate-left text-[12px] text-emerald-600" aria-hidden="true"></i>
+                            <span>Kembalikan ke Gudang</span>
                         </button>
 
                         <button type="button" @click="openDispatchModal('to_outlet')"
@@ -1166,6 +1177,10 @@
                                                             class="cursor-pointer rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#111827] hover:border-[#df5826] hover:text-[#df5826]">
                                                         Ambil Gudang
                                                     </button>
+                                                    <button type="button" @click="openDispatchModal('to_warehouse', @js((string) $mat->id))"
+                                                            class="cursor-pointer rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
+                                                        Kembalikan Gudang
+                                                    </button>
                                                     <button type="button" @click="openDispatchModal('to_outlet', @js((string) $mat->id))"
                                                             class="cursor-pointer rounded-[8px] border border-[#ffdec9] bg-[#fff6f0] px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:bg-[#ffecdf]">
                                                         Kirim Outlet
@@ -1252,11 +1267,13 @@
                         <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
                             <div>
                                 <h2 id="ck-dispatch-title" class="text-[17px] font-bold text-[#111827]"
-                                    x-text="dispatchDirection === 'from_warehouse' ? 'Ambil Barang dari Gudang Utama' : 'Pengambilan Stok ke Outlet'"></h2>
+                                    x-text="dispatchDirection === 'from_warehouse' ? 'Ambil Barang dari Gudang Utama' : (dispatchDirection === 'to_warehouse' ? 'Kembalikan Bahan Jadi ke Gudang Utama' : 'Pengambilan Stok ke Outlet')"></h2>
                                 <p class="mt-0.5 text-[12px] text-[#7f837e]"
                                    x-text="dispatchDirection === 'from_warehouse'
                                        ? 'Setelah dikonfirmasi, stok Gudang Utama berkurang dan stok Central Kitchen langsung bertambah.'
-                                       : 'Setelah dikonfirmasi, stok Central Kitchen berkurang dan stok bahan di outlet tujuan langsung bertambah.'"></p>
+                                       : (dispatchDirection === 'to_warehouse'
+                                           ? 'Setelah dikonfirmasi, stok Central Kitchen berkurang dan bahan jadi masuk kembali ke Gudang Utama.'
+                                           : 'Setelah dikonfirmasi, stok Central Kitchen berkurang dan stok bahan di outlet tujuan langsung bertambah.')"></p>
                             </div>
                             <button type="button" @click="closeDispatchModal()" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
                                 <i class="fas fa-times" aria-hidden="true"></i>
@@ -1276,17 +1293,24 @@
 
                                 <div>
                                     <label class="block text-[12px] font-semibold text-[#111827]">Jenis Pengambilan</label>
-                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                    <div class="mt-1.5 grid grid-cols-3 gap-2">
                                         <button type="button"
                                                 @click="dispatchDirection = 'from_warehouse'; dispatchClientError = ''"
-                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12px] font-semibold transition"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
                                                 :class="dispatchDirection === 'from_warehouse' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-dolly text-[11px]" aria-hidden="true"></i>
-                                            <span>Gudang Utama &rarr; Kitchen</span>
+                                            <span>Gudang &rarr; Kitchen</span>
+                                        </button>
+                                        <button type="button"
+                                                @click="dispatchDirection = 'to_warehouse'; dispatchClientError = ''"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
+                                                :class="dispatchDirection === 'to_warehouse' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
+                                            <i class="fas fa-rotate-left text-[11px]" aria-hidden="true"></i>
+                                            <span>Kitchen &rarr; Gudang</span>
                                         </button>
                                         <button type="button"
                                                 @click="dispatchDirection = 'to_outlet'; dispatchClientError = ''"
-                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[12px] font-semibold transition"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
                                                 :class="dispatchDirection === 'to_outlet' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-store text-[11px]" aria-hidden="true"></i>
                                             <span>Kitchen &rarr; Outlet</span>

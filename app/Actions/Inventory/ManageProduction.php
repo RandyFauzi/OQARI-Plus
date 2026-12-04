@@ -132,9 +132,13 @@ class ManageProduction
         }, 3);
     }
 
-    public function postResult(User $user, int $orderId, int $revision): void
+    public function postResult(User $user, int $orderId, int $revision, string $destination = InventoryLocation::Kitchen): void
     {
-        DB::transaction(function () use ($user, $orderId, $revision): void {
+        if (! in_array($destination, [InventoryLocation::Kitchen, InventoryLocation::Warehouse], true)) {
+            throw ValidationException::withMessages(['output_destination' => 'Tujuan hasil produksi tidak valid.']);
+        }
+
+        DB::transaction(function () use ($user, $orderId, $revision, $destination): void {
             $order = $this->lockOrder($user, $orderId);
             $this->checkRevision($order, $revision);
             if ($order->status === ProductionWorkOrder::Posted) {
@@ -178,16 +182,20 @@ class ManageProduction
             if ($totalCost >= 1e18 || ($unitCost !== null && $unitCost > 999999999.999999)) {
                 throw ValidationException::withMessages(['result' => 'Biaya produksi melebihi batas penyimpanan.']);
             }
+            $targetLocation = $destination === InventoryLocation::Warehouse
+                ? $this->inventory->location($user->shop_id, InventoryLocation::Warehouse)
+                : $kitchen;
+
             if ($good > 0) {
-                $this->inventory->move($output, $kitchen, $good, 'in', 'ProductionWorkOrder', $order->id,
-                    'Hasil layak pakai · surat kerja #'.$order->id, $user->id, number_format($unitCost, 6, '.', ''));
+                $this->inventory->move($output, $targetLocation, $good, 'in', 'ProductionWorkOrder', $order->id,
+                    'Hasil layak pakai ('.$targetLocation->name.') · surat kerja #'.$order->id, $user->id, number_format($unitCost, 6, '.', ''));
             }
 
             $order->update([
                 'status' => ProductionWorkOrder::Posted, 'total_cost' => round($totalCost, 6), 'output_unit_cost' => $unitCost,
                 'posted_by' => $user->id, 'posted_at' => now(),
             ]);
-            $this->audit($user, 'result_posted', $order, 'Membukukan hasil surat kerja #'.$order->id);
+            $this->audit($user, 'result_posted', $order, 'Membukukan hasil surat kerja #'.$order->id.' ke '.$targetLocation->name);
         }, 3);
     }
 
