@@ -23,7 +23,6 @@ $groups = [
         ! $activeBranch ? ['access-warehouse', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null] : null,
         ['view-purchases', 'Pembelian', 'fa-truck', 'admin.purchases.index', null],
         ['view-production', 'Central Kitchen', 'fa-kitchen-set', 'admin.production.index', null],
-        ['view-inventory-controls', 'Kontrol Operasional', 'fa-list-check', 'admin.controls.index', null],
     ])),
     'Manajemen Tim' => [
         ['manage-users', 'Manajemen Staf', 'fa-user-shield', 'admin.users.index', 'images/sparta/nav-staf.svg'],

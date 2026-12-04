@@ -169,7 +169,7 @@
             @php
                 $actionCards = [
                     ['label' => 'PO Menunggu', 'count' => $ac['pendingPo'], 'route' => route('admin.purchases.index'), 'icon' => 'fa-file-invoice', 'tone' => 'text-amber-600 bg-amber-50'],
-                    ['label' => 'Permintaan Stok', 'count' => $ac['pendingRequests'], 'route' => route('admin.controls.index'), 'icon' => 'fa-boxes-packing', 'tone' => 'text-sky-600 bg-sky-50'],
+                    ['label' => 'Permintaan Stok', 'count' => $ac['pendingRequests'], 'route' => route('admin.warehouse.index'), 'icon' => 'fa-boxes-packing', 'tone' => 'text-sky-600 bg-sky-50'],
                     ['label' => 'Stok Opname', 'count' => $ac['pendingCounts'], 'route' => route('admin.inventory.index', ['subtab' => 'opname']), 'icon' => 'fa-list-check', 'tone' => 'text-violet-600 bg-violet-50'],
                     ['label' => 'Pembelian Kecil', 'count' => $ac['pendingPetty'], 'route' => route('admin.purchases.index', ['tab' => 'petty']), 'icon' => 'fa-receipt', 'tone' => 'text-[#ea580c] bg-[#fff6f0]'],
                     ['label' => 'Transfer Tertunda', 'count' => $ac['pendingTransfers'], 'route' => route('admin.inventory.locations.index'), 'icon' => 'fa-truck-fast', 'tone' => 'text-indigo-600 bg-indigo-50'],

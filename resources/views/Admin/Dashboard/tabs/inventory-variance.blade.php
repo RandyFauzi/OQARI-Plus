@@ -1,6 +1,6 @@
 <x-cafe-operation-page title="Laporan Selisih" :shop="$shop">
         <header class="flex flex-col gap-2">
-            <a class="cafe-operation-link text-[13px]" href="{{ route('admin.controls.index') }}">Kembali ke Kontrol Operasional</a>
+            <a class="cafe-operation-link text-[13px]" href="{{ route('admin.inventory.index', ['subtab' => 'opname']) }}">Kembali ke Bahan &amp; Stok</a>
             <h1 class="text-[22px] font-bold leading-tight tracking-tight text-[#111827] md:text-[25px]">Laporan Selisih</h1>
         </header>
         @php
