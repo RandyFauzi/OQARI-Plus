@@ -1071,9 +1071,9 @@
             {{-- ═══════════════════════════════════════════════════════════ --}}
             @can('manage-purchases')
                 <div x-show="createPoModal" x-cloak
-                     class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-                     @click.self="createPoModal = false">
-                    <div class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
+                     class="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div class="fixed inset-0 bg-black/45 backdrop-blur-[2px]" @click="createPoModal = false"></div>
+                    <div class="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
                         <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
                             <div>
                                 <h2 class="text-[16px] font-bold text-[#111827]">Buat PO</h2>
@@ -1232,7 +1232,9 @@
                                                                  supplierOpen = false;
                                                                  rows.forEach(r => { if (r !== row) r.open = false; });
                                                                  const rect = this.$refs.matTrigger.getBoundingClientRect();
-                                                                 const dropUp = (window.innerHeight - rect.bottom) < 280 && rect.top > 280;
+                                                                 const spaceBelow = window.innerHeight - rect.bottom - 16;
+                                                                 const spaceAbove = rect.top - 16;
+                                                                 const dropUp = spaceBelow < 300 && spaceAbove > spaceBelow;
                                                                  const width = Math.max(rect.width, 280);
                                                                  const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
                                                                  this.pos = { top: Math.round(rect.bottom + 6), bottom: Math.round(rect.top - 6), left: Math.round(left), width: Math.round(width), dropUp };
