@@ -530,7 +530,7 @@
             <div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div class="flex flex-col gap-1">
                     <h1 class="text-[20px] font-bold tracking-tight text-[#111827] md:text-[22px]">Central Kitchen</h1>
-                    <p class="text-[13px] text-[#53565a]">Kelola surat kerja, resep berversi, hasil produksi, serta pengambilan stok Gudang &amp; Outlet.</p>
+                    <p class="text-[13px] text-[#53565a]">Kelola surat kerja, resep berversi, hasil produksi, serta pengambilan &amp; pengembalian stok ke Gudang Utama.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
@@ -545,12 +545,6 @@
                                 class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700">
                             <i class="fas fa-rotate-left text-[12px] text-emerald-600" aria-hidden="true"></i>
                             <span>Kembalikan ke Gudang</span>
-                        </button>
-
-                        <button type="button" @click="openDispatchModal('to_outlet')"
-                                class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
-                            <i class="fas fa-store text-[12px] text-[#df5826]" aria-hidden="true"></i>
-                            <span>Kirim ke Outlet</span>
                         </button>
                     @endcan
 
@@ -1181,10 +1175,6 @@
                                                             class="cursor-pointer rounded-[8px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
                                                         Kembalikan Gudang
                                                     </button>
-                                                    <button type="button" @click="openDispatchModal('to_outlet', @js((string) $mat->id))"
-                                                            class="cursor-pointer rounded-[8px] border border-[#ffdec9] bg-[#fff6f0] px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:bg-[#ffecdf]">
-                                                        Kirim Outlet
-                                                    </button>
                                                 </div>
                                             </td>
                                         @endcan
@@ -1292,28 +1282,21 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-[12px] font-semibold text-[#111827]">Jenis Pengambilan</label>
-                                    <div class="mt-1.5 grid grid-cols-3 gap-2">
+                                    <label class="block text-[12px] font-semibold text-[#111827]">Jenis Pergerakan Stok</label>
+                                    <div class="mt-1.5 grid grid-cols-2 gap-2">
                                         <button type="button"
                                                 @click="dispatchDirection = 'from_warehouse'; dispatchClientError = ''"
-                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[12px] font-semibold transition"
                                                 :class="dispatchDirection === 'from_warehouse' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-dolly text-[11px]" aria-hidden="true"></i>
                                             <span>Gudang &rarr; Kitchen</span>
                                         </button>
                                         <button type="button"
                                                 @click="dispatchDirection = 'to_warehouse'; dispatchClientError = ''"
-                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
+                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[12px] font-semibold transition"
                                                 :class="dispatchDirection === 'to_warehouse' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
                                             <i class="fas fa-rotate-left text-[11px]" aria-hidden="true"></i>
                                             <span>Kitchen &rarr; Gudang</span>
-                                        </button>
-                                        <button type="button"
-                                                @click="dispatchDirection = 'to_outlet'; dispatchClientError = ''"
-                                                class="flex h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 text-[11px] font-semibold transition sm:text-[12px]"
-                                                :class="dispatchDirection === 'to_outlet' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e9ebf0] bg-[#f8f9fa] text-[#53565a] hover:bg-white'">
-                                            <i class="fas fa-store text-[11px]" aria-hidden="true"></i>
-                                            <span>Kitchen &rarr; Outlet</span>
                                         </button>
                                     </div>
                                 </div>
