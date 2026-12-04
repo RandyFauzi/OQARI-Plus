@@ -1113,7 +1113,7 @@
                                 <input type="hidden" name="request_id" value="{{ old('request_id', (string) \Illuminate\Support\Str::uuid()) }}">
                                 <input type="hidden" name="supplier_id" :value="supplierId">
 
-                                <div class="flex-1 space-y-5 overflow-y-auto p-6">
+                                <div class="flex-1 space-y-5 overflow-y-auto p-6" @scroll="supplierOpen = false; rows.forEach(r => r.open = false)">
                                     <div x-show="poClientError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
                                         <i class="fas fa-circle-exclamation"></i>
                                         <span x-text="poClientError"></span>
@@ -1122,11 +1122,30 @@
                                     {{-- Supplier & Catatan --}}
                                     <div class="grid gap-4 sm:grid-cols-2">
                                         {{-- Custom Searchable Supplier Dropdown --}}
-                                        <div class="relative space-y-1.5" @click.outside="supplierOpen = false">
+                                        <div class="relative space-y-1.5"
+                                             x-data="{
+                                                 pos: { top: 0, bottom: 0, left: 0, width: 280, dropUp: false },
+                                                 get popoverStyle() {
+                                                     return this.pos.dropUp
+                                                         ? 'position: fixed; bottom: calc(100vh - ' + this.pos.bottom + 'px); left: ' + this.pos.left + 'px; width: ' + this.pos.width + 'px; z-index: 99999;'
+                                                         : 'position: fixed; top: ' + this.pos.top + 'px; left: ' + this.pos.left + 'px; width: ' + this.pos.width + 'px; z-index: 99999;';
+                                                 },
+                                                 toggle() {
+                                                     if (supplierOpen) { supplierOpen = false; return; }
+                                                     rows.forEach(r => r.open = false);
+                                                     const rect = this.$refs.supTrigger.getBoundingClientRect();
+                                                     const dropUp = (window.innerHeight - rect.bottom) < 260 && rect.top > 260;
+                                                     const width = Math.max(rect.width, 260);
+                                                     const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                                     this.pos = { top: Math.round(rect.bottom + 6), bottom: Math.round(rect.top - 6), left: Math.round(left), width: Math.round(width), dropUp };
+                                                     supplierOpen = true;
+                                                 }
+                                             }"
+                                             @click.outside="supplierOpen = false">
                                             <label class="block text-[12px] font-semibold text-[#111827]">
                                                 Supplier <span class="text-rose-500">*</span>
                                             </label>
-                                            <button type="button" @click="supplierOpen = !supplierOpen"
+                                            <button type="button" x-ref="supTrigger" @click="toggle()"
                                                     class="flex h-[40px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3.5 text-left text-[13px] transition"
                                                     :class="supplierOpen ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
                                                 <span class="truncate" :class="selectedSupplier() ? 'font-medium text-[#111827]' : 'text-[#7f837e]'"
@@ -1135,8 +1154,8 @@
                                                    :class="supplierOpen ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
                                             </button>
 
-                                            <div x-show="supplierOpen" x-cloak
-                                                 class="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-xl">
+                                            <div x-show="supplierOpen" x-cloak :style="popoverStyle"
+                                                 class="overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-2xl">
                                                 <div class="border-b border-[#f1f3f5] p-2">
                                                     <div class="flex items-center gap-2 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 focus-within:border-[#df5826] focus-within:bg-white">
                                                         <i class="fas fa-search text-[11px] text-gray-400"></i>
@@ -1200,10 +1219,30 @@
 
                                                 <div class="grid gap-3 sm:grid-cols-12">
                                                     {{-- Custom Searchable Material Dropdown --}}
-                                                    <div class="relative space-y-1 sm:col-span-6" @click.outside="row.open = false">
+                                                    <div class="relative space-y-1 sm:col-span-6"
+                                                         x-data="{
+                                                             pos: { top: 0, bottom: 0, left: 0, width: 280, dropUp: false },
+                                                             get popoverStyle() {
+                                                                 return this.pos.dropUp
+                                                                     ? 'position: fixed; bottom: calc(100vh - ' + this.pos.bottom + 'px); left: ' + this.pos.left + 'px; width: ' + this.pos.width + 'px; z-index: 99999;'
+                                                                     : 'position: fixed; top: ' + this.pos.top + 'px; left: ' + this.pos.left + 'px; width: ' + this.pos.width + 'px; z-index: 99999;';
+                                                             },
+                                                             toggle() {
+                                                                 if (row.open) { row.open = false; return; }
+                                                                 supplierOpen = false;
+                                                                 rows.forEach(r => { if (r !== row) r.open = false; });
+                                                                 const rect = this.$refs.matTrigger.getBoundingClientRect();
+                                                                 const dropUp = (window.innerHeight - rect.bottom) < 280 && rect.top > 280;
+                                                                 const width = Math.max(rect.width, 280);
+                                                                 const left = Math.min(Math.max(16, rect.left), window.innerWidth - width - 16);
+                                                                 this.pos = { top: Math.round(rect.bottom + 6), bottom: Math.round(rect.top - 6), left: Math.round(left), width: Math.round(width), dropUp };
+                                                                 row.open = true;
+                                                             }
+                                                         }"
+                                                         @click.outside="row.open = false">
                                                         <label class="block text-[11px] font-semibold text-[#53565a]">Bahan Baku</label>
                                                         <input type="hidden" :name="'items[' + index + '][raw_material_id]'" :value="row.raw_material_id">
-                                                        <button type="button" @click="row.open = !row.open"
+                                                        <button type="button" x-ref="matTrigger" @click="toggle()"
                                                                 class="flex h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border bg-white px-3 text-left text-[12px] transition"
                                                                 :class="row.open ? 'border-[#df5826] ring-2 ring-[#df5826]/15' : 'border-[#e9ebf0] hover:border-gray-300'">
                                                             <span class="truncate"
@@ -1213,8 +1252,8 @@
                                                                :class="row.open ? 'rotate-180 text-[#df5826]' : ''" aria-hidden="true"></i>
                                                         </button>
 
-                                                        <div x-show="row.open" x-cloak
-                                                             class="absolute left-0 right-0 top-[calc(100%+4px)] z-30 overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-xl">
+                                                        <div x-show="row.open" x-cloak :style="popoverStyle"
+                                                             class="overflow-hidden rounded-[12px] border border-[#e9ebf0] bg-white shadow-2xl">
                                                             <div class="border-b border-[#f1f3f5] p-2">
                                                                 <div class="flex items-center gap-2 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1.5 focus-within:border-[#df5826] focus-within:bg-white">
                                                                     <i class="fas fa-search text-[11px] text-gray-400"></i>
