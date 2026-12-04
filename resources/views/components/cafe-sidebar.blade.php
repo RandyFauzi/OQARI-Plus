@@ -23,6 +23,7 @@ $groups = [
             ? ['manage-inventory', 'Bahan & Stok', 'fa-boxes-stacked', 'admin.inventory.index', 'images/sparta/nav-stok.svg']
             : null,
         ! $activeBranch ? ['access-warehouse', 'Stok Gudang Utama', 'fa-warehouse', 'admin.warehouse.index', null] : null,
+        ! $activeBranch ? ['access-warehouse', 'Stok Outlet', 'fa-boxes-stacked', 'admin.warehouse.outlets', null] : null,
         ['view-purchases', 'Pembelian', 'fa-truck', 'admin.purchases.index', null],
         ['view-production', 'Central Kitchen', 'fa-kitchen-set', 'admin.production.index', null],
     ])),
@@ -51,7 +52,7 @@ $groups = [
 ];
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
-        'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.purchases.index', 'admin.production.index',
+        'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
         'admin.users.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);

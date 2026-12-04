@@ -10,6 +10,7 @@ use App\Models\InventoryLocation;
 use App\Models\RawMaterial;
 use App\Models\StockTransfer;
 use App\Services\InventoryService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -24,9 +25,7 @@ class WarehouseController extends Controller
         $shop = $user->shop;
         $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
 
-        $materials = RawMaterial::where('shop_id', $shop->id)
-            ->orderBy('name')
-            ->get();
+        $materials = $this->prioritizedMaterials($shop->id);
 
         $warehouseBalances = $warehouse->balances()
             ->pluck('quantity', 'raw_material_id');
@@ -58,6 +57,72 @@ class WarehouseController extends Controller
             'dispatches',
             'receipts',
         ));
+    }
+
+    public function outlets(Request $request, InventoryService $inventory): View
+    {
+        $user = $request->user();
+        abort_unless($user->shop_id && $user->role !== 'superadmin', 403);
+        $shop = $user->shop;
+        $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
+        $warehouseBalances = $warehouse->balances()->pluck('quantity', 'raw_material_id');
+        $materials = $this->prioritizedMaterials($shop->id);
+
+        $branches = $shop->branches_enabled
+            ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'address', 'is_primary'])
+            : collect();
+
+        $outletTabs = $branches->isNotEmpty()
+            ? $branches->map(function ($branch) use ($inventory, $shop, $materials) {
+                $location = $inventory->location($shop->id, InventoryLocation::Outlet, $branch->id);
+                $balances = $location->balances()->pluck('quantity', 'raw_material_id');
+
+                return [
+                    'id' => (string) $branch->id,
+                    'name' => $branch->name,
+                    'address' => $branch->address ?? '',
+                    'is_primary' => (bool) $branch->is_primary,
+                    'balances' => $materials->mapWithKeys(fn ($m) => [(string) $m->id => (float) ($balances[$m->id] ?? 0)])->all(),
+                ];
+            })->values()
+            : collect([[
+                'id' => 'default',
+                'name' => $shop->name.' (Outlet Utama)',
+                'address' => '',
+                'is_primary' => true,
+                'balances' => $materials->mapWithKeys(function ($m) use ($inventory, $shop) {
+                    $location = $inventory->location($shop->id, InventoryLocation::Outlet);
+                    $qty = $location->balances()->where('raw_material_id', $m->id)->value('quantity') ?? 0;
+
+                    return [(string) $m->id => (float) $qty];
+                })->all(),
+            ]]);
+
+        return view('Admin.Warehouse.outlets', compact(
+            'shop',
+            'materials',
+            'warehouseBalances',
+            'outletTabs',
+        ));
+    }
+
+    /** @return Collection<int, RawMaterial> */
+    private function prioritizedMaterials(int $shopId)
+    {
+        return RawMaterial::where('shop_id', $shopId)
+            ->orderBy('name')
+            ->get()
+            ->sortBy(function (RawMaterial $material): array {
+                $name = mb_strtolower($material->name);
+                $priority = match (true) {
+                    str_contains($name, 'roti') || str_contains($name, 'bun') => 0,
+                    str_contains($name, 'daging') || str_contains($name, 'patty') || str_contains($name, 'beef') => 1,
+                    default => 2,
+                };
+
+                return [$priority, $name];
+            })
+            ->values();
     }
 
     public function dispatch(DispatchWarehouseRequest $request, DispatchWarehouseToOutlet $action): RedirectResponse

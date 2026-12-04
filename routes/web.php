@@ -116,6 +116,7 @@ Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('
 
 Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_inventory'])->prefix('admin/warehouse')->name('admin.warehouse.')->group(function () {
     Route::get('/', [WarehouseController::class, 'index'])->name('index');
+    Route::get('/outlets', [WarehouseController::class, 'outlets'])->name('outlets');
     Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
 });
 
