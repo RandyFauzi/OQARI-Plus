@@ -83,7 +83,12 @@
                 </label>
             @endif
             @error('register_id')
-                <p role="alert" class="mb-3 text-sm text-red-700">{{ $message }}</p>
+                <div role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 space-y-1">
+                    <p>{{ $message }}</p>
+                    <a href="{{ route('admin.register.index') }}" class="inline-block font-semibold text-[#df5826] underline">
+                        Cek / tutup shift di Hitung Uang Kas &rarr;
+                    </a>
+                </div>
             @enderror
             <div class="relative mb-4">
                 <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b8e93] font-semibold text-sm">Rp</span>

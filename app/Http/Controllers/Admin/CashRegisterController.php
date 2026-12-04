@@ -66,7 +66,17 @@ class CashRegisterController extends Controller
                     ? (clone $registers)->findOrFail($request->integer('register_id'))
                     : (clone $registers)->whereDoesntHave('sessions', fn ($scope) => $scope->where('status', 'OPEN'))->orderBy('id')->first();
                 if (! $register || $register->sessions()->where('status', 'OPEN')->exists()) {
-                    throw ValidationException::withMessages(['register_id' => 'Semua terminal yang dipilih sedang digunakan.']);
+                    $openSession = CashRegisterSession::whereIn('cash_register_id', (clone $registers)->pluck('id'))
+                        ->where('status', 'OPEN')
+                        ->with('user:id,name')
+                        ->latest('opened_at')
+                        ->first();
+                    $holder = $openSession?->user?->name;
+                    $message = $holder
+                        ? "Terminal kasir sedang digunakan oleh {$holder}. Tutup shift di menu Hitung Uang Kas terlebih dahulu."
+                        : 'Semua terminal yang dipilih sedang digunakan.';
+
+                    throw ValidationException::withMessages(['register_id' => $message]);
                 }
             } else {
                 $register = CashRegister::firstOrCreate(
