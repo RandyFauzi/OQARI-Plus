@@ -118,6 +118,7 @@ Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_in
     Route::get('/', [WarehouseController::class, 'index'])->name('index');
     Route::get('/outlets', [WarehouseController::class, 'outlets'])->name('outlets');
     Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
+    Route::patch('/transfers/{id}/revise', [WarehouseController::class, 'revise'])->whereNumber('id')->name('transfers.revise');
 });
 
 $operatingRoutes = function (): void {
@@ -249,6 +250,7 @@ $operatingRoutes = function (): void {
         Route::post('/work-orders/{id}/result', [CentralKitchenController::class, 'result'])->whereNumber('id')->middleware('can:manage-production-orders')->name('result');
         Route::post('/work-orders/{id}/post', [CentralKitchenController::class, 'post'])->whereNumber('id')->middleware('can:post-production')->name('post');
         Route::post('/dispatch', [CentralKitchenController::class, 'dispatch'])->middleware('can:dispatch-stock')->name('dispatch');
+        Route::patch('/transfers/{id}/revise', [CentralKitchenController::class, 'revise'])->whereNumber('id')->middleware('can:dispatch-stock')->name('transfers.revise');
     });
 
     Route::middleware(['can:view-purchases', 'schema:purchasing'])->prefix('admin/purchases')->name('admin.purchases.')->group(function () {

@@ -181,6 +181,19 @@ class CentralKitchenController extends Controller
         return redirect()->route('admin.production.index')->with('status', $message);
     }
 
+    public function revise(Request $request, int $id, DispatchWarehouseToOutlet $action): RedirectResponse
+    {
+        $data = $request->validate([
+            'quantity' => ['required', 'numeric', 'decimal:0,6', 'between:0,999999999.999999'],
+            'reason' => ['required', 'string', 'max:250'],
+        ]);
+
+        $transfer = $action->reviseTransfer($request->user(), (int) $request->user()->shop_id, $id, (float) $data['quantity'], $data['reason']);
+
+        return redirect()->route('admin.production.index')
+            ->with('status', "Revisi transfer #{$transfer->id} berhasil disimpan dan tercatat di Log Aktivitas.");
+    }
+
     /** @return list<int> */
     private function producedOutputMaterialIds(int $shopId): array
     {

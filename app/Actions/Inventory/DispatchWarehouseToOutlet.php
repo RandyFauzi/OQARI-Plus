@@ -197,6 +197,108 @@ class DispatchWarehouseToOutlet
         }, 3);
     }
 
+    public function reviseTransfer(User $actor, int $shopId, int $transferId, float $newQuantity, string $reason): StockTransfer
+    {
+        $cleanReason = trim($reason);
+        if ($cleanReason === '') {
+            throw ValidationException::withMessages(['reason' => 'Alasan revisi wajib diisi.']);
+        }
+
+        return DB::transaction(function () use ($actor, $shopId, $transferId, $newQuantity, $cleanReason): StockTransfer {
+            $transfer = StockTransfer::where('shop_id', $shopId)->whereKey($transferId)->lockForUpdate()->firstOrFail();
+            if ($transfer->received_at === null) {
+                throw ValidationException::withMessages(['quantity' => 'Transfer yang belum selesai diterima tidak dapat direvisi dari menu ini.']);
+            }
+
+            $material = RawMaterial::where('shop_id', $shopId)->whereKey($transfer->raw_material_id)->lockForUpdate()->firstOrFail();
+            $fromLocation = InventoryLocation::where('shop_id', $shopId)->whereKey($transfer->from_location_id)->firstOrFail();
+            $toLocation = InventoryLocation::where('shop_id', $shopId)->whereKey($transfer->to_location_id)->firstOrFail();
+
+            $oldQty = round((float) $transfer->sent_quantity, 6);
+            $newQty = round($newQuantity, 6);
+            $delta = round($newQty - $oldQty, 6);
+
+            if ($delta === 0.0) {
+                return $transfer;
+            }
+
+            if ($delta < 0) {
+                $returnQty = abs($delta);
+                $available = $this->inventory->quantity($material, $toLocation);
+                if ($available < $returnQty) {
+                    throw ValidationException::withMessages([
+                        'quantity' => "Stok di {$toLocation->name} tidak cukup untuk dikembalikan ({$this->formatQty($returnQty)} {$material->unit_label}, tersedia {$this->formatQty($available)} {$material->unit_label}).",
+                    ]);
+                }
+
+                $this->inventory->move(
+                    $material,
+                    $toLocation,
+                    -$returnQty,
+                    'adjustment',
+                    'StockTransfer',
+                    $transfer->id,
+                    "Revisi transfer #{$transfer->id}: kembali ke {$fromLocation->name} · {$cleanReason}",
+                    $actor->id,
+                );
+                $this->inventory->move(
+                    $material,
+                    $fromLocation,
+                    $returnQty,
+                    'in',
+                    'StockTransfer',
+                    $transfer->id,
+                    "Revisi transfer #{$transfer->id}: selisih kembali dari {$toLocation->name} · {$cleanReason}",
+                    $actor->id,
+                );
+            } else {
+                $available = $this->inventory->quantity($material, $fromLocation);
+                if ($available < $delta) {
+                    throw ValidationException::withMessages([
+                        'quantity' => "Stok di {$fromLocation->name} tidak cukup untuk tambahan revisi ({$this->formatQty($delta)} {$material->unit_label}, tersedia {$this->formatQty($available)} {$material->unit_label}).",
+                    ]);
+                }
+
+                $this->inventory->move(
+                    $material,
+                    $fromLocation,
+                    -$delta,
+                    'adjustment',
+                    'StockTransfer',
+                    $transfer->id,
+                    "Revisi transfer #{$transfer->id}: tambahan ke {$toLocation->name} · {$cleanReason}",
+                    $actor->id,
+                );
+                $this->inventory->move(
+                    $material,
+                    $toLocation,
+                    $delta,
+                    'in',
+                    'StockTransfer',
+                    $transfer->id,
+                    "Revisi transfer #{$transfer->id}: tambahan masuk dari {$fromLocation->name} · {$cleanReason}",
+                    $actor->id,
+                );
+            }
+
+            $transfer->update([
+                'sent_quantity' => $newQty,
+                'received_quantity' => $newQty,
+            ]);
+
+            ActivityLog::create([
+                'shop_id' => $shopId,
+                'user_id' => $actor->id,
+                'action' => 'stock_transfer.revised',
+                'entity_type' => StockTransfer::class,
+                'entity_id' => $transfer->id,
+                'description' => "Revisi barang keluar #{$transfer->id} ({$material->name}: {$fromLocation->name} -> {$toLocation->name}) dari {$this->formatQty($oldQty)} {$material->unit_label} menjadi {$this->formatQty($newQty)} {$material->unit_label}. Alasan: {$cleanReason}",
+            ]);
+
+            return $transfer->fresh();
+        }, 3);
+    }
+
     private function deterministicLineUuid(string $requestId, int $materialId): string
     {
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(md5($requestId.':'.$materialId), 4));

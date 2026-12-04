@@ -3,7 +3,7 @@
         $materialPayload = $materials->map(function ($m) use ($warehouseBalances) {
             $lower = mb_strtolower($m->name);
             $isPriority = str_contains($lower, 'roti')
-                || str_contains($lower, 'bun')
+                || preg_match('/\bbun\b/i', $lower) === 1
                 || str_contains($lower, 'daging')
                 || str_contains($lower, 'patty')
                 || str_contains($lower, 'beef');

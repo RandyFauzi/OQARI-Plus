@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\InventoryLocation;
 use App\Models\RawMaterial;
 use App\Models\Shop;
+use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\InventoryService;
@@ -162,5 +163,59 @@ class WarehouseDispatchTest extends TestCase
                 ],
             ])
             ->assertSessionHasErrors('items');
+    }
+
+    public function test_warehouse_and_central_kitchen_can_revise_dispatched_quantity_and_record_activity_log(): void
+    {
+        $shop = Shop::factory()->create();
+        $shop->forceFill(['branches_enabled' => true])->save();
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $adminGudang = User::factory()->create(['shop_id' => $shop->id, 'role' => 'warehouse']);
+        $branch = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet Patty', 'slug' => 'outlet-patty', 'is_active' => true]);
+
+        $patty = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'Patty Burger',
+            'unit' => 'pcs',
+            'cost_per_unit' => 5000,
+            'current_stock' => 150,
+            'min_stock' => 10,
+        ]);
+
+        $inventory = app(InventoryService::class);
+        $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
+        $outlet = $inventory->location($shop->id, InventoryLocation::Outlet, $branch->id);
+        $inventory->move($patty, $warehouse, 150, 'in', 'PurchaseOrder', 1, 'PO Awal', $owner->id);
+
+        // Keluarkan 100 patty dari Gudang Utama ke Outlet
+        $this->actingAs($adminGudang)->post(route('admin.warehouse.dispatch'), [
+            'request_id' => (string) Str::uuid(),
+            'branch_id' => $branch->id,
+            'items' => [['raw_material_id' => $patty->id, 'quantity' => 100]],
+        ])->assertRedirect(route('admin.warehouse.index'));
+
+        $transfer = StockTransfer::where('shop_id', $shop->id)->sole();
+        $this->assertSame(50.0, (float) $warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(100.0, (float) $outlet->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+
+        // Revisi menjadi 89 patty (11 dikembalikan ke Gudang Utama)
+        $this->actingAs($adminGudang)->patch(route('admin.warehouse.transfers.revise', $transfer), [
+            'quantity' => 89,
+            'reason' => 'Di outlet hanya terambil 89 pcs',
+        ])->assertRedirect(route('admin.warehouse.index'));
+
+        $transfer->refresh();
+        $this->assertSame(89.0, (float) $transfer->sent_quantity);
+        $this->assertSame(89.0, (float) $transfer->received_quantity);
+        $this->assertSame(61.0, (float) $warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(89.0, (float) $outlet->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+
+        $this->assertDatabaseHas('activity_logs', [
+            'shop_id' => $shop->id,
+            'user_id' => $adminGudang->id,
+            'action' => 'stock_transfer.revised',
+            'entity_type' => StockTransfer::class,
+            'entity_id' => $transfer->id,
+        ]);
     }
 }

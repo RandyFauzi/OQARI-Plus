@@ -353,6 +353,14 @@
             dispatchRows: @js($dispatchInitialRows),
             dispatchClientError: '',
             dispatchSubmitting: false,
+            ckReviseModalOpen: false,
+            ckReviseSubmitting: false,
+            ckReviseData: { id: '', material: '', unit: '', from: '', to: '', old_qty: 0, new_qty: '', reason: '', action: '' },
+            openCkReviseModal(id, material, unit, from, to, oldQty, actionUrl) {
+                this.ckReviseData = { id, material, unit, from, to, old_qty: Number(oldQty || 0), new_qty: String(oldQty ?? ''), reason: '', action: actionUrl };
+                this.ckReviseSubmitting = false;
+                this.ckReviseModalOpen = true;
+            },
 
             // Work Order modal state
             selectedRecipeId: @js((string) old('production_recipe_id', '')),
@@ -1323,6 +1331,9 @@
                                     <th class="px-4 py-3">Bahan Baku</th>
                                     <th class="px-4 py-3 text-right">Jumlah</th>
                                     <th class="px-5 py-3">Dicatat Oleh</th>
+                                    @can('dispatch-stock')
+                                        <th class="px-5 py-3 text-right">Aksi</th>
+                                    @endcan
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-[#f1f3f5]">
@@ -1349,10 +1360,22 @@
                                         <td class="px-5 py-3 text-[12px] text-[#53565a]">
                                             {{ $transfer->sender?->name ?? '-' }}
                                         </td>
+                                        @can('dispatch-stock')
+                                            <td class="px-5 py-3 text-right">
+                                                @if($transfer->received_at)
+                                                    <button type="button"
+                                                            @click="openCkReviseModal('{{ $transfer->id }}', '{{ addslashes($transfer->rawMaterial?->name ?? '-') }}', '{{ addslashes($transfer->rawMaterial?->unit_label ?? '') }}', '{{ addslashes($transfer->fromLocation?->name ?? 'Gudang') }}', '{{ addslashes($transfer->toLocation?->name ?? 'Tujuan') }}', {{ (float) $transfer->sent_quantity }}, '{{ route('admin.production.transfers.revise', $transfer) }}')"
+                                                            class="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#53565a] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
+                                                        <i class="fas fa-pen-to-square text-[10px]" aria-hidden="true"></i>
+                                                        <span>Revisi</span>
+                                                    </button>
+                                                @endif
+                                            </td>
+                                        @endcan
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="5" class="px-5 py-12 text-center text-[#7f837e]">
+                                        <td colspan="6" class="px-5 py-12 text-center text-[#7f837e]">
                                             Belum ada riwayat pengambilan barang dari Gudang Utama atau ke Outlet.
                                         </td>
                                     </tr>
@@ -1642,6 +1665,62 @@
                                         class="inline-flex h-[40px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:opacity-60">
                                     <i class="fas fa-check text-[12px]" aria-hidden="true"></i>
                                     <span x-text="dispatchSubmitting ? 'Menyimpan...' : 'Konfirmasi Pengambilan'"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @endcan
+
+            {{-- POPUP MODAL: REVISI TRANSFER CENTRAL KITCHEN --}}
+            @can('dispatch-stock')
+                <div x-show="ckReviseModalOpen" x-cloak class="fixed inset-0 z-[130] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                    <div class="fixed inset-0 bg-black/50 backdrop-blur-[2px]" @click="ckReviseModalOpen = false"></div>
+                    <div class="relative z-10 w-full max-w-md overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-2xl">
+                        <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                            <div>
+                                <h2 class="text-[16px] font-bold text-[#111827]">Revisi Jumlah Barang</h2>
+                                <p class="mt-0.5 text-[12px] text-[#7f837e]" x-text="ckReviseData.material + ' (' + ckReviseData.from + ' → ' + ckReviseData.to + ')'"></p>
+                            </div>
+                            <button type="button" @click="ckReviseModalOpen = false" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                                <i class="fas fa-times" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <form method="POST" :action="ckReviseData.action" @submit="ckReviseSubmitting = true" class="space-y-4 p-6">
+                            @csrf
+                            @method('PATCH')
+                            <div class="rounded-[10px] border border-[#e9ebf0] bg-[#f8f9fa] px-3.5 py-2.5 text-[12px] text-[#53565a]">
+                                Jumlah tercatat sebelumnya: <strong class="text-[#111827]" x-text="formatDispatchQty(ckReviseData.old_qty) + ' ' + ckReviseData.unit"></strong>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-[12px] font-semibold text-[#111827]">
+                                    Jumlah Aktual <span x-text="'(' + ckReviseData.unit + ')'"></span> <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="number" name="quantity" x-model="ckReviseData.new_qty" min="0" step="0.000001" required
+                                       class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                                <p class="text-[11px]"
+                                   :class="(Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty) < 0 ? 'text-emerald-700' : ((Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty) > 0 ? 'text-amber-700' : 'text-[#7f837e]')"
+                                   x-text="(Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty) < 0
+                                       ? 'Selisih ' + formatDispatchQty(Math.abs(Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty)) + ' ' + ckReviseData.unit + ' akan dikembalikan ke ' + ckReviseData.from + '.'
+                                       : ((Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty) > 0
+                                           ? 'Tambahan ' + formatDispatchQty(Number(ckReviseData.new_qty || 0) - ckReviseData.old_qty) + ' ' + ckReviseData.unit + ' akan dipotong dari ' + ckReviseData.from + '.'
+                                           : 'Tidak ada selisih jumlah.')"></p>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-[12px] font-semibold text-[#111827]">Alasan Revisi (Tercatat di Log Aktivitas) <span class="text-rose-500">*</span></label>
+                                <input type="text" name="reason" x-model="ckReviseData.reason" maxlength="250" required
+                                       placeholder="Contoh: Di tujuan hanya terambil 89, sisanya dikembalikan"
+                                       class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12.5px] text-[#111827] outline-none focus:border-[#df5826]">
+                            </div>
+                            <div class="flex items-center justify-end gap-2.5 pt-2">
+                                <button type="button" @click="ckReviseModalOpen = false"
+                                        class="h-[38px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#111827] hover:bg-gray-50">
+                                    Batal
+                                </button>
+                                <button type="submit" :disabled="ckReviseSubmitting"
+                                        class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white hover:bg-[#c94d00] disabled:opacity-60">
+                                    <i class="fas fa-check text-[11px]" aria-hidden="true"></i>
+                                    <span x-text="ckReviseSubmitting ? 'Menyimpan...' : 'Simpan Revisi'"></span>
                                 </button>
                             </div>
                         </form>

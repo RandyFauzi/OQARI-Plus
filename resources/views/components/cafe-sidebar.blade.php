@@ -163,7 +163,9 @@ if ($member?->role === 'superadmin') {
                     <div class="my-3 border-t border-gray-200" x-show="isMinimized && !mobileNavOpen" aria-hidden="true"></div>
                     @foreach($visibleLinks as [$ability, $label, $icon, $routeName, $svgIcon])
                         @php
-                            $active = request()->routeIs($routeName, str_replace('.index', '.*', $routeName), 'branch.'.$routeName, 'branch.'.str_replace('.index', '.*', $routeName));
+                            $active = $routeName === 'admin.warehouse.index'
+                                ? request()->routeIs('admin.warehouse.index', 'admin.warehouse.dispatch', 'admin.warehouse.transfers.*')
+                                : request()->routeIs($routeName, str_replace('.index', '.*', $routeName), 'branch.'.$routeName, 'branch.'.str_replace('.index', '.*', $routeName));
                             $destination = route($routeName);
                             $ariaLabel = $label === 'Kasir' ? 'POS (Kasir)' : $label;
                         @endphp

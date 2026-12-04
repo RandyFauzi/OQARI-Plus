@@ -115,7 +115,7 @@ class WarehouseController extends Controller
             ->sortBy(function (RawMaterial $material): array {
                 $name = mb_strtolower($material->name);
                 $priority = match (true) {
-                    str_contains($name, 'roti') || str_contains($name, 'bun') => 0,
+                    str_contains($name, 'roti') || preg_match('/\bbun\b/i', $name) === 1 => 0,
                     str_contains($name, 'daging') || str_contains($name, 'patty') || str_contains($name, 'beef') => 1,
                     default => 2,
                 };
@@ -149,5 +149,19 @@ class WarehouseController extends Controller
         return redirect()
             ->route('admin.warehouse.index')
             ->with('status', count($transfers).' barang berhasil dikeluarkan dari Gudang Utama ke '.$targetLabel.'.');
+    }
+
+    public function revise(Request $request, int $id, DispatchWarehouseToOutlet $action): RedirectResponse
+    {
+        abort_unless($request->user()->can('dispatch-stock'), 403);
+        $data = $request->validate([
+            'quantity' => ['required', 'numeric', 'decimal:0,6', 'between:0,999999999.999999'],
+            'reason' => ['required', 'string', 'max:250'],
+        ]);
+
+        $transfer = $action->reviseTransfer($request->user(), (int) $request->user()->shop_id, $id, (float) $data['quantity'], $data['reason']);
+
+        return redirect()->route('admin.warehouse.index')
+            ->with('status', "Revisi barang keluar #{$transfer->id} berhasil disimpan dan tercatat di Log Aktivitas.");
     }
 }

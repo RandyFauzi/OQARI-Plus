@@ -39,6 +39,14 @@
         rows: @js($initialItems),
         clientError: '',
         submitting: false,
+        reviseModalOpen: false,
+        reviseSubmitting: false,
+        reviseData: { id: '', material: '', unit: '', from: '', to: '', old_qty: 0, new_qty: '', reason: '', action: '' },
+        openReviseModal(id, material, unit, from, to, oldQty, actionUrl) {
+            this.reviseData = { id, material, unit, from, to, old_qty: Number(oldQty || 0), new_qty: String(oldQty ?? ''), reason: '', action: actionUrl };
+            this.reviseSubmitting = false;
+            this.reviseModalOpen = true;
+        },
         nextKey() {
             return 'row-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
         },
@@ -283,6 +291,9 @@
                             <th class="px-5 py-3.5">Outlet Tujuan</th>
                             <th class="px-5 py-3.5">Jumlah Keluar</th>
                             <th class="px-5 py-3.5">Petugas</th>
+                            @can('dispatch-stock')
+                                <th class="px-5 py-3.5 text-right">Aksi</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#f1f3f5]">
@@ -300,10 +311,22 @@
                                     -{{ $format($dispatch->sent_quantity) }} {{ $dispatch->rawMaterial?->unit_label }}
                                 </td>
                                 <td class="px-5 py-3.5 text-[12px] text-[#53565a]">{{ $dispatch->sender?->name ?? 'Sistem' }}</td>
+                                @can('dispatch-stock')
+                                    <td class="px-5 py-3.5 text-right">
+                                        @if($dispatch->received_at)
+                                            <button type="button"
+                                                    @click="openReviseModal('{{ $dispatch->id }}', '{{ addslashes($dispatch->rawMaterial?->name ?? '-') }}', '{{ addslashes($dispatch->rawMaterial?->unit_label ?? '') }}', 'Gudang Utama', '{{ addslashes($dispatch->toLocation?->name ?? 'Outlet') }}', {{ (float) $dispatch->sent_quantity }}, '{{ route('admin.warehouse.transfers.revise', $dispatch) }}')"
+                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#53565a] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
+                                                <i class="fas fa-pen-to-square text-[10px]" aria-hidden="true"></i>
+                                                <span>Revisi</span>
+                                            </button>
+                                        @endif
+                                    </td>
+                                @endcan
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-5 py-12 text-center text-[#7f837e]">Belum ada riwayat pengambilan barang ke outlet.</td>
+                                <td colspan="6" class="px-5 py-12 text-center text-[#7f837e]">Belum ada riwayat pengambilan barang ke outlet.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -741,5 +764,61 @@
                 </form>
             </div>
         </div>
+
+        {{-- POPUP MODAL: REVISI BARANG KELUAR --}}
+        @can('dispatch-stock')
+            <div x-show="reviseModalOpen" x-cloak class="fixed inset-0 z-[130] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                <div class="fixed inset-0 bg-black/50 backdrop-blur-[2px]" @click="reviseModalOpen = false"></div>
+                <div class="relative z-10 w-full max-w-md overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-2xl">
+                    <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                        <div>
+                            <h2 class="text-[16px] font-bold text-[#111827]">Revisi Jumlah Barang Keluar</h2>
+                            <p class="mt-0.5 text-[12px] text-[#7f837e]" x-text="reviseData.material + ' (' + reviseData.from + ' → ' + reviseData.to + ')'"></p>
+                        </div>
+                        <button type="button" @click="reviseModalOpen = false" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <form method="POST" :action="reviseData.action" @submit="reviseSubmitting = true" class="space-y-4 p-6">
+                        @csrf
+                        @method('PATCH')
+                        <div class="rounded-[10px] border border-[#e9ebf0] bg-[#f8f9fa] px-3.5 py-2.5 text-[12px] text-[#53565a]">
+                            Jumlah tercatat sebelumnya: <strong class="text-[#111827]" x-text="formatQty(reviseData.old_qty) + ' ' + reviseData.unit"></strong>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block text-[12px] font-semibold text-[#111827]">
+                                Jumlah Aktual Diambil / Diterima <span x-text="'(' + reviseData.unit + ')'"></span> <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="number" name="quantity" x-model="reviseData.new_qty" min="0" step="0.000001" required
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                            <p class="text-[11px]"
+                               :class="(Number(reviseData.new_qty || 0) - reviseData.old_qty) < 0 ? 'text-emerald-700' : ((Number(reviseData.new_qty || 0) - reviseData.old_qty) > 0 ? 'text-amber-700' : 'text-[#7f837e]')"
+                               x-text="(Number(reviseData.new_qty || 0) - reviseData.old_qty) < 0
+                                   ? 'Selisih ' + formatQty(Math.abs(Number(reviseData.new_qty || 0) - reviseData.old_qty)) + ' ' + reviseData.unit + ' akan dikembalikan ke ' + reviseData.from + '.'
+                                   : ((Number(reviseData.new_qty || 0) - reviseData.old_qty) > 0
+                                       ? 'Tambahan ' + formatQty(Number(reviseData.new_qty || 0) - reviseData.old_qty) + ' ' + reviseData.unit + ' akan dipotong dari ' + reviseData.from + '.'
+                                       : 'Tidak ada selisih jumlah.')"></p>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block text-[12px] font-semibold text-[#111827]">Alasan Revisi (Tercatat di Log Aktivitas) <span class="text-rose-500">*</span></label>
+                            <input type="text" name="reason" x-model="reviseData.reason" maxlength="250" required
+                                   placeholder="Contoh: Di outlet hanya terambil 89 pcs, 11 pcs kembali ke gudang"
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12.5px] text-[#111827] outline-none focus:border-[#df5826]">
+                        </div>
+                        <div class="flex items-center justify-end gap-2.5 pt-2">
+                            <button type="button" @click="reviseModalOpen = false"
+                                    class="h-[38px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#111827] hover:bg-gray-50">
+                                Batal
+                            </button>
+                            <button type="submit" :disabled="reviseSubmitting"
+                                    class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white hover:bg-[#c94d00] disabled:opacity-60">
+                                <i class="fas fa-check text-[11px]" aria-hidden="true"></i>
+                                <span x-text="reviseSubmitting ? 'Menyimpan...' : 'Simpan Revisi'"></span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endcan
     </div>
 </x-cafe-operation-page>
