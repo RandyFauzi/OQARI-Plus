@@ -319,7 +319,10 @@
             ])->values();
         @endphp
 
-        <div x-data="{
+        <div data-materials-store-url="{{ route('admin.purchases.materials.store') }}"
+             data-materials-destroy-url="{{ route('admin.purchases.materials.destroy', ['id' => '__ID__']) }}"
+             data-csrf="{{ csrf_token() }}"
+             x-data="{
             activeTab: @js($initialTab),
             poFilterStatus: 'all',
             poSearch: '',
@@ -434,12 +437,12 @@
                 this.materialError = '';
                 this.materialFeedback = '';
                 try {
-                    const res = await fetch(@js(route('admin.purchases.materials.store')), {
+                    const res = await fetch(this.$el.dataset.materialsStoreUrl, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            'X-CSRF-TOKEN': this.$el.dataset.csrf || '',
                         },
                         body: JSON.stringify({
                             name,
@@ -473,12 +476,12 @@
                 this.materialError = '';
                 this.materialFeedback = '';
                 try {
-                    const url = @js(route('admin.purchases.materials.destroy', ['id' => '__ID__'])).replace('__ID__', mat.id);
+                    const url = this.$el.dataset.materialsDestroyUrl.replace('__ID__', mat.id);
                     const res = await fetch(url, {
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            'X-CSRF-TOKEN': this.$el.dataset.csrf || '',
                         },
                     });
                     const data = await res.json();
