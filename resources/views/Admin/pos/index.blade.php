@@ -241,63 +241,22 @@
                         <div @click="goToActiveOrder(order)"
                              class="min-w-[235px] sm:min-w-[270px] max-w-[320px] bg-white border border-[#e5e7eb] hover:border-[#df5826]/60 rounded-[14px] p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-[0px_2px_8px_rgba(0,0,0,0.03)] hover:shadow-md transition-all cursor-pointer group shrink-0 select-none">
                             
-                            {{-- Left: Channel / Order Type Indicator (DO vs DL) matching Pesanan Aktif & Overview --}}
+                            {{-- Left: Channel / Merchant Badge matching Figma (TA, DI, GO, SH, GR) --}}
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="flex flex-col items-center justify-center shrink-0 w-8 select-none">
-                                    <template x-if="isOrderDelivery(order)">
-                                        <div class="flex flex-col items-center justify-center leading-none">
-                                            <i class="fas fa-motorcycle text-[14px] text-[#18181b]"></i>
-                                            <span class="text-[10px] font-bold text-[#18181b] tracking-wider mt-1">DL</span>
-                                        </div>
-                                    </template>
-                                    <template x-if="!isOrderDelivery(order)">
-                                        <div class="flex flex-col items-center justify-center leading-none">
-                                            <i class="fas fa-store text-[13px] text-[#18181b]"></i>
-                                            <span class="text-[10px] font-bold text-[#18181b] tracking-wider mt-1">DO</span>
-                                        </div>
-                                    </template>
-                                </div>
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[11px] font-bold tracking-wide select-none"
+                                     :class="channelMeta(order.order_channel || order.fulfillment_type).iconBg"
+                                     x-text="order.channel_code || channelMeta(order.order_channel || order.fulfillment_type).short"></div>
 
-                                {{-- Center: Customer/Table Name + Type & ID --}}
+                                {{-- Center: Customer/Table Name + Items & ID --}}
                                 <div class="min-w-0">
-                                    <h4 class="text-[13px] sm:text-[13.5px] font-bold text-[#111827] truncate group-hover:text-[#df5826] transition-colors leading-tight" 
+                                    <h4 class="text-[13px] sm:text-[13.5px] font-bold text-[#111827] truncate group-hover:text-[#df5826] transition-colors leading-tight"
                                         x-text="getOrderQueueTitle(order)"></h4>
                                     <div class="flex items-center gap-1.5 text-[11px] text-[#71717a] mt-0.5 leading-tight truncate font-normal">
-                                        <template x-if="isOrderDelivery(order)">
-                                            <span class="inline-flex items-center gap-1">
-                                                <i class="fas fa-location-dot text-[9.5px] text-[#71717a]"></i>
-                                                <span>Delivery</span>
-                                            </span>
-                                        </template>
-                                        <template x-if="!isOrderDelivery(order) && getOrderTableLabel(order) && getOrderQueueTitle(order) !== getOrderTableLabel(order)">
-                                            <span class="inline-flex items-center gap-1">
-                                                <i class="fas fa-chair text-[9.5px] text-[#71717a]"></i>
-                                                <span x-text="getOrderTableLabel(order)"></span>
-                                            </span>
-                                        </template>
-                                        <template x-if="!isOrderDelivery(order) && isOrderTakeaway(order) && getOrderQueueTitle(order) !== 'Takeaway'">
-                                            <span class="inline-flex items-center gap-1">
-                                                <i class="fas fa-shopping-bag text-[9.5px] text-[#71717a]"></i>
-                                                <span>Takeaway</span>
-                                            </span>
-                                        </template>
-
-                                        <span class="text-[#d4d4d8]">•</span>
-
-                                        <template x-if="!order.is_open_bill">
-                                            <span class="inline-flex items-center gap-1 font-medium text-[#71717a]">
-                                                <i class="fas fa-money-bill-wave text-[10px] text-[#10b981]"></i>
-                                                <span>Paid</span>
-                                            </span>
-                                        </template>
-                                        <template x-if="order.is_open_bill">
-                                            <span class="inline-flex items-center gap-1 font-medium text-amber-700">
-                                                <i class="fas fa-receipt text-[10px] text-amber-600"></i>
-                                                <span>Open Bill</span>
-                                            </span>
-                                        </template>
-                                        <span class="text-[#d4d4d8]">•</span>
+                                        <span x-text="(order.items_count || (order.items ? order.items.length : 0)) + ' Items'"></span>
+                                        <span class="text-[#d4d4d8]">·</span>
                                         <span x-text="'#' + order.id"></span>
+                                        <span class="text-[#d4d4d8]">·</span>
+                                        <span x-text="order.is_open_bill ? 'Open Bill' : (order.payment_method || 'PAID')"></span>
                                     </div>
                                 </div>
                             </div>
@@ -618,18 +577,40 @@
                 </div>
             </div>
 
-            {{-- Segmented Control: [ Direct Order ] & [ Delivery ] (Circled in Cyan) --}}
-            <div class="bg-[#f3f4f6] p-[3px] rounded-[10px] grid grid-cols-2 gap-[3px]">
-                <button type="button" @click="switchFulfillment('DINE_IN')"
-                    :class="fulfillmentType !== 'DELIVERY' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-3 rounded-[8px] text-[11.5px] text-center transition cursor-pointer">
-                    Direct Order
+            {{-- Channel & Merchant Tabs (Figma: Dine In | Takeaway | Gojek | Shopee | Grab) --}}
+            <div class="bg-[#f3f4f6] p-[3px] rounded-[10px] grid grid-cols-5 gap-[2px]">
+                <button type="button" @click="setOrderChannel('DINE_IN')"
+                    :class="orderChannel === 'DINE_IN' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
+                    Dine In
                 </button>
-                <button type="button" @click="switchFulfillment('DELIVERY')"
-                    :class="fulfillmentType === 'DELIVERY' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-3 rounded-[8px] text-[11.5px] text-center transition cursor-pointer">
-                    Delivery
+                <button type="button" @click="setOrderChannel('TAKEAWAY')"
+                    :class="orderChannel === 'TAKEAWAY' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
+                    Takeaway
                 </button>
+                <button type="button" @click="setOrderChannel('GOJEK')"
+                    :class="orderChannel === 'GOJEK' ? 'bg-white text-[#00880c] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
+                    Gojek
+                </button>
+                <button type="button" @click="setOrderChannel('SHOPEE')"
+                    :class="orderChannel === 'SHOPEE' ? 'bg-white text-[#ee4d2d] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
+                    Shopee
+                </button>
+                <button type="button" @click="setOrderChannel('GRAB')"
+                    :class="orderChannel === 'GRAB' ? 'bg-white text-[#009e47] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
+                    Grab
+                </button>
+            </div>
+
+            {{-- Optional Merchant Order Reference when Gojek/Shopee/Grab selected --}}
+            <div x-show="['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)" x-cloak>
+                <input type="text" x-model="merchantOrderCode" maxlength="64"
+                       :placeholder="'Kode Order ' + channelMeta(orderChannel).label + ' / Catatan Driver (Opsional)'"
+                       class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1.5 text-[11px] font-medium text-[#111827] placeholder-[#8b8e93] outline-none transition">
             </div>
         </div>
 
@@ -663,7 +644,16 @@
                             
                             {{-- Serving Type Badge --}}
                             <div class="mt-1 flex items-center gap-1.5">
-                                <template x-if="fulfillmentType !== 'DELIVERY' && item.serving_type !== 'DELIVERY'">
+                                <template x-if="['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)">
+                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border text-[10.5px] font-bold"
+                                          :class="channelMeta(orderChannel).badgeClass">
+                                        <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold"
+                                              :class="channelMeta(orderChannel).iconBg"
+                                              x-text="channelMeta(orderChannel).short"></span>
+                                        <span x-text="channelMeta(orderChannel).label"></span>
+                                    </span>
+                                </template>
+                                <template x-if="!['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)">
                                     <button type="button" @click="toggleServingType(idx)"
                                         class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#374151] border border-[#e5e7eb] text-[10.5px] font-medium transition cursor-pointer"
                                         :title="'Klik untuk ubah ke ' + ((item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Dine In' : 'Takeaway')">
@@ -672,12 +662,6 @@
                                         <span x-text="(item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Takeaway' : 'Dine In'"></span>
                                         <i class="fas fa-right-left text-[8px] text-[#8b8e93] opacity-70 ml-0.5"></i>
                                     </button>
-                                </template>
-                                <template x-if="fulfillmentType === 'DELIVERY' || item.serving_type === 'DELIVERY'">
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-sky-50 text-sky-700 border border-sky-200 text-[10.5px] font-bold">
-                                        <i class="fas fa-motorcycle text-[9px]"></i>
-                                        <span>Delivery</span>
-                                    </span>
                                 </template>
                                 <span x-show="item.variant" x-cloak class="text-[10.5px] text-[#53565a] truncate" x-text="'· ' + item.variant"></span>
                             </div>

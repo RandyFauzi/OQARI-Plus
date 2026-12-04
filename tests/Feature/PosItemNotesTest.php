@@ -110,6 +110,45 @@ class PosItemNotesTest extends TestCase
         $this->assertDatabaseCount('order_items', 0);
     }
 
+    public function test_pos_supports_merchant_order_channels_gojek_shopee_grab(): void
+    {
+        [$cashier, $product] = $this->scenario();
+        $this->openRegister($cashier);
+
+        $this->actingAs($cashier)->get(route('admin.pos.index'))
+            ->assertOk()
+            ->assertSee('Gojek')
+            ->assertSee('Shopee')
+            ->assertSee('Grab');
+
+        // Submit Gojek merchant order
+        $gojekPayload = array_merge($this->payment([['id' => $product->id, 'qty' => 2]]), [
+            'order_channel' => 'GOJEK',
+            'merchant_order_code' => 'GF-8812',
+            'fulfillment_type' => 'DELIVERY',
+        ]);
+        $gojekRes = $this->actingAs($cashier)->postJson(route('admin.pos.orders.submit'), $gojekPayload)->assertOk();
+        $this->assertDatabaseHas('orders', [
+            'id' => $gojekRes->json('order_id'),
+            'order_channel' => 'GOJEK',
+            'merchant_order_code' => 'GF-8812',
+            'fulfillment_type' => 'DELIVERY',
+        ]);
+
+        // Hold & recall Shopee merchant order
+        $holdRes = $this->actingAs($cashier)->postJson(route('admin.pos.orders.hold'), [
+            'items' => [['id' => $product->id, 'qty' => 1]],
+            'order_channel' => 'SHOPEE',
+            'merchant_order_code' => 'SF-4421',
+            'fulfillment_type' => 'DELIVERY',
+        ])->assertOk();
+
+        $this->actingAs($cashier)->postJson(route('admin.pos.orders.recall', $holdRes->json('order_id')))
+            ->assertOk()
+            ->assertJsonPath('order.order_channel', 'SHOPEE')
+            ->assertJsonPath('order.merchant_order_code', 'SF-4421');
+    }
+
     public function test_hold_notes_require_authenticated_pos_permission(): void
     {
         $this->postJson(route('admin.pos.orders.hold'), [])->assertUnauthorized();

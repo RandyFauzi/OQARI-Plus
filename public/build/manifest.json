@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-D5tJVBrK.css",
+    "file": "assets/app-CSm_ai57.css",
     "name": "app",
     "names": [
       "app.css"
@@ -15,7 +15,7 @@
     "isEntry": true
   },
   "resources/js/admin/pos-app.js": {
-    "file": "assets/pos-app-CsNpvmL9.js",
+    "file": "assets/pos-app-6fjvNfq0.js",
     "name": "pos-app",
     "src": "resources/js/admin/pos-app.js",
     "isEntry": true

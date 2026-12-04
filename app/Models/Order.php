@@ -12,6 +12,16 @@ class Order extends Model
 
     public const StaticQrisChannel = 'qris_static';
 
+    public const ChannelDineIn = 'DINE_IN';
+
+    public const ChannelTakeaway = 'TAKEAWAY';
+
+    public const ChannelGojek = 'GOJEK';
+
+    public const ChannelShopee = 'SHOPEE';
+
+    public const ChannelGrab = 'GRAB';
+
     protected $fillable = [
         'shop_id',
         'checkout_request_id',
@@ -36,6 +46,8 @@ class Order extends Model
         'order_status',
         'payment_status',
         'fulfillment_type',
+        'order_channel',
+        'merchant_order_code',
         'payment_reference',
         'paid_at',
         'offline_created_at',
@@ -60,6 +72,37 @@ class Order extends Model
         return $this->payment_channel === self::StaticQrisChannel
             && $this->payment_status === 'UNPAID'
             && $this->order_status !== 'CANCELLED';
+    }
+
+    public function resolvedChannel(): string
+    {
+        if (! empty($this->order_channel)) {
+            return strtoupper((string) $this->order_channel);
+        }
+
+        return strtoupper((string) ($this->fulfillment_type ?: self::ChannelDineIn));
+    }
+
+    public function channelLabel(): string
+    {
+        return match ($this->resolvedChannel()) {
+            self::ChannelGojek => 'Gojek',
+            self::ChannelShopee => 'Shopee',
+            self::ChannelGrab => 'Grab',
+            self::ChannelTakeaway => 'Takeaway',
+            default => $this->fulfillment_type === 'DELIVERY' ? 'Delivery' : 'Dine In',
+        };
+    }
+
+    public function channelShortCode(): string
+    {
+        return match ($this->resolvedChannel()) {
+            self::ChannelGojek => 'GO',
+            self::ChannelShopee => 'SH',
+            self::ChannelGrab => 'GR',
+            self::ChannelTakeaway => 'TA',
+            default => $this->fulfillment_type === 'DELIVERY' ? 'DL' : 'DI',
+        };
     }
 
     public function shop()

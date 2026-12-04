@@ -26,6 +26,8 @@ class HoldPosOrderRequest extends FormRequest
             'table' => ['nullable', 'string', 'max:50'],
             'customer_name' => ['nullable', 'string', 'max:100'],
             'fulfillment_type' => ['nullable', 'in:DINE_IN,TAKEAWAY,DELIVERY'],
+            'order_channel' => ['nullable', 'string', 'in:DINE_IN,TAKEAWAY,GOJEK,SHOPEE,GRAB'],
+            'merchant_order_code' => ['nullable', 'string', 'max:64'],
             'recalled_order_id' => ['nullable', 'integer'],
             'append_batch' => ['nullable', 'boolean'],
             'batch_request_id' => ['nullable', 'uuid'],

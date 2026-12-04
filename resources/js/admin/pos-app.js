@@ -10,6 +10,8 @@ export function posApp(customerScreen = null) {
         activeCategory: null,
         search: '',
         fulfillmentType: 'DINE_IN',
+        orderChannel: 'DINE_IN',
+        merchantOrderCode: '',
         customerName: '',
         selectedTable: '',
         heldOrders: (window.POS_INITIAL_DATA?.heldOrders) || [],
@@ -276,6 +278,12 @@ export function posApp(customerScreen = null) {
                 payment_status: o.payment_status || (isOpenBill ? 'UNPAID' : 'PAID'),
                 is_open_bill: isOpenBill,
                 fulfillment_type: o.fulfillment_type || 'DINE_IN',
+                order_channel: (o.order_channel || o.fulfillment_type || 'DINE_IN').toUpperCase(),
+                channel_label: o.channel_label || null,
+                channel_code: o.channel_code || null,
+                merchant_order_code: o.merchant_order_code || null,
+                payment_method: o.payment_method || 'CASH',
+                items_count: Number(o.items_count ?? (Array.isArray(o.items) ? o.items.reduce((s, i) => s + Number(i.qty ?? i.quantity ?? 1), 0) : 0)),
                 time: formattedTime,
                 items: Array.isArray(o.items) ? o.items.map(i => ({
                     name: i.name || i.product_name || i.product?.name || 'Menu',
@@ -541,6 +549,37 @@ export function posApp(customerScreen = null) {
         toggleModifier(mod) {
             const idx = this.modifierModal.selectedModifiers.findIndex(m => m.id === mod.id);
             idx === -1 ? this.modifierModal.selectedModifiers.push(mod) : this.modifierModal.selectedModifiers.splice(idx, 1);
+        },
+        setOrderChannel(channel) {
+            const next = String(channel || 'DINE_IN').toUpperCase();
+            this.orderChannel = next;
+            if (['GOJEK', 'SHOPEE', 'GRAB'].includes(next)) {
+                this.fulfillmentType = 'DELIVERY';
+            } else if (next === 'TAKEAWAY') {
+                this.fulfillmentType = 'TAKEAWAY';
+                this.merchantOrderCode = '';
+            } else {
+                this.fulfillmentType = 'DINE_IN';
+                this.merchantOrderCode = '';
+            }
+            if (this.paymentModal) {
+                this.paymentModal.fulfillment = this.fulfillmentType;
+            }
+            const itemServing = this.fulfillmentType === 'DELIVERY' ? 'DELIVERY' : (next === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
+            this.cart.forEach(item => {
+                item.serving_type = itemServing;
+            });
+        },
+        channelMeta(channel) {
+            const key = String(channel || this.orderChannel || 'DINE_IN').toUpperCase();
+            const map = {
+                GOJEK: { label: 'Gojek', short: 'GO', badgeClass: 'bg-[#ecfdf3] text-[#00880c] border-[#bbf7d0]', iconBg: 'bg-[#00AA13] text-white' },
+                SHOPEE: { label: 'Shopee', short: 'SH', badgeClass: 'bg-[#fff1ed] text-[#ee4d2d] border-[#fed7cc]', iconBg: 'bg-[#EE4D2D] text-white' },
+                GRAB: { label: 'Grab', short: 'GR', badgeClass: 'bg-[#ecfdf5] text-[#009e47] border-[#a7f3d0]', iconBg: 'bg-[#00B14F] text-white' },
+                TAKEAWAY: { label: 'Takeaway', short: 'TA', badgeClass: 'bg-[#f3f4f6] text-[#374151] border-[#e5e7eb]', iconBg: 'bg-[#f3f4f6] text-[#111827] border border-[#e5e7eb]' },
+                DINE_IN: { label: 'Dine In', short: 'DI', badgeClass: 'bg-[#fff6f0] text-[#df5826] border-[#ffd2b8]', iconBg: 'bg-[#fff6f0] text-[#df5826] border border-[#ffd2b8]' },
+            };
+            return map[key] || map.DINE_IN;
         },
         toggleServingType(idx) {
             if (!this.cart[idx] || this.fulfillmentType === 'DELIVERY') return;
@@ -881,6 +920,8 @@ export function posApp(customerScreen = null) {
                 items: this.cartPayload(),
                 table: this.fulfillmentType === 'DINE_IN' ? (this.selectedTable || null) : null,
                 fulfillment_type: this.fulfillmentType || 'DINE_IN',
+                order_channel: this.orderChannel || 'DINE_IN',
+                merchant_order_code: (this.merchantOrderCode || '').trim() || null,
                 customer_name: (this.customerName || '').trim() || null,
                 recalled_order_id: this.recalledOrderId || null,
                 voucher_code: this.discount.code || null,
@@ -974,6 +1015,8 @@ export function posApp(customerScreen = null) {
                     this.customerName = res.order.customer_name || '';
                     this.selectedTable = res.order.table || '';
                     this.fulfillmentType = res.order.fulfillment_type || 'DINE_IN';
+                    this.orderChannel = res.order.order_channel || this.fulfillmentType || 'DINE_IN';
+                    this.merchantOrderCode = res.order.merchant_order_code || '';
                     if (res.order.discount_amount > 0 || res.order.voucher_code) {
                         this.discount = {
                             type: null,
@@ -1072,6 +1115,8 @@ export function posApp(customerScreen = null) {
                 payment_method: this.paymentModal.method,
                 amount_paid: amountPaid,
                 fulfillment_type: this.paymentModal.fulfillment,
+                order_channel: this.orderChannel || 'DINE_IN',
+                merchant_order_code: (this.merchantOrderCode || '').trim() || null,
                 customer_name: (this.customerName || '').trim() || null,
                 table: this.paymentModal.fulfillment === 'DINE_IN' ? (this.selectedTable || null) : null,
                 voucher_code: this.discount.code || null,

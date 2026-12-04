@@ -37,9 +37,16 @@ class CreateOrder
             }
 
             $netSales = $cart['net_sales'] ?? $cart['subtotal'];
+            $schema = app(SchemaCompatibility::class);
+            $orderChannel = strtoupper((string) ($data['order_channel'] ?? ($data['fulfillment_type'] ?? Order::ChannelDineIn)));
+            $fulfillment = $data['fulfillment_type'] ?? (
+                in_array($orderChannel, [Order::ChannelGojek, Order::ChannelShopee, Order::ChannelGrab], true)
+                    ? 'DELIVERY'
+                    : ($orderChannel === Order::ChannelTakeaway ? 'TAKEAWAY' : 'DINE_IN')
+            );
 
             // 3. Create Order header
-            $order = Order::create([
+            $orderAttributes = [
                 'shop_id' => $shop->id,
                 'table_id' => $tableModel?->id,
                 'customer_name' => $data['customer_name'] ?? null,
@@ -56,12 +63,19 @@ class CreateOrder
                 'total_cogs' => $cart['total_cogs'],
                 'order_status' => 'CONFIRMED',
                 'payment_status' => 'UNPAID',
-                'fulfillment_type' => $data['fulfillment_type'] ?? 'DINE_IN',
-            ]);
+                'fulfillment_type' => $fulfillment,
+            ];
+            if ($schema->hasColumn('orders', 'order_channel')) {
+                $orderAttributes['order_channel'] = $orderChannel;
+            }
+            if ($schema->hasColumn('orders', 'merchant_order_code') && ! empty($data['merchant_order_code'])) {
+                $orderAttributes['merchant_order_code'] = trim((string) $data['merchant_order_code']);
+            }
+
+            $order = Order::create($orderAttributes);
 
             // 4. Bulk-insert order items
             $now = now();
-            $schema = app(SchemaCompatibility::class);
             $hasPriceColumn = $schema->hasColumn('order_items', 'price');
             $hasServingTypeColumn = $schema->hasColumn('order_items', 'serving_type');
             $hasBatchNoColumn = $schema->hasColumn('order_items', 'batch_no');

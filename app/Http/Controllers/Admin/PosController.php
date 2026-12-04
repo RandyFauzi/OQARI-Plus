@@ -123,6 +123,12 @@ class PosController extends Controller
                     'payment_status' => $order->payment_status ?? ($isOpenBill ? 'UNPAID' : 'PAID'),
                     'is_open_bill' => $isOpenBill,
                     'fulfillment_type' => $order->fulfillment_type ?? 'DINE_IN',
+                    'order_channel' => $order->resolvedChannel(),
+                    'channel_label' => $order->channelLabel(),
+                    'channel_code' => $order->channelShortCode(),
+                    'merchant_order_code' => $order->merchant_order_code,
+                    'payment_method' => $order->payment_method ?? 'CASH',
+                    'items_count' => (int) $order->items->sum('quantity'),
                     'time' => $order->created_at?->format('H:i') ?? '--:--',
                     'items' => $order->items->map(fn ($item): array => [
                         'name' => $item->product_name,
@@ -660,6 +666,8 @@ class PosController extends Controller
                 'customer_name' => $order->customer_name,
                 'table' => $order->table?->name,
                 'fulfillment_type' => $order->fulfillment_type ?? 'DINE_IN',
+                'order_channel' => $order->resolvedChannel(),
+                'merchant_order_code' => $order->merchant_order_code,
                 'items' => $order->items->map(fn ($i) => [
                     'id' => $i->product_id,
                     'name' => $i->product_name,

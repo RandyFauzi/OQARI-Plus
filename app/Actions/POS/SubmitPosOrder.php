@@ -73,7 +73,7 @@ class SubmitPosOrder
                     $tableId = $tableModel->id;
                 }
 
-                $order->update([
+                $updateData = [
                     'table_id' => $tableId,
                     'customer_name' => $data['customer_name'] ?? $order->customer_name,
                     'subtotal' => $cart['subtotal'],
@@ -86,7 +86,14 @@ class SubmitPosOrder
                     'service_charge_amount' => 0,
                     'order_status' => 'CONFIRMED',
                     'fulfillment_type' => $data['fulfillment_type'] ?? 'DINE_IN',
-                ]);
+                ];
+                if ($this->schema->hasColumn('orders', 'order_channel') && ! empty($data['order_channel'])) {
+                    $updateData['order_channel'] = strtoupper((string) $data['order_channel']);
+                }
+                if ($this->schema->hasColumn('orders', 'merchant_order_code') && array_key_exists('merchant_order_code', $data)) {
+                    $updateData['merchant_order_code'] = filled($data['merchant_order_code']) ? trim((string) $data['merchant_order_code']) : null;
+                }
+                $order->update($updateData);
                 $order->unsetRelation('items');
             } elseif (! $order) {
                 $order = $this->createOrder->execute($shop, $cart, $data);
