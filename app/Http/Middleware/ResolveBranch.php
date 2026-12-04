@@ -34,7 +34,7 @@ class ResolveBranch
         }
 
         if ($slug === null && $user->role === 'warehouse' && $request->routeIs(
-            'admin.purchases.*', 'admin.production.*', 'admin.inventory.*', 'admin.controls.*', 'admin.attendance.*', 'admin.my-schedule',
+            'admin.purchases.*', 'admin.production.*', 'admin.attendance.*', 'admin.my-schedule',
         )) {
             return $next($request);
         }

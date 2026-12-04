@@ -178,11 +178,11 @@
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="space-y-1.5">
                                 <label for="delivery-reference-input" class="block text-[12px] font-semibold text-[#111827]">
-                                    Nomor Surat Jalan <span class="text-rose-500">*</span>
+                                    Nomor Surat Jalan <span class="font-normal text-[#7f837e]">(Opsional)</span>
                                 </label>
                                 <input id="delivery-reference-input" name="delivery_reference" maxlength="120" value="{{ old('delivery_reference') }}"
-                                       placeholder="Contoh: SJ-2026-001"
-                                       class="w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 py-2.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826]" required>
+                                       placeholder="Kosongkan untuk generate otomatis (cth: SJ-2026-001)"
+                                       class="w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 py-2.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826]">
                             </div>
                             <div class="space-y-1.5">
                                 <label for="receipt-notes-input" class="block text-[12px] font-semibold text-[#111827]">
@@ -305,6 +305,7 @@
                 'unit_label' => $m->unit_label ?? $m->unit,
                 'cost_per_unit' => (string) $m->cost_per_unit,
             ])->values();
+            $availableUnits = array_merge(config('inventory.units', []), $shop->custom_units ?? []);
             $pageOrders = $orders->getCollection();
             $activePoCount = $pageOrders->whereIn('status', [\App\Models\PurchaseOrder::Draft, \App\Models\PurchaseOrder::Approved, \App\Models\PurchaseOrder::Partial])->count();
             $draftPoCount = $pageOrders->where('status', \App\Models\PurchaseOrder::Draft)->count();
@@ -324,6 +325,14 @@
             poSearch: '',
             createPoModal: @js($hasPoErrors),
             supplierModal: @js($hasSupplierErrors),
+            materialsModal: false,
+            materialTargetRowIndex: null,
+            materialSearchList: '',
+            newMaterial: { name: '', unit: 'kg', cost_per_unit: '' },
+            materialSubmitting: false,
+            materialDeletingId: null,
+            materialFeedback: '',
+            materialError: '',
             suppliers: @js($supplierPayload),
             materials: @js($materialPayload),
             supplierId: @js((string) old('supplier_id', '')),
@@ -407,6 +416,90 @@
                 this.poClientError = '';
                 this.createPoModal = true;
             },
+            openMaterialsModal(prefillName = '', targetRowIndex = null) {
+                this.materialTargetRowIndex = targetRowIndex;
+                this.newMaterial = { name: (prefillName || '').trim(), unit: this.newMaterial.unit || 'kg', cost_per_unit: '' };
+                this.materialError = '';
+                this.materialFeedback = '';
+                this.materialsModal = true;
+            },
+            async submitNewMaterial() {
+                if (this.materialSubmitting) return;
+                const name = (this.newMaterial.name || '').trim();
+                if (!name) {
+                    this.materialError = 'Nama jenis bahan wajib diisi.';
+                    return;
+                }
+                this.materialSubmitting = true;
+                this.materialError = '';
+                this.materialFeedback = '';
+                try {
+                    const res = await fetch(@js(route('admin.purchases.materials.store')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        },
+                        body: JSON.stringify({
+                            name,
+                            unit: this.newMaterial.unit || 'pcs',
+                            cost_per_unit: this.newMaterial.cost_per_unit === '' ? 0 : this.newMaterial.cost_per_unit,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.materialError = data.errors?.name?.[0] || data.message || 'Gagal menambahkan jenis bahan.';
+                        return;
+                    }
+                    this.materials.push(data.material);
+                    this.materials.sort((a, b) => a.name.localeCompare(b.name));
+                    this.materialFeedback = data.message || 'Jenis bahan ditambahkan.';
+                    this.newMaterial = { name: '', unit: this.newMaterial.unit || 'kg', cost_per_unit: '' };
+                    if (this.materialTargetRowIndex !== null && this.rows[this.materialTargetRowIndex]) {
+                        this.selectMaterial(this.rows[this.materialTargetRowIndex], data.material);
+                        this.materialTargetRowIndex = null;
+                        this.materialsModal = false;
+                    }
+                } catch (e) {
+                    this.materialError = 'Terjadi kesalahan jaringan saat menyimpan jenis bahan.';
+                } finally {
+                    this.materialSubmitting = false;
+                }
+            },
+            async deleteMaterial(mat) {
+                if (this.materialDeletingId) return;
+                this.materialDeletingId = mat.id;
+                this.materialError = '';
+                this.materialFeedback = '';
+                try {
+                    const url = @js(route('admin.purchases.materials.destroy', ['id' => '__ID__'])).replace('__ID__', mat.id);
+                    const res = await fetch(url, {
+                        method: 'DELETE',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        },
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.materialError = data.message || 'Gagal menghapus jenis bahan.';
+                        return;
+                    }
+                    this.materials = this.materials.filter(m => m.id !== mat.id);
+                    this.rows.forEach(r => {
+                        if (r.raw_material_id === mat.id) {
+                            r.raw_material_id = '';
+                            r.unit_cost = '';
+                        }
+                    });
+                    this.materialFeedback = data.message || 'Jenis bahan dihapus.';
+                } catch (e) {
+                    this.materialError = 'Terjadi kesalahan jaringan saat menghapus jenis bahan.';
+                } finally {
+                    this.materialDeletingId = null;
+                }
+            },
             validateAndSubmitPo(event) {
                 if (this.poSubmitting) {
                     event.preventDefault();
@@ -433,7 +526,7 @@
                 const searchOk = !q || searchText.toLowerCase().includes(q);
                 return statusOk && searchOk;
             }
-        }" @keydown.escape.window="createPoModal = false; supplierModal = false; supplierOpen = false">
+        }" @keydown.escape.window="createPoModal = false; supplierModal = false; materialsModal = false; supplierOpen = false">
 
             {{-- Page Header (Menyamai Inventory & Halaman Operasional Lain) --}}
             <div class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -444,6 +537,12 @@
 
                 @can('manage-purchases')
                     <div class="flex flex-wrap items-center gap-2.5">
+                        <button type="button" @click="openMaterialsModal()"
+                                class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:border-[#df5826] hover:bg-[#fff6f0] hover:text-[#df5826]">
+                            <i class="fas fa-boxes-stacked text-[12px] text-[#df5826]" aria-hidden="true"></i>
+                            <span>Kelola Jenis Bahan</span>
+                        </button>
+
                         <button type="button" @click="supplierModal = true"
                                 class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(20,21,20,0.03)] transition hover:bg-gray-50">
                             <i class="fas fa-truck-field text-[12px] text-[#53565a]" aria-hidden="true"></i>
@@ -451,7 +550,6 @@
                         </button>
 
                         <button type="button" @click="openCreatePo()"
-                                @if ($materials->isEmpty() || $suppliers->isEmpty()) title="Tambahkan supplier dan bahan baku terlebih dahulu" @endif
                                 class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#df5826] px-3.5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00]">
                             <svg class="h-4 w-4 text-white" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                 <path fill-rule="evenodd" d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z" clip-rule="evenodd"/>
@@ -985,28 +1083,29 @@
                             </button>
                         </div>
 
-                        @if ($materials->isEmpty() || $suppliers->isEmpty())
-                            <div class="p-6 text-center">
-                                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                                    <i class="fas fa-circle-info text-lg"></i>
-                                </div>
-                                <p class="text-[14px] font-bold text-[#111827]">Data Belum Lengkap</p>
-                                <p class="mt-1 text-[13px] text-[#53565a]">Tambahkan supplier dan bahan baku untuk membuat PO.</p>
-                                <div class="mt-4 flex justify-center gap-2">
-                                    @if ($suppliers->isEmpty())
-                                        <button type="button" @click="createPoModal = false; supplierModal = true"
-                                                class="cursor-pointer rounded-[10px] bg-[#df5826] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#c94d00]">
-                                            Tambah Supplier
-                                        </button>
-                                    @endif
-                                    <button type="button" @click="createPoModal = false"
-                                            class="cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 py-2 text-[12px] font-semibold text-[#111827] hover:bg-gray-50">
-                                        Tutup
-                                    </button>
-                                </div>
+                        <div x-show="suppliers.length === 0 || materials.length === 0" class="p-6 text-center">
+                            <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                                <i class="fas fa-circle-info text-lg"></i>
                             </div>
-                        @else
-                            <form method="POST" action="{{ route('admin.purchases.store') }}" @submit="validateAndSubmitPo($event)" class="flex min-h-0 flex-1 flex-col">
+                            <p class="text-[14px] font-bold text-[#111827]">Data Belum Lengkap</p>
+                            <p class="mt-1 text-[13px] text-[#53565a]">Tambahkan supplier dan jenis bahan baku untuk membuat PO.</p>
+                            <div class="mt-4 flex flex-wrap justify-center gap-2">
+                                <button x-show="suppliers.length === 0" type="button" @click="createPoModal = false; supplierModal = true"
+                                        class="cursor-pointer rounded-[10px] bg-[#df5826] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#c94d00]">
+                                    Tambah Supplier
+                                </button>
+                                <button x-show="materials.length === 0" type="button" @click="openMaterialsModal()"
+                                        class="cursor-pointer rounded-[10px] bg-[#df5826] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#c94d00]">
+                                    Tambah Jenis Bahan
+                                </button>
+                                <button type="button" @click="createPoModal = false"
+                                        class="cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 py-2 text-[12px] font-semibold text-[#111827] hover:bg-gray-50">
+                                    Tutup
+                                </button>
+                            </div>
+                        </div>
+
+                        <form x-show="suppliers.length > 0 && materials.length > 0" method="POST" action="{{ route('admin.purchases.store') }}" @submit="validateAndSubmitPo($event)" class="flex min-h-0 flex-1 flex-col">
                                 @csrf
                                 <input type="hidden" name="request_id" value="{{ old('request_id', (string) \Illuminate\Support\Str::uuid()) }}">
                                 <input type="hidden" name="supplier_id" :value="supplierId">
@@ -1142,6 +1241,13 @@
                                                                     Bahan tidak ditemukan.
                                                                 </div>
                                                             </div>
+                                                            <div class="border-t border-[#f1f3f5] bg-[#f8f9fa] p-1.5">
+                                                                <button type="button" @click="row.open = false; openMaterialsModal(row.search, index)"
+                                                                        class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3 py-2 text-[12px] font-semibold text-[#df5826] transition hover:bg-[#fff6f0]">
+                                                                    <i class="fas fa-plus text-[10px]" aria-hidden="true"></i>
+                                                                    <span x-text="row.search.trim() ? 'Tambah &quot;' + row.search.trim() + '&quot; sebagai jenis bahan baru' : 'Tambah Jenis Bahan Baru'"></span>
+                                                                </button>
+                                                            </div>
                                                         </div>
                                                     </div>
 
@@ -1174,15 +1280,14 @@
                                                 class="h-[38px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#111827] transition hover:bg-gray-50">
                                             Batal
                                         </button>
-                                        <button type="submit" :disabled="poSubmitting"
-                                                class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
-                                            <i class="fas fa-floppy-disk" aria-hidden="true"></i>
-                                            <span x-text="poSubmitting ? 'Menyimpan...' : 'Simpan PO'">Simpan PO</span>
-                                        </button>
-                                    </div>
+                                    <button type="submit" :disabled="poSubmitting"
+                                            class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
+                                        <i class="fas fa-floppy-disk" aria-hidden="true"></i>
+                                        <span x-text="poSubmitting ? 'Menyimpan...' : 'Simpan PO'">Simpan PO</span>
+                                    </button>
                                 </div>
-                            </form>
-                        @endif
+                            </div>
+                        </form>
                     </div>
                 </div>
 
@@ -1236,6 +1341,97 @@
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+
+                {{-- ═══════════════════════════════════════════════════════════ --}}
+                {{-- MODAL: KELOLA JENIS BAHAN (TAMBAH & HAPUS DINAMIS)         --}}
+                {{-- ═══════════════════════════════════════════════════════════ --}}
+                <div x-show="materialsModal" x-cloak
+                     class="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+                     @click.self="materialsModal = false">
+                    <div class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
+                        <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                            <div>
+                                <h2 class="text-[16px] font-bold text-[#111827]">Kelola Jenis Bahan Baku</h2>
+                                <p class="text-[12px] text-[#53565a]">Tambah atau hapus jenis bahan langsung dari halaman PO tanpa memuat ulang halaman.</p>
+                            </div>
+                            <button type="button" @click="materialsModal = false"
+                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#53565a] transition hover:bg-gray-100 hover:text-[#111827]"
+                                    aria-label="Tutup modal Kelola Jenis Bahan">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <div class="flex-1 space-y-4 overflow-y-auto p-6">
+                            <div x-show="materialError" x-cloak class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] font-semibold text-rose-700">
+                                <i class="fas fa-circle-exclamation"></i>
+                                <span x-text="materialError"></span>
+                            </div>
+                            <div x-show="materialFeedback" x-cloak class="flex items-center gap-2 rounded-[10px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12px] font-semibold text-emerald-700">
+                                <i class="fas fa-circle-check"></i>
+                                <span x-text="materialFeedback"></span>
+                            </div>
+
+                            <form @submit.prevent="submitNewMaterial()" class="rounded-[12px] border border-[#e9ebf0] bg-[#f8f9fa] p-4 space-y-3">
+                                <div class="text-[12px] font-bold text-[#111827]">Tambah Jenis Bahan Baru</div>
+                                <div class="grid gap-3 sm:grid-cols-12">
+                                    <div class="sm:col-span-5 space-y-1">
+                                        <label class="block text-[11px] font-semibold text-[#53565a]">Nama Bahan <span class="text-rose-500">*</span></label>
+                                        <input type="text" x-model="newMaterial.name" maxlength="120" placeholder="Contoh: Daging Wagyu"
+                                               class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] text-[#111827] outline-none focus:border-[#df5826]" required>
+                                    </div>
+                                    <div class="sm:col-span-3 space-y-1">
+                                        <label class="block text-[11px] font-semibold text-[#53565a]">Satuan <span class="text-rose-500">*</span></label>
+                                        <select x-model="newMaterial.unit"
+                                                class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] text-[#111827] outline-none focus:border-[#df5826]">
+                                            @foreach ($availableUnits as $unitKey => $unitLabel)
+                                                <option value="{{ $unitKey }}">{{ $unitLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-4 space-y-1">
+                                        <label class="block text-[11px] font-semibold text-[#53565a]">Harga Satuan (Rp)</label>
+                                        <input type="number" x-model="newMaterial.cost_per_unit" min="0" step="0.000001" placeholder="0"
+                                               class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                                    </div>
+                                </div>
+                                <div class="flex justify-end">
+                                    <button type="submit" :disabled="materialSubmitting"
+                                            class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white transition hover:bg-[#c94d00] disabled:opacity-60">
+                                        <i class="fas fa-plus text-[10px]" aria-hidden="true"></i>
+                                        <span x-text="materialSubmitting ? 'Menyimpan...' : 'Simpan Jenis Bahan'">Simpan Jenis Bahan</span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <div class="space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[12px] font-bold text-[#111827]" x-text="'Daftar Jenis Bahan (' + materials.length + ')'"></span>
+                                    <input type="text" x-model="materialSearchList" placeholder="Cari bahan..."
+                                           class="h-[32px] w-44 rounded-[8px] border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 text-[12px] text-[#111827] outline-none focus:border-[#df5826] focus:bg-white">
+                                </div>
+
+                                <div class="max-h-60 divide-y divide-[#f1f3f5] overflow-y-auto rounded-[12px] border border-[#e9ebf0]">
+                                    <template x-for="mat in filteredMaterials(materialSearchList)" :key="mat.id">
+                                        <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12px] hover:bg-[#fafaf9]">
+                                            <div class="min-w-0">
+                                                <div class="font-semibold text-[#111827] truncate" x-text="mat.name"></div>
+                                                <div class="text-[11px] text-[#7f837e]" x-text="mat.unit_label + ' · HPP: ' + formatRupiah(mat.cost_per_unit)"></div>
+                                            </div>
+                                            <button type="button" @click="deleteMaterial(mat)" :disabled="materialDeletingId === mat.id"
+                                                    class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-rose-500 transition hover:bg-rose-50 disabled:opacity-40"
+                                                    title="Hapus jenis bahan">
+                                                <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </template>
+                                    <div x-show="filteredMaterials(materialSearchList).length === 0" class="px-4 py-6 text-center text-[12px] text-[#7f837e]">
+                                        Belum ada jenis bahan yang cocok.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             @endcan

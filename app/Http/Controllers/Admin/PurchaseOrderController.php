@@ -9,9 +9,11 @@ use App\Models\PettyPurchase;
 use App\Models\PurchaseOrder;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PurchaseOrderController extends Controller
@@ -69,6 +71,62 @@ class PurchaseOrderController extends Controller
         return redirect()->route('admin.purchases.index')->with('status', 'Supplier tersimpan.');
     }
 
+    public function storeMaterial(Request $request): JsonResponse
+    {
+        $shop = $request->user()->shop;
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'unit' => ['required', 'string', 'max:30'],
+            'cost_per_unit' => ['nullable', 'numeric', 'decimal:0,6', 'between:0,999999999.999999'],
+            'minimum_stock' => ['nullable', 'numeric', 'decimal:0,6', 'between:0,999999999.999999'],
+        ]);
+
+        $name = trim($data['name']);
+        $exists = RawMaterial::where('shop_id', $shop->id)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'name' => 'Jenis bahan baku dengan nama tersebut sudah ada.',
+            ]);
+        }
+
+        $material = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => $name,
+            'unit' => strtolower(trim($data['unit'])),
+            'current_stock' => 0,
+            'minimum_stock' => $data['minimum_stock'] ?? 0,
+            'cost_per_unit' => $data['cost_per_unit'] ?? 0,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Jenis bahan {$material->name} berhasil ditambahkan.",
+            'material' => [
+                'id' => (string) $material->id,
+                'name' => $material->name,
+                'unit_label' => $material->unit_label,
+                'cost_per_unit' => (string) $material->cost_per_unit,
+            ],
+        ], 201);
+    }
+
+    public function destroyMaterial(Request $request, int $id): JsonResponse
+    {
+        $shopId = $request->user()->shop_id;
+        $material = RawMaterial::where('shop_id', $shopId)->findOrFail($id);
+        $name = $material->name;
+        $material->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => "Jenis bahan {$name} berhasil dihapus.",
+            'id' => (string) $id,
+        ]);
+    }
+
     public function store(Request $request, ManagePurchasing $purchasing): RedirectResponse
     {
         $data = $request->validate([
@@ -97,7 +155,7 @@ class PurchaseOrderController extends Controller
     {
         $data = $request->validate([
             'request_id' => ['required', 'uuid'],
-            'delivery_reference' => ['required', 'string', 'max:120'],
+            'delivery_reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:250'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*' => ['required', 'array:purchase_order_item_id,accepted_quantity,rejected_quantity,rejection_reason'],

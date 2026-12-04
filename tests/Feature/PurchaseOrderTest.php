@@ -137,6 +137,71 @@ class PurchaseOrderTest extends TestCase
         $this->assertDatabaseCount('goods_receipts', 0);
     }
 
+    public function test_delivery_reference_is_optional_and_auto_generated_when_blank(): void
+    {
+        [$owner, $patty] = $this->buyer();
+        $this->actingAs($owner);
+        $po = $this->createPo($owner, $patty);
+        $this->postJson(route('admin.purchases.approve', $po->id))->assertRedirect();
+        $item = $po->items()->sole();
+
+        $requestId = (string) Str::uuid();
+        $this->postJson(route('admin.purchases.receive', $po->id), [
+            'request_id' => $requestId,
+            'delivery_reference' => '',
+            'items' => [$this->line($item->id, 4)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $receipt = $po->receipts()->sole();
+        $this->assertStringStartsWith('SJ-', $receipt->delivery_reference);
+        $this->assertStringEndsWith('-PO'.$po->id.'-001', $receipt->delivery_reference);
+
+        // Idempotent replay with same request_id & blank delivery_reference does not create a duplicate
+        $this->postJson(route('admin.purchases.receive', $po->id), [
+            'request_id' => $requestId,
+            'delivery_reference' => null,
+            'items' => [$this->line($item->id, 4)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('goods_receipts', 1);
+
+        // Second partial receipt with blank delivery_reference increments sequence
+        $this->postJson(route('admin.purchases.receive', $po->id), [
+            'request_id' => (string) Str::uuid(),
+            'items' => [$this->line($item->id, 6)],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('goods_receipts', 2);
+        $latestReceipt = $po->receipts()->latest('id')->first();
+        $this->assertStringEndsWith('-PO'.$po->id.'-002', $latestReceipt->delivery_reference);
+    }
+
+    public function test_purchase_page_can_dynamically_add_and_delete_raw_material_types(): void
+    {
+        [$owner] = $this->buyer();
+        $this->actingAs($owner);
+
+        $created = $this->postJson(route('admin.purchases.materials.store'), [
+            'name' => 'Keju Cheddar Slice',
+            'unit' => 'pack',
+            'cost_per_unit' => 45000,
+        ])->assertCreated()->assertJsonPath('material.name', 'Keju Cheddar Slice');
+
+        $materialId = (int) $created->json('material.id');
+        $this->assertDatabaseHas('raw_materials', ['id' => $materialId, 'shop_id' => $owner->shop_id, 'name' => 'Keju Cheddar Slice']);
+
+        // Duplicate name rejected
+        $this->postJson(route('admin.purchases.materials.store'), [
+            'name' => 'keju cheddar slice',
+            'unit' => 'pack',
+        ])->assertUnprocessable()->assertJsonValidationErrors('name');
+
+        // Delete material dynamically
+        $this->deleteJson(route('admin.purchases.materials.destroy', ['id' => $materialId]))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertSoftDeleted('raw_materials', ['id' => $materialId]);
+    }
+
     /** @return array{User, RawMaterial} */
     private function buyer(): array
     {

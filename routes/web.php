@@ -254,6 +254,8 @@ $operatingRoutes = function (): void {
         Route::get('/', [PurchaseOrderController::class, 'index'])->name('index');
         Route::get('/{id}', [PurchaseOrderController::class, 'show'])->whereNumber('id')->name('show');
         Route::post('/suppliers', [PurchaseOrderController::class, 'addSupplier'])->middleware('can:manage-purchases')->name('suppliers.store');
+        Route::post('/materials', [PurchaseOrderController::class, 'storeMaterial'])->middleware('can:manage-purchases')->name('materials.store');
+        Route::delete('/materials/{id}', [PurchaseOrderController::class, 'destroyMaterial'])->whereNumber('id')->middleware('can:manage-purchases')->name('materials.destroy');
         Route::post('/', [PurchaseOrderController::class, 'store'])->middleware('can:manage-purchases')->name('store');
         Route::post('/{id}/approve', [PurchaseOrderController::class, 'approve'])->whereNumber('id')->middleware('can:approve-purchases')->name('approve');
         Route::post('/{id}/receipts', [PurchaseOrderController::class, 'receive'])->whereNumber('id')->middleware('can:receive-purchases')->name('receive');

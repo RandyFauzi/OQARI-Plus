@@ -145,8 +145,9 @@ class WarehouseDispatchTest extends TestCase
             'role' => 'warehouse',
         ]);
         $this->assertSame('admin.warehouse.index', $adminGudang->homeRoute());
-        $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))->assertOk();
+        $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))->assertOk()->assertDontSee('Bahan & Stok');
         $this->actingAs($adminGudang)->get(route('admin.purchases.index'))->assertOk();
+        $this->actingAs($adminGudang)->get(route('admin.inventory.index'))->assertForbidden();
         $this->actingAs($adminGudang)->get(route('admin.pos.index'))->assertForbidden();
 
         $this->actingAs($owner)
