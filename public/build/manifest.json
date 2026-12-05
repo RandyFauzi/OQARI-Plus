@@ -1,10 +1,10 @@
 {
-  "_order-channels-I7V5dyQI.js": {
-    "file": "assets/order-channels-I7V5dyQI.js",
+  "_order-channels-DKrZ36w3.js": {
+    "file": "assets/order-channels-DKrZ36w3.js",
     "name": "order-channels"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BHxwD2Id.css",
+    "file": "assets/app-B9kG7B-3.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,21 +13,21 @@
     "isEntry": true
   },
   "resources/js/admin/dashboard-app.js": {
-    "file": "assets/dashboard-app-B5IR1sa3.js",
+    "file": "assets/dashboard-app-DtldIp_R.js",
     "name": "dashboard-app",
     "src": "resources/js/admin/dashboard-app.js",
     "isEntry": true,
     "imports": [
-      "_order-channels-I7V5dyQI.js"
+      "_order-channels-DKrZ36w3.js"
     ]
   },
   "resources/js/admin/pos-app.js": {
-    "file": "assets/pos-app-so2CadDy.js",
+    "file": "assets/pos-app-DEK9bCK-.js",
     "name": "pos-app",
     "src": "resources/js/admin/pos-app.js",
     "isEntry": true,
     "imports": [
-      "_order-channels-I7V5dyQI.js"
+      "_order-channels-DKrZ36w3.js"
     ]
   },
   "resources/js/admin/pos-offline.js": {
@@ -37,9 +37,12 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BWbFfLHj.js",
+    "file": "assets/app-ArszB3Ki.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_order-channels-DKrZ36w3.js"
+    ]
   }
 }

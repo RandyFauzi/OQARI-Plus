@@ -21,8 +21,6 @@ export function posApp(customerScreen = null) {
         recalledOrderId: null,
         paymentPending: false,
         staticQrisOrders: [],
-        staticQrisError: '',
-        staticQrisVerifying: null,
         checkoutRequestId: null,
         toast: { show: false, message: '', type: 'success', timeout: null },
 
@@ -237,21 +235,6 @@ export function posApp(customerScreen = null) {
             }
         },
 
-        async verifyStaticQris(order, payment) {
-            if (this.staticQrisVerifying !== null) return;
-            this.staticQrisVerifying = order.id;
-            this.staticQrisError = '';
-            try {
-                await this.post(`/admin/pos/static-qris/${order.id}/confirm`, Object.fromEntries(payment));
-                this.staticQrisOrders = this.staticQrisOrders.filter(candidate => candidate.id !== order.id);
-                this.fetchIncoming();
-            } catch (error) {
-                this.staticQrisError = error.message;
-            } finally {
-                this.staticQrisVerifying = null;
-            }
-        },
-
         normalizeLiveOrder(o) {
             const tableName = o.table && typeof o.table === 'object'
                 ? (o.table.name || '')
@@ -320,9 +303,9 @@ export function posApp(customerScreen = null) {
         },
 
         // ── Queue Formatting Helpers (Figma Frame 1597884462) ──
-        goToActiveOrder(order) {
+        openOrderDetail(order) {
             if (!order || !order.id) return;
-            window.location.href = (window.POS_INITIAL_DATA?.routes?.ordersIndex || '/admin/orders') + '?order=' + order.id;
+            this.$dispatch('open-order-detail', order);
         },
         isOrderDelivery(order) {
             if (!order) return false;

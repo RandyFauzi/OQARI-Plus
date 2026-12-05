@@ -200,6 +200,8 @@ $operatingRoutes = function (): void {
     });
 
     Route::get('/admin/api/orders/live', [LiveOrderManagementController::class, 'getLiveOrders'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::get('/admin/api/orders/{order}/detail', [LiveOrderManagementController::class, 'show'])->whereNumber('order')
+        ->middleware(['can:view-orders', 'schema:orders'])->name('admin.orders.detail');
     Route::post('/admin/api/orders/{order}/status', [LiveOrderManagementController::class, 'updateOrderStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::post('/admin/api/orders/{order}/batch-status', [LiveOrderManagementController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::get('/admin/api/orders/sample/test-print', [LiveOrderManagementController::class, 'testPrint'])->middleware(['can:manage-settings']);

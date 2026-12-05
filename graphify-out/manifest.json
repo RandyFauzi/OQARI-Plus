@@ -1044,9 +1044,9 @@
     "semantic_hash": ""
   },
   "resources/js/app.js": {
-    "mtime": 1796476966.7598107,
-    "seen": 1796477064.3523924,
-    "ast_hash": "f2bac129c36de83b02b80a11289cb41d",
+    "mtime": 1796481968.7099502,
+    "seen": 1796482476.9680865,
+    "ast_hash": "f5d0a7ff5d58498a0182c0dd0b7f0484",
     "semantic_hash": ""
   },
   "resources/js/echo.js": {
@@ -1074,9 +1074,9 @@
     "semantic_hash": ""
   },
   "resources/views/Admin/Dashboard/dashboard.blade.php": {
-    "mtime": 1796302750.2633502,
-    "seen": 1796475516.2126925,
-    "ast_hash": "9508fa1497b3f9482bda92ce65e2cda3",
+    "mtime": 1796482125.527015,
+    "seen": 1796482476.968134,
+    "ast_hash": "d269c20e9b309978ad4e750b05f5ad59",
     "semantic_hash": ""
   },
   "resources/views/Admin/Dashboard/tabs/inventory.blade.php": {
@@ -1164,9 +1164,9 @@
     "semantic_hash": ""
   },
   "resources/views/Admin/pos/index.blade.php": {
-    "mtime": 1796480766.1466718,
-    "seen": 1796480805.6223013,
-    "ast_hash": "cdf56e3ead9d458e3955c5c00739ca7e",
+    "mtime": 1796482286.5967848,
+    "seen": 1796482476.9682248,
+    "ast_hash": "ac6b40cec084937aaee2ec7577e1c19e",
     "semantic_hash": ""
   },
   "resources/views/Admin/reports/index.blade.php": {
@@ -1500,9 +1500,9 @@
     "semantic_hash": ""
   },
   "routes/web.php": {
-    "mtime": 1796478020.2449741,
-    "seen": 1796478122.8108945,
-    "ast_hash": "d1d86d29ee036354a23fd2ccba276b93",
+    "mtime": 1796481968.7079668,
+    "seen": 1796482476.9684086,
+    "ast_hash": "6f3ee66a42c75f3af1772819e99e1b42",
     "semantic_hash": ""
   },
   "tailwind.config.js": {
@@ -2004,8 +2004,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/AttendanceController.php": {
-    "mtime": 1796480649.9701111,
-    "seen": 1796480805.6212559,
+    "mtime": 1796482324.5473952,
+    "seen": 1796482476.967107,
     "ast_hash": "281e52b608aff635cfd23137cbebef88",
     "semantic_hash": ""
   },
@@ -2022,8 +2022,8 @@
     "semantic_hash": ""
   },
   "app/Models/Attendance.php": {
-    "mtime": 1796480649.969119,
-    "seen": 1796480805.6215398,
+    "mtime": 1796482324.545908,
+    "seen": 1796482476.967412,
     "ast_hash": "3b00bb6428c34590dcf864d61d151ab1",
     "semantic_hash": ""
   },
@@ -2238,9 +2238,9 @@
     "semantic_hash": ""
   },
   "tests/Unit/InventoryUnits.test.cjs": {
-    "mtime": 1796480578.4138107,
-    "seen": 1796480805.623151,
-    "ast_hash": "09ce936e436f582376fc1e65206eda1c",
+    "mtime": 1796482286.9142227,
+    "seen": 1796482476.968618,
+    "ast_hash": "58c0cfa58ff1b080f657df1797dba3f0",
     "semantic_hash": ""
   },
   "config/theme.php": {
@@ -2346,14 +2346,14 @@
     "semantic_hash": ""
   },
   "tests/Unit/DashboardAccess.test.cjs": {
-    "mtime": 1796480647.9697597,
-    "seen": 1796480805.6230981,
-    "ast_hash": "eac1fedfaa0244871c3b66a865c396bc",
+    "mtime": 1796482286.6900325,
+    "seen": 1796482476.9686093,
+    "ast_hash": "d42cf3d68ecafc535884fc0b56afdeed",
     "semantic_hash": ""
   },
   "resources/views/components/cafe-sidebar.blade.php": {
-    "mtime": 1796480649.9686222,
-    "seen": 1796480805.6224015,
+    "mtime": 1796482324.5394602,
+    "seen": 1796482476.9682834,
     "ast_hash": "12d368a758d768374b6c7f52fb1b5ee3",
     "semantic_hash": ""
   },
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "tests/Unit/ShiftScheduling.test.cjs": {
-    "mtime": 1796480578.44109,
-    "seen": 1796480805.623169,
-    "ast_hash": "cee7fb69a4b0f20d8d6ce4a59417ae52",
+    "mtime": 1796482287.0327656,
+    "seen": 1796482476.9686346,
+    "ast_hash": "d71d06ad5a5ee8dec1f6553b7d8f9507",
     "semantic_hash": ""
   },
   "public/images/sparta/menu-cloud-upload.svg": {
@@ -3246,8 +3246,8 @@
     "semantic_hash": ""
   },
   "app/Actions/Inventory/ManagePurchasing.php": {
-    "mtime": 1796480649.9706068,
-    "seen": 1796480805.62114,
+    "mtime": 1796482324.5473952,
+    "seen": 1796482476.9669867,
     "ast_hash": "10a96415d1ef606b810d672cfa2fca57",
     "semantic_hash": ""
   },
@@ -3294,8 +3294,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/LocationInventoryController.php": {
-    "mtime": 1796480649.9696145,
-    "seen": 1796480805.6213021,
+    "mtime": 1796482324.5469003,
+    "seen": 1796482476.967157,
     "ast_hash": "39312752269183bd83577d1ae4cd0e9b",
     "semantic_hash": ""
   },
@@ -3546,8 +3546,8 @@
     "semantic_hash": ""
   },
   "tests/Feature/PurchaseOrderTest.php": {
-    "mtime": 1796480649.9681263,
-    "seen": 1796480805.6230373,
+    "mtime": 1796482324.538964,
+    "seen": 1796482476.9685595,
     "ast_hash": "c454b595855907ec54bb28e06015b30a",
     "semantic_hash": ""
   },
@@ -3570,8 +3570,8 @@
     "semantic_hash": ""
   },
   "app/Http/Middleware/ResolveBranch.php": {
-    "mtime": 1796480649.9696145,
-    "seen": 1796480805.6214108,
+    "mtime": 1796482324.546404,
+    "seen": 1796482476.9672737,
     "ast_hash": "01363583f1b95b3363c7c16920943f22",
     "semantic_hash": ""
   },
@@ -4146,9 +4146,9 @@
     "semantic_hash": ""
   },
   "tests/Feature/StaticQrisTest.php": {
-    "mtime": 1795683032.1764112,
-    "seen": 1795683081.487544,
-    "ast_hash": "b47f80c39795d7c10e3c8bc3f1314ef2",
+    "mtime": 1796482286.5997617,
+    "seen": 1796482476.9685907,
+    "ast_hash": "fc6ba9976cb0eef6a86c07ebabea943c",
     "semantic_hash": ""
   },
   "docs/Modul_Arsitektur_dan_Implementasi_MCP_OQARI.pdf": {
@@ -4254,9 +4254,9 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/LiveOrderManagementController.php": {
-    "mtime": 1796318583.7731743,
-    "seen": 1796475516.211018,
-    "ast_hash": "278d393cef6fe4e959f46c66bca91ae9",
+    "mtime": 1796481968.706478,
+    "seen": 1796482476.967155,
+    "ast_hash": "a8d9aa67ddfc806ef54a74e6e9250d5c",
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/MenuCatalogController.php": {
@@ -4350,15 +4350,15 @@
     "semantic_hash": ""
   },
   "resources/js/admin/dashboard-app.js": {
-    "mtime": 1796480513.455676,
-    "seen": 1796480805.622115,
-    "ast_hash": "a2af7196b433c67ecbd2f72f4c1630b3",
+    "mtime": 1796482125.5324717,
+    "seen": 1796482476.968072,
+    "ast_hash": "0535472250872f3f30dfcc3568fe687c",
     "semantic_hash": ""
   },
   "resources/js/admin/pos-app.js": {
-    "mtime": 1796480766.1436956,
-    "seen": 1796480805.6221201,
-    "ast_hash": "c9c7692468e6477b53a1edb8cce2ee13",
+    "mtime": 1796482139.3404944,
+    "seen": 1796482476.9680812,
+    "ast_hash": "dbd58d83178e7f363de4c6aa1ae636cd",
     "semantic_hash": ""
   },
   "resources/js/admin/pos-offline.js": {
@@ -4608,9 +4608,75 @@
     "semantic_hash": ""
   },
   "resources/js/admin/order-channels.js": {
-    "mtime": 1796480312.1093302,
-    "seen": 1796480805.6221175,
-    "ast_hash": "3e44c9e458f6f4f76ab8c34cf3abd97a",
+    "mtime": 1796482286.5799212,
+    "seen": 1796482476.9680748,
+    "ast_hash": "bb0e53627696506a2457c123c4860a66",
+    "semantic_hash": ""
+  },
+  "resources/js/admin/order-detail.js": {
+    "mtime": 1796482286.5972817,
+    "seen": 1796482476.9680786,
+    "ast_hash": "ad23c28bda49e03c62bfe61d027eecc2",
+    "semantic_hash": ""
+  },
+  "resources/views/components/pos-order-detail.blade.php": {
+    "mtime": 1796482050.6370316,
+    "seen": 1796482476.9683108,
+    "ast_hash": "3df8af137feac28c8a12c1a87c12b553",
+    "semantic_hash": ""
+  },
+  "tests/Unit/PosOrderDetail.test.cjs": {
+    "mtime": 1796482313.7753627,
+    "seen": 1796482476.9686284,
+    "ast_hash": "4937d15dcd45b21cc59f10b88bab2fbe",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/order-detail-close.svg": {
+    "mtime": 1796481925.326295,
+    "seen": 1796482476.9688876,
+    "ast_hash": "3832930e55cff721ebf99ee13acceb28",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/order-detail-next.svg": {
+    "mtime": 1796481927.9516006,
+    "seen": 1796482476.9688904,
+    "ast_hash": "a87fd9e67ce291e7d2ec33616eeb9dc2",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/order-detail-print.svg": {
+    "mtime": 1796481927.31127,
+    "seen": 1796482476.9688926,
+    "ast_hash": "34abe7997f7281809213ae08584b0875",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/order-detail-qris.svg": {
+    "mtime": 1796481925.9343858,
+    "seen": 1796482476.9688947,
+    "ast_hash": "897560e4bcb839ff8f74d12ddec58c22",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/order-detail-receipt.svg": {
+    "mtime": 1796481926.615884,
+    "seen": 1796482476.968897,
+    "ast_hash": "a98af77b0096df0fd0646171140716c2",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/pos-merchant-gojek.svg": {
+    "mtime": 1796482230.8149326,
+    "seen": 1796482476.968907,
+    "ast_hash": "62869545d8f71ffecf30ce1ce43a8ed8",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/pos-merchant-grab.svg": {
+    "mtime": 1796482232.6932678,
+    "seen": 1796482476.968909,
+    "ast_hash": "a6f47aa4970b6be3c286899d9fee3862",
+    "semantic_hash": ""
+  },
+  "public/images/sparta/pos-merchant-shopee.svg": {
+    "mtime": 1796482231.7707167,
+    "seen": 1796482476.968911,
+    "ast_hash": "de6c5f544874b6e63eb2bd42d3086196",
     "semantic_hash": ""
   },
   "package-lock.json": {

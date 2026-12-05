@@ -43,6 +43,40 @@ class LiveOrderManagementController extends Controller
         return response()->json($orders);
     }
 
+    public function show(int $order): JsonResponse
+    {
+        $order = Order::where('shop_id', Auth::user()?->shop_id)
+            ->with(['items.product', 'table'])->findOrFail($order);
+
+        return response()->json([
+            'id' => $order->id,
+            'customer_name' => $order->customer_name,
+            'table' => $order->table?->name,
+            'total' => (float) $order->grand_total,
+            'amount_paid' => (float) $order->amount_paid,
+            'order_status' => $order->order_status,
+            'payment_status' => $order->payment_status,
+            'payment_channel' => $order->payment_channel,
+            'payment_method' => $order->payment_method,
+            'paid_at' => $order->paid_at?->toIso8601String(),
+            'created_at' => $order->created_at?->toIso8601String(),
+            'order_channel' => $order->resolvedChannel(),
+            'merchant_order_code' => $order->merchant_order_code,
+            'items' => $order->items->map(fn ($item): array => [
+                'id' => $item->id,
+                'name' => $item->product_name ?: $item->product?->name,
+                'image' => $item->product?->image_url,
+                'variant' => $item->variant_name,
+                'modifiers' => $item->modifiers,
+                'notes' => $item->notes,
+                'quantity' => (int) $item->quantity,
+                'subtotal' => (float) $item->subtotal,
+                'status' => $item->status,
+                'batch_no' => (int) ($item->batch_no ?: 1),
+            ])->values(),
+        ]);
+    }
+
     public function updateOrderStatus(Request $request, int $orderId): JsonResponse
     {
         return DB::transaction(fn (): JsonResponse => $this->setOrderStatus($request, $orderId), 3);
@@ -229,6 +263,7 @@ class LiveOrderManagementController extends Controller
         $validated = $request->validate([
             'batch_no' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'string'],
+            'expected_status' => ['sometimes', 'in:new'],
         ]);
 
         $batchNo = (int) $validated['batch_no'];
@@ -255,6 +290,13 @@ class LiveOrderManagementController extends Controller
 
         $hasStatus = $this->schema->hasColumn('order_items', 'status');
         $hasBatch = $this->schema->hasColumn('order_items', 'batch_no');
+
+        if (isset($validated['expected_status'])) {
+            $batch = $order->items()->when($hasBatch, fn ($items) => $items->where('batch_no', $batchNo));
+            abort_unless($hasStatus && $batch->exists() && ! $batch->where(fn ($items) => $items
+                ->whereNull('status')->orWhere('status', '!=', $validated['expected_status']))->exists(), 409,
+                'Status pesanan berubah. Muat ulang detail sebelum melanjutkan.');
+        }
 
         if ($hasStatus) {
             if (in_array($itemStatus, ['cooking', 'ready', 'completed'], true)) {

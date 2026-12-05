@@ -104,6 +104,14 @@ class StaticQrisTest extends TestCase
         $this->get($trackingUrl)->assertOk()->assertSee($path)->assertDontSee($branch->fresh()->static_qris_path);
 
         $branchRoutes = ['operatingBranch' => $branch->slug, 'order' => $orderId];
+        $detail = route('branch.admin.orders.detail', $branchRoutes);
+        $batchEndpoint = "/cabang/{$branch->slug}/admin/api/orders/{$orderId}/batch-status";
+        $confirmBatch = ['batch_no' => 1, 'status' => 'cooking', 'expected_status' => 'new'];
+        $this->getJson(route('branch.admin.orders.detail', ['operatingBranch' => $otherBranch->slug, 'order' => $orderId]))->assertNotFound();
+        $this->getJson($detail)->assertOk()->assertJsonPath('payment_channel', 'qris_static')
+            ->assertJsonPath('payment_status', 'UNPAID')->assertJsonPath('items.0.quantity', 2)
+            ->assertJsonMissingPath('customer_email');
+        $this->postJson($batchEndpoint, $confirmBatch)->assertUnprocessable();
         $confirm = route('branch.admin.pos.qris.confirm', $branchRoutes);
         $payment = ['reference' => 'QR-123', 'received_amount' => 47000];
         $this->postJson(route('branch.admin.pos.qris.confirm', ['operatingBranch' => $otherBranch->slug, 'order' => $orderId]), $payment)->assertNotFound();
@@ -130,6 +138,10 @@ class StaticQrisTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
         $this->assertEquals(47000, $session->fresh()->total_qris_sales);
         Event::assertDispatchedTimes(OrderCreated::class, 1);
+        $this->getJson($detail)->assertOk()->assertJsonPath('payment_status', 'PAID')->assertJsonPath('amount_paid', 47000);
+        $this->postJson($batchEndpoint, $confirmBatch)->assertOk()->assertJsonPath('batch_status', 'cooking');
+        $this->postJson($batchEndpoint, $confirmBatch)->assertConflict();
+        $this->assertDatabaseHas('order_items', ['order_id' => $orderId, 'status' => 'cooking']);
 
         $secondId = $this->postJson($checkout, [...$payload, 'request_id' => (string) Str::uuid()])->assertOk()->json('order.id');
         $secondConfirm = route('branch.admin.pos.qris.confirm', ['operatingBranch' => $branch->slug, 'order' => $secondId]);

@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { orderDetailDialog } from './admin/order-detail.js';
 import { sidebarScroll } from './sidebar-scroll';
 import './realtime/customer-display';
 
@@ -28,6 +29,7 @@ window.newRequestId = function () {
 
 window.Alpine = Alpine;
 Alpine.data('sidebarScroll', sidebarScroll);
+Alpine.data('orderDetailDialog', orderDetailDialog);
 
 Alpine.start();
 
