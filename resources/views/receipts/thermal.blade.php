@@ -213,6 +213,9 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
         <span>No: {{ $receiptData->orderNumber }}</span>
         <span>{{ $receiptData->date }}</span>
     </div>
+    @if($receiptData->merchantLabel)
+        <div class="font-bold">{{ $receiptData->merchantLabel }}{{ $receiptData->merchantOrderCode ? ' · '.$receiptData->merchantOrderCode : '' }}</div>
+    @endif
 
     <div class="flex-between text-[11px] mb-1">
         <span>Plg: {{ $receiptData->customer['name'] ?? 'Walk-in Customer' }}</span>
@@ -365,7 +368,7 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
     @else
         <div class="flex-between mb-1 text-[11px]">
             <span>Metode Bayar:</span>
-            <span class="font-bold uppercase">{{ $receiptData->paymentMethod ?? 'TUNAI' }}</span>
+            <span class="font-bold uppercase">{{ $receiptData->merchantLabel && $receiptData->paymentMethod === 'OTHER' ? 'Dibayar di aplikasi' : ($receiptData->paymentMethod ?? 'TUNAI') }}</span>
         </div>
 
         @if($receiptData->amountPaid > 0)

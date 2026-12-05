@@ -3,8 +3,10 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
+const { orderChannelMeta } = require('../../resources/js/admin/order-channels.js');
 
 const source = readFileSync(join(__dirname, '../../resources/js/admin/dashboard-app.js'), 'utf8')
+    .replace(/^import .*order-channels\.js.*$/m, '')
     .replace(/^\s*export\s+function\s+createDashboardApp/m, 'function createDashboardApp');
 
 function app() {
@@ -14,6 +16,7 @@ function app() {
         return new Promise(() => {});
     };
     const context = vm.createContext({
+        orderChannelMeta,
         fetch: fakeFetch,
         window: {
             oqariFetch: fakeFetch,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SchemaCompatibility;
 use App\Traits\BelongsToBranch;
 use App\Traits\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
@@ -16,11 +17,17 @@ class Order extends Model
 
     public const ChannelTakeaway = 'TAKEAWAY';
 
+    public const ChannelDelivery = 'DELIVERY';
+
     public const ChannelGojek = 'GOJEK';
 
     public const ChannelShopee = 'SHOPEE';
 
     public const ChannelGrab = 'GRAB';
+
+    public const MerchantChannels = [self::ChannelGojek, self::ChannelShopee, self::ChannelGrab];
+
+    public const PosChannels = [self::ChannelDineIn, self::ChannelTakeaway, self::ChannelDelivery, ...self::MerchantChannels];
 
     protected $fillable = [
         'shop_id',
@@ -92,6 +99,30 @@ class Order extends Model
             self::ChannelTakeaway => 'Takeaway',
             default => $this->fulfillment_type === 'DELIVERY' ? 'Delivery' : 'Dine In',
         };
+    }
+
+    /** @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public function posChannelChanges(array $data, SchemaCompatibility $schema): array
+    {
+        $channel = $data['order_channel'] ?? null;
+        $changes = [];
+        if ($channel && $schema->hasColumn('orders', 'order_channel')) {
+            $changes['order_channel'] = $channel;
+        }
+        if ($schema->hasColumn('orders', 'merchant_order_code')) {
+            if ($channel && ! in_array($channel, self::MerchantChannels, true)) {
+                $changes['merchant_order_code'] = null;
+            } elseif (($channel && $channel !== $this->resolvedChannel()) || array_key_exists('merchant_order_code', $data)) {
+                $changes['merchant_order_code'] = $data['merchant_order_code'] ?? null;
+            }
+        }
+        if ($channel && $channel !== self::ChannelDineIn) {
+            $changes['table_id'] = null;
+        }
+
+        return $changes;
     }
 
     public function channelShortCode(): string

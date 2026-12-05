@@ -60,6 +60,7 @@ class ReceiptService
         $pdfUrl = URL::signedRoute('receipt.pdf', ['order' => $order->id]);
 
         $logoPath = app(MediaService::class)->emailSafeLogoPath($shop->logo_path);
+        $merchant = in_array($order->resolvedChannel(), Order::MerchantChannels, true);
 
         return new ReceiptData(
             shop: $shopData,
@@ -84,7 +85,9 @@ class ReceiptService
             serviceCharge: (float) ($order->service_charge_amount ?? 0),
             cashierName: (auth()->check() ? auth()->user()->name : null),
             receiptSettings: $shop->receipt_settings ?? [],
-            discountReason: $order->voucher_code ? ($order->voucher_code.($order->discount_reason && $order->discount_reason !== $order->voucher_code ? ' ('.$order->discount_reason.')' : '')) : $order->discount_reason
+            discountReason: $order->voucher_code ? ($order->voucher_code.($order->discount_reason && $order->discount_reason !== $order->voucher_code ? ' ('.$order->discount_reason.')' : '')) : $order->discount_reason,
+            merchantLabel: $merchant ? $order->channelLabel() : null,
+            merchantOrderCode: $merchant ? $order->merchant_order_code : null,
         );
     }
 }

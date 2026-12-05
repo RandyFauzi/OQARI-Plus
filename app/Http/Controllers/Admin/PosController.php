@@ -516,6 +516,7 @@ class PosController extends Controller
                     'order_status' => 'HOLD',
                     'payment_status' => 'UNPAID',
                     'fulfillment_type' => $validated['fulfillment_type'] ?? $order->fulfillment_type ?? 'DINE_IN',
+                    ...$order->posChannelChanges($validated, $schema),
                 ]);
 
                 OrderCreated::dispatch($order);

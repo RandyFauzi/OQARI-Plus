@@ -149,6 +149,72 @@ class PosItemNotesTest extends TestCase
             ->assertJsonPath('order.merchant_order_code', 'SF-4421');
     }
 
+    public function test_editing_a_merchant_open_bill_keeps_the_new_channel_and_app_payment_out_of_cash(): void
+    {
+        [$cashier, $product] = $this->scenario();
+        $this->openRegister($cashier);
+        $items = [['id' => $product->id, 'qty' => 1, 'notes' => 'Tanpa es', 'serving_type' => 'DINE_IN']];
+        $this->actingAs($cashier);
+        $orderId = $this->postJson(route('admin.pos.orders.hold'), [
+            'items' => $items, 'table' => 'A1', 'fulfillment_type' => 'DINE_IN',
+        ])->assertOk()->json('order_id');
+
+        $this->postJson(route('admin.pos.orders.hold'), [
+            'recalled_order_id' => $orderId,
+            'items' => $items,
+            'order_channel' => 'GRAB',
+            'merchant_order_code' => 'GR-783',
+            'table' => 'A1',
+            'fulfillment_type' => 'DINE_IN',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderId, 'order_channel' => 'GRAB', 'merchant_order_code' => 'GR-783',
+            'fulfillment_type' => 'DELIVERY', 'table_id' => null,
+        ]);
+        $this->assertDatabaseHas('order_items', ['order_id' => $orderId, 'serving_type' => 'DELIVERY', 'notes' => 'Tanpa es']);
+        $this->postJson(route('admin.pos.orders.recall', $orderId))->assertOk()
+            ->assertJsonPath('order.order_channel', 'GRAB')
+            ->assertJsonPath('order.merchant_order_code', 'GR-783');
+
+        $this->postJson(route('admin.pos.orders.hold'), [
+            'recalled_order_id' => $orderId, 'items' => $items, 'order_channel' => 'SHOPEE',
+        ])->assertOk();
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'order_channel' => 'SHOPEE', 'merchant_order_code' => null]);
+
+        $payment = array_replace($this->payment($items), [
+            'recalled_order_id' => $orderId, 'order_channel' => 'GRAB', 'merchant_order_code' => 'GR-783',
+            'payment_method' => 'OTHER', 'amount_paid' => 30000,
+        ]);
+        $this->postJson(route('admin.pos.orders.submit'), $payment)->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
+        $payment['amount_paid'] = 25000;
+        $this->postJson(route('admin.pos.orders.submit'), $payment)->assertOk()->assertJsonPath('order_id', $orderId);
+        $this->assertDatabaseHas('cash_register_sessions', ['user_id' => $cashier->id, 'total_cash_sales' => 0, 'total_other_sales' => 25000]);
+        $this->get('/admin/api/orders/'.$orderId.'/print?type=kitchen')->assertOk()->assertSee('Grab')->assertSee('GR-783');
+        $this->get('/admin/api/orders/'.$orderId.'/print?type=customer')->assertOk()->assertSee('Dibayar di aplikasi')->assertSee('GR-783');
+    }
+
+    public function test_offline_merchant_payment_keeps_reference_and_replays_without_counting_cash(): void
+    {
+        [$cashier, $product] = $this->scenario();
+        $this->openRegister($cashier);
+        $payload = array_replace($this->payment([['id' => $product->id, 'qty' => 1]]), [
+            'order_channel' => 'SHOPEE',
+            'merchant_order_code' => 'SF-1234',
+            'payment_method' => 'OTHER',
+            'amount_paid' => 25000,
+            'offline_created_at' => now()->toIso8601String(),
+        ]);
+
+        $this->actingAs($cashier);
+        $endpoint = route('admin.pos.orders.sync-offline');
+        $orderId = $this->postJson($endpoint, $payload)->assertOk()->json('order_id');
+        $this->postJson($endpoint, $payload)->assertOk()->assertJsonPath('order_id', $orderId);
+        $this->assertDatabaseHas('orders', ['id' => $orderId, 'order_channel' => 'SHOPEE', 'merchant_order_code' => 'SF-1234', 'fulfillment_type' => 'DELIVERY']);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('cash_register_sessions', ['user_id' => $cashier->id, 'total_cash_sales' => 0, 'total_other_sales' => 25000]);
+    }
+
     public function test_hold_notes_require_authenticated_pos_permission(): void
     {
         $this->postJson(route('admin.pos.orders.hold'), [])->assertUnauthorized();

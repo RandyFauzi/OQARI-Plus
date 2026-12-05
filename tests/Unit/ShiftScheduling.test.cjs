@@ -3,12 +3,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { orderChannelMeta } = require('../../resources/js/admin/order-channels.js');
 
 const source = fs.readFileSync(path.join(__dirname, '../../resources/js/admin/dashboard-app.js'), 'utf8')
+    .replace(/^import .*order-channels\.js.*$/m, '')
     .replace(/^\s*export\s+function\s+createDashboardApp/m, 'function createDashboardApp');
 
 function app(fetchImpl) {
     const context = vm.createContext({
+        orderChannelMeta,
         fetch: fetchImpl,
         window: {
             oqariFetch: fetchImpl,

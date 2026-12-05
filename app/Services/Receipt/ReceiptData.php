@@ -27,7 +27,9 @@ class ReceiptData
         public float $serviceCharge = 0,
         public ?string $cashierName = null,
         public array $receiptSettings = [],
-        public ?string $discountReason = null
+        public ?string $discountReason = null,
+        public ?string $merchantLabel = null,
+        public ?string $merchantOrderCode = null,
     ) {}
 
     public function toArray(): array

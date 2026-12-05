@@ -1,3 +1,5 @@
+import { orderChannelMeta } from './order-channels.js';
+
 const getCsrfToken = () =>
     (typeof document !== 'undefined'
         ? document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -131,6 +133,7 @@ const getCsrfToken = () =>
                 activeOrderFilter: 'all',
                 subOrderStatusFilter: 'all',
                 orderFulfillmentFilter: 'all',
+                orderChannelMeta,
                 searchQuery: '',
                 newMenu: { id: null, name: '', price: '', desc: '', categoryId: '', imagePreview: null, cogs: 0, recipes: [] },
                 
@@ -1843,6 +1846,9 @@ const getCsrfToken = () =>
                     if (this.orderFulfillmentFilter && this.orderFulfillmentFilter !== 'all') {
                         const targetFulfillment = this.orderFulfillmentFilter.toUpperCase();
                         filtered = filtered.filter(o => {
+                            if (this.orderChannelMeta(targetFulfillment).merchant) {
+                                return o.order_channel === targetFulfillment;
+                            }
                             const fType = (o.fulfillment_type || (o.type === 'Dine In' ? 'DINE_IN' : (o.type === 'Takeaway' ? 'TAKEAWAY' : 'DELIVERY'))).toUpperCase();
                             return fType === targetFulfillment;
                         });
@@ -1854,6 +1860,8 @@ const getCsrfToken = () =>
                         filtered = filtered.filter(o => 
                             (o.customer || '').toLowerCase().includes(q) || 
                             (o.raw_customer_name || '').toLowerCase().includes(q) ||
+                            (o.merchant_order_code || '').toLowerCase().includes(q) ||
+                            (o.order_channel && this.orderChannelMeta(o.order_channel).label.toLowerCase().includes(q)) ||
                             (o.id || '').toString().includes(q) ||
                             (o.table && o.table.toLowerCase().includes(q))
                         );
@@ -3370,6 +3378,8 @@ if (res.ok) {
                             raw_table: o.table ? o.table.name : '',
                             type: o.fulfillment_type === 'DINE_IN' ? 'Dine In' : (o.fulfillment_type === 'TAKEAWAY' ? 'Takeaway' : 'Delivery'),
                             fulfillment_type: o.fulfillment_type || 'DINE_IN',
+                            order_channel: (o.order_channel || o.fulfillment_type || 'DINE_IN').toUpperCase(),
+                            merchant_order_code: o.merchant_order_code || null,
                             status: o.order_status || o.status,
                             order_status: o.order_status || o.status,
                             payment_status: o.payment_status || 'UNPAID',

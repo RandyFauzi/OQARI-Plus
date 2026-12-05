@@ -2,13 +2,52 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Order;
+use App\Services\SchemaCompatibility;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class HoldPosOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
         return $this->user()?->can('access-pos') ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $channel = $this->input('order_channel');
+        if (! in_array($channel, Order::PosChannels, true)) {
+            return;
+        }
+
+        if (! in_array($channel, Order::MerchantChannels, true)) {
+            $fulfillment = $this->input('fulfillment_type') ?? $channel;
+            $this->merge(['fulfillment_type' => $fulfillment, 'order_channel' => $fulfillment, 'merchant_order_code' => null]);
+            if ($fulfillment !== Order::ChannelDineIn) {
+                $this->merge(['table' => null]);
+            }
+
+            return;
+        }
+
+        $this->merge(['fulfillment_type' => Order::ChannelDelivery, 'table' => null]);
+        $items = $this->input('items');
+        if (is_array($items)) {
+            $this->merge(['items' => array_map(
+                fn (mixed $item): mixed => is_array($item) ? [...$item, 'serving_type' => Order::ChannelDelivery] : $item,
+                $items,
+            )]);
+        }
+    }
+
+    protected function passedValidation(): void
+    {
+        if (in_array($this->input('order_channel'), Order::MerchantChannels, true)) {
+            $schema = app(SchemaCompatibility::class);
+            abort_unless($schema->hasColumn('orders', 'order_channel') && $schema->hasColumn('orders', 'merchant_order_code'),
+                503, 'Database perlu diperbarui sebelum pesanan merchant dapat dicatat.');
+        }
     }
 
     /** @return array<string, array<int, mixed>> */
@@ -26,7 +65,7 @@ class HoldPosOrderRequest extends FormRequest
             'table' => ['nullable', 'string', 'max:50'],
             'customer_name' => ['nullable', 'string', 'max:100'],
             'fulfillment_type' => ['nullable', 'in:DINE_IN,TAKEAWAY,DELIVERY'],
-            'order_channel' => ['nullable', 'string', 'in:DINE_IN,TAKEAWAY,GOJEK,SHOPEE,GRAB'],
+            'order_channel' => ['nullable', 'string', Rule::in(Order::PosChannels)],
             'merchant_order_code' => ['nullable', 'string', 'max:64'],
             'recalled_order_id' => ['nullable', 'integer'],
             'append_batch' => ['nullable', 'boolean'],

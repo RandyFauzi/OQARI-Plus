@@ -3,13 +3,17 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
+const { orderChannels, orderChannelMeta } = require('../../resources/js/admin/order-channels.js');
 
 const source = readFileSync(join(__dirname, '../../resources/js/admin/pos-app.js'), 'utf8')
+    .replace(/^import .*order-channels\.js.*$/m, '')
     .replace(/^export\s+function\s+posApp/m, 'function posApp');
 
 function app() {
     const context = vm.createContext({
-        window: { POS_INITIAL_DATA: {} },
+        window: { POS_INITIAL_DATA: { canManagePayments: true } },
+        orderChannels,
+        orderChannelMeta,
         document: {
             getElementById: () => ({ focus() {} }),
             querySelector: () => null,
@@ -74,4 +78,38 @@ test('payload trims notes and clearing a note sends null', () => {
     assert.equal(state.cartPayload()[0].notes, 'Panas\nTanpa gula');
     state.cart[0].notes = '   ';
     assert.equal(state.cartPayload()[0].notes, null);
+});
+
+test('changing merchant clears the previous reference and locks items to delivery', () => {
+    const state = app();
+    state.handleProductClick(product);
+    state.selectedTable = 'A1';
+    state.setOrderChannel('GOJEK');
+    state.merchantOrderCode = 'GF-123';
+    state.setOrderChannel('GOJEK');
+    assert.equal(state.merchantOrderCode, 'GF-123');
+    assert.equal(state.selectedTable, '');
+    state.setOrderChannel('SHOPEE');
+    assert.equal(state.merchantOrderCode, '');
+    assert.equal(state.cartPayload()[0].serving_type, 'DELIVERY');
+    state.merchantOrderCode = 'SF-345';
+    state.clearCart();
+    assert.equal(state.orderChannel, 'DINE_IN');
+    assert.equal(state.fulfillmentType, 'DINE_IN');
+    assert.equal(state.merchantOrderCode, '');
+});
+
+test('merchant checkout waits for an explicit payment choice and direct orders cannot select app payment', () => {
+    const state = app();
+    state.handleProductClick(product);
+    state.setOrderChannel('GRAB');
+    state.openPayment();
+    assert.equal(state.canPay(), false);
+    state.paymentModal.method = 'OTHER';
+    assert.equal(state.canPay(), true);
+    state.setOrderChannel('TAKEAWAY');
+    assert.equal(state.canPay(), false);
+    state.openPayment();
+    assert.equal(state.paymentModal.method, 'CASH');
+    assert.equal(state.canPay(), true);
 });

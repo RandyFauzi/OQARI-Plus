@@ -138,7 +138,7 @@
                 <!-- Search Input -->
                 <div class="w-full sm:w-64 bg-white border border-[#e4e4e7] rounded-[9px] px-3 py-1.5 flex items-center gap-2 focus-within:border-[#df5826] transition">
                     <i class="fas fa-search text-xs text-[#71717a]"></i>
-                    <input type="text" x-model="searchQuery" placeholder="Cari nama pelanggan, meja, atau #ID..."
+                    <input type="search" x-model="searchQuery" aria-label="Cari pesanan" placeholder="Cari pelanggan, meja, atau kode..."
                         class="w-full bg-transparent border-none outline-none text-[12px] text-[#1e211f] placeholder-[#8b8e93] p-0 focus:ring-0">
                 </div>
 
@@ -150,7 +150,10 @@
                              { value: 'all', label: 'Tipe Pesanan', icon: 'fa-sliders-h' },
                              { value: 'DINE_IN', label: 'Dine In', icon: 'fa-utensils' },
                              { value: 'TAKEAWAY', label: 'Takeaway', icon: 'fa-shopping-bag' },
-                             { value: 'DELIVERY', label: 'Delivery', icon: 'fa-motorcycle' }
+                             { value: 'DELIVERY', label: 'Semua Delivery', icon: 'fa-motorcycle' },
+                             { value: 'GOJEK', label: 'Gojek', icon: 'fa-motorcycle' },
+                             { value: 'SHOPEE', label: 'Shopee', icon: 'fa-motorcycle' },
+                             { value: 'GRAB', label: 'Grab', icon: 'fa-motorcycle' }
                          ],
                          get currentLabel() {
                              const found = this.options.find(o => o.value === orderFulfillmentFilter);
@@ -268,13 +271,14 @@
                             </div>
                             
                             <!-- Subtitle: Location / Channel · Status · #ID -->
-                            <div class="flex items-center gap-1.5 text-[11px] text-[#71717a] mt-0.5 truncate font-normal">
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-normal text-[#71717a]">
                                 <template x-if="order.fulfillment_type === 'DELIVERY' || order.type === 'Delivery'">
                                     <span class="inline-flex items-center gap-1">
                                         <i class="fas fa-location-dot text-[10px] text-[#71717a]"></i>
-                                        <span>Delivery</span>
+                                        <span x-text="orderChannelMeta(order.order_channel).merchant ? orderChannelMeta(order.order_channel).label : 'Delivery'"></span>
                                     </span>
                                 </template>
+                                <span x-show="order.merchant_order_code && orderChannelMeta(order.order_channel).merchant" class="max-w-full break-all font-semibold" x-text="order.merchant_order_code"></span>
                                 <template x-if="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery' && order.table && order.table !== 'TA' && order.table !== '-'">
                                     <span class="inline-flex items-center gap-1">
                                         <i class="fas fa-chair text-[10px] text-[#71717a]"></i>

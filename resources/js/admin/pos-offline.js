@@ -275,7 +275,7 @@ export function buildOfflineReceiptHtml(receipt, shopInfo = {}, type = 'customer
         <div class="line"><span>Subtotal</span><span>${formatRp(receipt.subtotal)}</span></div>
         ${Number(receipt.discount_amount || 0) > 0 ? `<div class="line"><span>Diskon</span><span>-${formatRp(receipt.discount_amount)}</span></div>` : ''}
         <div class="line total"><span>TOTAL</span><span>${formatRp(receipt.grand_total)}</span></div>
-        <div class="line"><span>Bayar (${escapeHtml(receipt.payment_method || 'CASH')})</span><span>${formatRp(receipt.amount_paid)}</span></div>
+        <div class="line"><span>Bayar (${escapeHtml(receipt.payment_label || receipt.payment_method || 'CASH')})</span><span>${formatRp(receipt.amount_paid)}</span></div>
         <div class="line"><span>Kembali</span><span>${formatRp(receipt.change)}</span></div>
     `;
 
@@ -301,6 +301,7 @@ export function buildOfflineReceiptHtml(receipt, shopInfo = {}, type = 'customer
         <div>No: <strong>${escapeHtml(receipt.local_receipt_no || 'OFFLINE')}</strong></div>
         <div>Tgl: ${escapeHtml(dateStr)}</div>
         ${receipt.customer_name ? `<div>Pelanggan: ${escapeHtml(receipt.customer_name)}</div>` : ''}
+        ${receipt.merchant_label ? `<div>Kanal: ${escapeHtml(receipt.merchant_label)}${receipt.merchant_order_code ? ` · ${escapeHtml(receipt.merchant_order_code)}` : ''}</div>` : ''}
         ${receipt.table ? `<div>Meja: ${escapeHtml(receipt.table)}</div>` : ''}
         <hr>
         ${rowsHtml}

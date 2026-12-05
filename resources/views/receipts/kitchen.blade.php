@@ -253,6 +253,9 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
         <span>No: {{ $receiptData->orderNumber }}</span>
         <span>{{ $receiptData->date }}</span>
     </div>
+    @if($receiptData->merchantLabel)
+        <div class="font-bold">{{ $receiptData->merchantLabel }}{{ $receiptData->merchantOrderCode ? ' · '.$receiptData->merchantOrderCode : '' }}</div>
+    @endif
 
     <div class="flex-between mb-1 text-[10.5px]">
         <span>Plg: {{ $receiptData->customer['name'] ?? 'Walk-in' }}</span>

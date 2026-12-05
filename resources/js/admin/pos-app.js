@@ -1,3 +1,5 @@
+import { orderChannels, orderChannelMeta } from './order-channels.js';
+
 export function posApp(customerScreen = null) {
     return {
         ...(customerScreen && window.posCustomerBridge(customerScreen)),
@@ -29,16 +31,10 @@ export function posApp(customerScreen = null) {
             show: false, product: null, selectedVariant: null, selectedVariantId: null,
             selectedModifiers: [], qty: 1, notes: ''
         },
-        paymentModal: { show: false, method: 'CASH', amountPaid: '', fulfillment: 'DINE_IN' },
+        paymentModal: { show: false, method: 'CASH', amountPaid: '' },
         successScreen: { show: false, total: 0, change: 0, orderId: null },
         openBillConfirmModal: { show: false },
         openBillSuccessModal: { show: false, orderId: null, table: '', total: 0, updated: false },
-        deliveryConfirmModal: {
-            show: false,
-            targetType: 'DELIVERY',
-            title: 'Ubah ke Pesanan Delivery?',
-            message: 'Semua item menu di keranjang akan diubah menjadi tipe Delivery. Lanjutkan?'
-        },
         tableSetupModal: { show: false, name: '', loading: false },
 
         quickCash: [10000, 20000, 50000, 100000],
@@ -84,7 +80,13 @@ export function posApp(customerScreen = null) {
         lastKnownOrderIds: [],
 
         tablesCount: window.POS_INITIAL_DATA?.tablesCount || 0,
+        canManagePayments: window.POS_INITIAL_DATA?.canManagePayments === true,
         salesModes: window.POS_INITIAL_DATA?.salesModes ?? ['DINE_IN', 'TAKEAWAY', 'DELIVERY'],
+        paymentOptions: [
+            { value: 'CASH', label: 'Tunai', icon: 'fa-money-bill-wave' },
+            { value: 'QRIS', label: 'QRIS', icon: 'fa-qrcode' },
+            { value: 'CARD', label: 'Kartu', icon: 'fa-credit-card' },
+        ],
 
         // Offline Mode State
         isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
@@ -359,6 +361,8 @@ export function posApp(customerScreen = null) {
             if (!order) return 'Pelanggan';
             const cust = String(order.customer_name || '').trim();
             const isGenericCust = !cust || cust.toLowerCase() === 'walk-in customer' || cust.toLowerCase() === 'pelanggan';
+            const source = this.channelMeta(order.order_channel || order.fulfillment_type);
+            if (source.merchant) return isGenericCust ? source.label : cust;
 
             const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
             const fType = String(order.fulfillment_type || '').toUpperCase();
@@ -551,88 +555,33 @@ export function posApp(customerScreen = null) {
             idx === -1 ? this.modifierModal.selectedModifiers.push(mod) : this.modifierModal.selectedModifiers.splice(idx, 1);
         },
         setOrderChannel(channel) {
-            const next = String(channel || 'DINE_IN').toUpperCase();
+            const next = String(channel).toUpperCase();
+            if (!Object.hasOwn(orderChannels, next) || this.orderChannel === next) return;
+
             this.orderChannel = next;
-            if (['GOJEK', 'SHOPEE', 'GRAB'].includes(next)) {
-                this.fulfillmentType = 'DELIVERY';
-            } else if (next === 'TAKEAWAY') {
-                this.fulfillmentType = 'TAKEAWAY';
-                this.merchantOrderCode = '';
-            } else {
-                this.fulfillmentType = 'DINE_IN';
-                this.merchantOrderCode = '';
+            this.fulfillmentType = this.channelMeta(next).fulfillment;
+            this.merchantOrderCode = '';
+            if (this.fulfillmentType !== 'DINE_IN') {
+                this.selectedTable = '';
             }
-            if (this.paymentModal) {
-                this.paymentModal.fulfillment = this.fulfillmentType;
-            }
-            const itemServing = this.fulfillmentType === 'DELIVERY' ? 'DELIVERY' : (next === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN');
             this.cart.forEach(item => {
-                item.serving_type = itemServing;
+                item.serving_type = this.fulfillmentType;
             });
         },
         channelMeta(channel) {
-            const key = String(channel || this.orderChannel || 'DINE_IN').toUpperCase();
-            const map = {
-                GOJEK: { label: 'Gojek', short: 'GO', badgeClass: 'bg-[#ecfdf3] text-[#00880c] border-[#bbf7d0]', iconBg: 'bg-[#00AA13] text-white' },
-                SHOPEE: { label: 'Shopee', short: 'SH', badgeClass: 'bg-[#fff1ed] text-[#ee4d2d] border-[#fed7cc]', iconBg: 'bg-[#EE4D2D] text-white' },
-                GRAB: { label: 'Grab', short: 'GR', badgeClass: 'bg-[#ecfdf5] text-[#009e47] border-[#a7f3d0]', iconBg: 'bg-[#00B14F] text-white' },
-                TAKEAWAY: { label: 'Takeaway', short: 'TA', badgeClass: 'bg-[#f3f4f6] text-[#374151] border-[#e5e7eb]', iconBg: 'bg-[#f3f4f6] text-[#111827] border border-[#e5e7eb]' },
-                DINE_IN: { label: 'Dine In', short: 'DI', badgeClass: 'bg-[#fff6f0] text-[#df5826] border-[#ffd2b8]', iconBg: 'bg-[#fff6f0] text-[#df5826] border border-[#ffd2b8]' },
-            };
-            return map[key] || map.DINE_IN;
+            return orderChannelMeta(channel || this.orderChannel);
+        },
+        get isMerchantOrder() {
+            return this.channelMeta().merchant === true;
+        },
+        get visiblePaymentOptions() {
+            return this.isMerchantOrder
+                ? [...this.paymentOptions, { value: 'OTHER', label: 'Dibayar di aplikasi', icon: 'fa-mobile-screen-button' }]
+                : this.paymentOptions;
         },
         toggleServingType(idx) {
             if (!this.cart[idx] || this.fulfillmentType === 'DELIVERY') return;
             this.cart[idx].serving_type = (this.cart[idx].serving_type === 'TAKEAWAY') ? 'DINE_IN' : 'TAKEAWAY';
-        },
-
-        switchFulfillment(type) {
-            if (this.fulfillmentType === type) return;
-
-            if (type === 'DELIVERY') {
-                const hasNonDelivery = this.cart.some(item => (item.serving_type || 'DINE_IN') !== 'DELIVERY');
-                if (this.cart.length > 0 && hasNonDelivery) {
-                    this.deliveryConfirmModal = {
-                        show: true,
-                        targetType: 'DELIVERY',
-                        title: 'Ubah ke Pesanan Delivery?',
-                        message: 'Semua item menu di keranjang (' + this.cart.length + ' item) akan otomatis diubah menjadi tipe Delivery. Lanjutkan?'
-                    };
-                    return;
-                }
-                this.fulfillmentType = 'DELIVERY';
-                if (this.paymentModal) this.paymentModal.fulfillment = 'DELIVERY';
-                return;
-            }
-
-            if (type === 'DINE_IN') {
-                const hasDelivery = this.cart.some(item => item.serving_type === 'DELIVERY');
-                if (this.cart.length > 0 && hasDelivery) {
-                    this.deliveryConfirmModal = {
-                        show: true,
-                        targetType: 'DINE_IN',
-                        title: 'Ubah ke Direct Order?',
-                        message: 'Semua item menu di keranjang (' + this.cart.length + ' item) akan otomatis diubah menjadi tipe Direct Order (Dine In). Lanjutkan?'
-                    };
-                    return;
-                }
-                this.fulfillmentType = 'DINE_IN';
-                if (this.paymentModal) this.paymentModal.fulfillment = 'DINE_IN';
-            }
-        },
-
-        confirmSwitchFulfillment() {
-            const target = this.deliveryConfirmModal.targetType || 'DELIVERY';
-            this.fulfillmentType = target;
-            if (this.paymentModal) this.paymentModal.fulfillment = target;
-
-            const newServingType = (target === 'DELIVERY') ? 'DELIVERY' : 'DINE_IN';
-            this.cart.forEach(item => {
-                item.serving_type = newServingType;
-            });
-
-            this.deliveryConfirmModal.show = false;
-            this.notify('Tipe pesanan diubah ke ' + (target === 'DELIVERY' ? 'Delivery' : 'Direct Order'), 'info');
         },
 
         cancelRecallOrder() {
@@ -687,6 +636,9 @@ export function posApp(customerScreen = null) {
             this.checkoutRequestId = null;
             this.customerName = '';
             this.selectedTable = '';
+            this.merchantOrderCode = '';
+            this.orderChannel = 'DINE_IN';
+            this.fulfillmentType = 'DINE_IN';
             this.discount = {
                 type: null,
                 value: 0,
@@ -914,7 +866,7 @@ export function posApp(customerScreen = null) {
         },
 
         async holdCart() {
-            if (this.cart.length === 0) return;
+            if (this.cart.length === 0 || this.paymentPending) return;
             this.paymentPending = true;
             const payload = {
                 items: this.cartPayload(),
@@ -1013,10 +965,12 @@ export function posApp(customerScreen = null) {
                 if (res.success) {
                     this.clearCart();
                     this.customerName = res.order.customer_name || '';
-                    this.selectedTable = res.order.table || '';
-                    this.fulfillmentType = res.order.fulfillment_type || 'DINE_IN';
-                    this.orderChannel = res.order.order_channel || this.fulfillmentType || 'DINE_IN';
-                    this.merchantOrderCode = res.order.merchant_order_code || '';
+                    const savedChannel = String(res.order.order_channel || '').toUpperCase();
+                    const merchant = orderChannelMeta(savedChannel).merchant;
+                    this.fulfillmentType = merchant ? 'DELIVERY' : (res.order.fulfillment_type || 'DINE_IN');
+                    this.orderChannel = merchant ? savedChannel : this.fulfillmentType;
+                    this.selectedTable = this.fulfillmentType === 'DINE_IN' ? (res.order.table || '') : '';
+                    this.merchantOrderCode = merchant ? (res.order.merchant_order_code || '') : '';
                     if (res.order.discount_amount > 0 || res.order.voucher_code) {
                         this.discount = {
                             type: null,
@@ -1035,7 +989,7 @@ export function posApp(customerScreen = null) {
                             modifiers: Array.isArray(i.modifiers) ? i.modifiers : [], notes: i.notes || '',
                             showNotes: Boolean(i.notes),
                             qty: i.qty, price: i.price, subtotal: i.subtotal,
-                            serving_type: i.serving_type || 'DINE_IN',
+                            serving_type: this.fulfillmentType === 'DELIVERY' ? 'DELIVERY' : (i.serving_type || 'DINE_IN'),
                         });
                     });
                     this.recalledOrderId = orderId;
@@ -1091,15 +1045,15 @@ export function posApp(customerScreen = null) {
             }
         },
         openPayment() {
-            if (this.cart.length === 0) return;
+            if (this.cart.length === 0 || this.paymentPending || !this.canManagePayments) return;
             this.paymentModal = {
                 show: true,
-                method: 'CASH',
+                method: this.isMerchantOrder ? null : 'CASH',
                 amountPaid: this.grandTotal,
-                fulfillment: this.fulfillmentType || 'DINE_IN'
             };
         },
         canPay() {
+            if (!this.visiblePaymentOptions.some(({ value }) => value === this.paymentModal.method)) return false;
             if (this.paymentModal.method === 'CASH') return Number(this.paymentModal.amountPaid) >= this.grandTotal;
             return true;
         },
@@ -1114,11 +1068,11 @@ export function posApp(customerScreen = null) {
                 items: this.cartPayload(),
                 payment_method: this.paymentModal.method,
                 amount_paid: amountPaid,
-                fulfillment_type: this.paymentModal.fulfillment,
+                fulfillment_type: this.fulfillmentType,
                 order_channel: this.orderChannel || 'DINE_IN',
                 merchant_order_code: (this.merchantOrderCode || '').trim() || null,
                 customer_name: (this.customerName || '').trim() || null,
-                table: this.paymentModal.fulfillment === 'DINE_IN' ? (this.selectedTable || null) : null,
+                table: this.fulfillmentType === 'DINE_IN' ? (this.selectedTable || null) : null,
                 voucher_code: this.discount.code || null,
                 discount_type: this.discount.type || null,
                 discount_value: this.discount.value || 0,
@@ -1138,6 +1092,7 @@ export function posApp(customerScreen = null) {
                 if (outletAccount && (!operatorTicket || !crewExpiresAt || Date.now() >= crewExpiresAt * 1000)) {
                     throw new Error('Sesi Crew berakhir. Sambungkan internet dan masuk kembali.');
                 }
+                const merchantLabel = this.isMerchantOrder ? this.channelMeta().label : null;
                 const change = Math.max(0, amountPaid - this.grandTotal);
                 const receiptSnapshot = {
                     items: this.cart.map((i) => ({
@@ -1153,6 +1108,9 @@ export function posApp(customerScreen = null) {
                     discount_amount: this.discountAmount,
                     grand_total: this.grandTotal,
                     payment_method: this.paymentModal.method,
+                    payment_label: merchantLabel && payload.payment_method === 'OTHER' ? 'Dibayar di aplikasi' : null,
+                    merchant_label: merchantLabel,
+                    merchant_order_code: payload.merchant_order_code,
                     amount_paid: amountPaid,
                     change,
                     customer_name: payload.customer_name,
@@ -1316,7 +1274,7 @@ export function posApp(customerScreen = null) {
                 case 'F6': e.preventDefault(); if (this.paymentModal.show) this.paymentModal.method='QRIS'; break;
                 case 'F7': e.preventDefault(); if (this.successScreen.show) this.printReceipt('customer'); break;
                 case 'F8': e.preventDefault(); if (this.successScreen.show) this.printReceipt('kitchen'); break;
-                case 'Escape': this.modifierModal.show = false; this.paymentModal.show = false; this.openBillConfirmModal.show = false; this.openBillSuccessModal.show = false; this.discountModal.show = false; this.deliveryConfirmModal.show = false; break;
+                case 'Escape': this.modifierModal.show = false; this.paymentModal.show = false; this.openBillConfirmModal.show = false; this.openBillSuccessModal.show = false; this.discountModal.show = false; break;
             }
         },
 

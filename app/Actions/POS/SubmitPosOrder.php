@@ -87,18 +87,17 @@ class SubmitPosOrder
                     'tax_amount' => 0,
                     'service_charge_amount' => 0,
                     'order_status' => 'CONFIRMED',
-                    'fulfillment_type' => $data['fulfillment_type'] ?? 'DINE_IN',
+                    'fulfillment_type' => $data['fulfillment_type'] ?? $order->fulfillment_type ?? 'DINE_IN',
                 ];
-                if ($this->schema->hasColumn('orders', 'order_channel') && ! empty($data['order_channel'])) {
-                    $updateData['order_channel'] = strtoupper((string) $data['order_channel']);
-                }
-                if ($this->schema->hasColumn('orders', 'merchant_order_code') && array_key_exists('merchant_order_code', $data)) {
-                    $updateData['merchant_order_code'] = filled($data['merchant_order_code']) ? trim((string) $data['merchant_order_code']) : null;
-                }
-                $order->update($updateData);
+                $order->update([...$updateData, ...$order->posChannelChanges($data, $this->schema)]);
                 $order->unsetRelation('items');
             } elseif (! $order) {
                 $order = $this->createOrder->execute($shop, $cart, $data);
+            }
+
+            if ($data['payment_method'] === 'OTHER' && in_array($order->resolvedChannel(), Order::MerchantChannels, true)
+                && round((float) $data['amount_paid'] * 100) !== round((float) $order->grand_total * 100)) {
+                throw ValidationException::withMessages(['amount_paid' => 'Pembayaran di aplikasi harus sama dengan total pesanan.']);
             }
 
             $syncAttributes = ['checkout_request_id' => $data['request_id']];

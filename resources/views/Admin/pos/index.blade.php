@@ -250,7 +250,7 @@
                 {{-- Active Queue Cards (Horizontal Scroll, matching Figma Frame 1597884462) --}}
                 <div x-show="activeOrders.length > 0" class="flex items-center gap-3 overflow-x-auto hide-scroll pb-1">
                     <template x-for="(order, oIdx) in activeOrders" :key="order.id">
-                        <div @click="goToActiveOrder(order)"
+                        <button type="button" @click="goToActiveOrder(order)"
                              class="min-w-[235px] sm:min-w-[270px] max-w-[320px] bg-white border border-[#e5e7eb] hover:border-[#df5826]/60 rounded-[14px] p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-[0px_2px_8px_rgba(0,0,0,0.03)] hover:shadow-md transition-all cursor-pointer group shrink-0 select-none">
                             
                             {{-- Left: Channel / Merchant Badge matching Figma (TA, DI, GO, SH, GR) --}}
@@ -266,9 +266,9 @@
                                     <div class="flex items-center gap-1.5 text-[11px] text-[#71717a] mt-0.5 leading-tight truncate font-normal">
                                         <span x-text="(order.items_count || (order.items ? order.items.length : 0)) + ' Items'"></span>
                                         <span class="text-[#d4d4d8]">·</span>
-                                        <span x-text="'#' + order.id"></span>
+                                        <span class="truncate" :title="order.merchant_order_code || null" x-text="order.merchant_order_code || '#' + order.id"></span>
                                         <span class="text-[#d4d4d8]">·</span>
-                                        <span x-text="order.is_open_bill ? 'Open Bill' : (order.payment_method || 'PAID')"></span>
+                                        <span class="shrink-0" x-text="order.is_open_bill ? 'Open Bill' : (order.payment_method === 'OTHER' && channelMeta(order.order_channel).merchant ? 'Bayar di aplikasi' : order.payment_method || 'PAID')"></span>
                                     </div>
                                 </div>
                             </div>
@@ -279,7 +279,7 @@
                                       class="px-2.5 py-1 rounded-[7px] text-[10.5px] font-bold whitespace-nowrap inline-flex items-center gap-1"
                                       x-text="getOrderStatusInfo(order).label"></span>
                             </div>
-                        </div>
+                        </button>
                     </template>
                 </div>
             </div>
@@ -502,7 +502,7 @@
                 <i class="fas fa-expand-alt text-xs text-gray-500"></i>
                 <span>Buka Panel</span>
             </button>
-            <button type="button" @click="openPayment()" :disabled="cart.length === 0"
+            <button type="button" @click="openPayment()" :disabled="cart.length === 0 || paymentPending || !canManagePayments"
                     class="px-4 py-2 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] text-white text-[11.5px] font-bold shadow-xs hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5">
                 <span>Bayar</span>
                 <span class="opacity-80 text-[10px]">(F4)</span>
@@ -533,7 +533,7 @@
                         <i class="fas fa-chevron-right text-xs"></i>
                     </button>
                     <h2 class="text-[14px] font-bold text-[#111827] truncate">
-                        <span x-text="recalledOrderId ? 'Pesanan #' + recalledOrderId : 'Current Order'"></span>
+                        <span x-text="recalledOrderId ? 'Pesanan #' + recalledOrderId : 'Pesanan Baru'"></span>
                     </h2>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
@@ -545,7 +545,7 @@
                             <span>Batal / Pesanan Baru</span>
                         </button>
                     </template>
-                    <button type="button" @click="clearCart()" x-show="cart.length > 0 && !recalledOrderId" x-cloak
+                    <button type="button" @click="clearCart()" x-show="!recalledOrderId && (cart.length > 0 || orderChannel !== 'DINE_IN')" :disabled="paymentPending" x-cloak
                         class="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#df5826] hover:text-[#b84218] transition cursor-pointer">
                         <span>Reset</span>
                         <i class="fas fa-rotate-right text-[11px]"></i>
@@ -554,14 +554,14 @@
             </div>
 
             {{-- Customer Name & Table Number (Side by Side matching layout) --}}
-            <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <div class="grid gap-2 pt-0.5" :class="fulfillmentType === 'DINE_IN' ? 'grid-cols-2' : 'grid-cols-1'">
                 <div>
-                    <label class="block text-[10.5px] font-semibold text-[#53565a] mb-1">Customer name</label>
+                    <label for="pos-customer-name" class="block text-[10.5px] font-semibold text-[#53565a] mb-1">Nama pelanggan</label>
                     <div class="relative">
                         <input id="pos-customer-name" 
                                type="text" 
                                x-model="customerName" 
-                               placeholder="Walk-in Customer"
+                               placeholder="Pelanggan umum"
                                class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#111827] placeholder-[#8b8e93] outline-none transition">
                         <button type="button" x-show="customerName" x-cloak @click="customerName = ''"
                                 class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-gray-600 p-0.5 cursor-pointer">
@@ -570,10 +570,12 @@
                     </div>
                 </div>
 
-                <div>
+                <div x-show="fulfillmentType === 'DINE_IN'" x-cloak>
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-[10.5px] font-semibold text-[#53565a]">Table number</label>
-                        <button type="button" @click="tableSetupModal.show = true" class="text-[10px] font-bold text-[#df5826] hover:underline cursor-pointer" title="Tambah Meja Baru">+ Meja</button>
+                        <label for="pos-table-select" class="block text-[10.5px] font-semibold text-[#53565a]">Nomor meja</label>
+                        @can('manage-branch-tables')
+                            <button type="button" @click="tableSetupModal.show = true" class="text-[10px] font-bold text-[#df5826] hover:underline cursor-pointer" title="Tambah Meja Baru">+ Meja</button>
+                        @endcan
                     </div>
                     <div class="relative">
                         <select id="pos-table-select" 
@@ -589,39 +591,19 @@
                 </div>
             </div>
 
-            {{-- Channel & Merchant Tabs (Figma: Dine In | Takeaway | Gojek | Shopee | Grab) --}}
-            <div class="bg-[#f3f4f6] p-[3px] rounded-[10px] grid grid-cols-5 gap-[2px]">
-                <button type="button" @click="setOrderChannel('DINE_IN')"
-                    :class="orderChannel === 'DINE_IN' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
-                    Dine In
-                </button>
-                <button type="button" @click="setOrderChannel('TAKEAWAY')"
-                    :class="orderChannel === 'TAKEAWAY' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
-                    Takeaway
-                </button>
-                <button type="button" @click="setOrderChannel('GOJEK')"
-                    :class="orderChannel === 'GOJEK' ? 'bg-white text-[#00880c] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
-                    Gojek
-                </button>
-                <button type="button" @click="setOrderChannel('SHOPEE')"
-                    :class="orderChannel === 'SHOPEE' ? 'bg-white text-[#ee4d2d] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
-                    Shopee
-                </button>
-                <button type="button" @click="setOrderChannel('GRAB')"
-                    :class="orderChannel === 'GRAB' ? 'bg-white text-[#009e47] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                    class="py-1.5 px-1.5 rounded-[8px] text-[10.5px] text-center transition cursor-pointer truncate">
-                    Grab
-                </button>
+            <div role="group" aria-label="Kanal pesanan" class="flex flex-wrap gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
+                @foreach(['DINE_IN' => 'Dine In', 'TAKEAWAY' => 'Takeaway', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab', 'DELIVERY' => 'Delivery'] as $channel => $label)
+                    <button type="button" @click="setOrderChannel(@js($channel))" :aria-pressed="orderChannel === @js($channel)" :disabled="paymentPending"
+                        :class="orderChannel === @js($channel) ? 'bg-white text-[#df5826] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
+                        class="min-h-8 grow rounded-lg px-1.5 py-1.5 text-center text-[10.5px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#df5826]">
+                        {{ $label }}
+                    </button>
+                @endforeach
             </div>
 
-            {{-- Optional Merchant Order Reference when Gojek/Shopee/Grab selected --}}
-            <div x-show="['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)" x-cloak>
-                <input type="text" x-model="merchantOrderCode" maxlength="64"
-                       :placeholder="'Kode Order ' + channelMeta(orderChannel).label + ' / Catatan Driver (Opsional)'"
+            <div x-show="isMerchantOrder" x-cloak>
+                <label for="pos-merchant-code" class="mb-1 block text-[10.5px] font-semibold text-[#53565a]" x-text="'Kode pesanan ' + channelMeta().label + ' (opsional)'"></label>
+                <input id="pos-merchant-code" type="text" x-model="merchantOrderCode" maxlength="64" autocomplete="off" :disabled="paymentPending"
                        class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1.5 text-[11px] font-medium text-[#111827] placeholder-[#8b8e93] outline-none transition">
             </div>
         </div>
@@ -656,7 +638,7 @@
                             
                             {{-- Serving Type Badge --}}
                             <div class="mt-1 flex items-center gap-1.5">
-                                <template x-if="['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)">
+                                <template x-if="isMerchantOrder">
                                     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border text-[10.5px] font-bold"
                                           :class="channelMeta(orderChannel).badgeClass">
                                         <span class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold"
@@ -665,7 +647,10 @@
                                         <span x-text="channelMeta(orderChannel).label"></span>
                                     </span>
                                 </template>
-                                <template x-if="!['GOJEK', 'SHOPEE', 'GRAB'].includes(orderChannel)">
+                                <template x-if="!isMerchantOrder && fulfillmentType === 'DELIVERY'">
+                                    <span class="rounded-[6px] border border-[#e5e7eb] bg-[#f3f4f6] px-2 py-0.5 text-[10.5px] text-[#374151]">Delivery</span>
+                                </template>
+                                <template x-if="fulfillmentType !== 'DELIVERY'">
                                     <button type="button" @click="toggleServingType(idx)"
                                         class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#374151] border border-[#e5e7eb] text-[10.5px] font-medium transition cursor-pointer"
                                         :title="'Klik untuk ubah ke ' + ((item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Dine In' : 'Takeaway')">
@@ -853,7 +838,7 @@
                         <i class="fas fa-receipt text-[11px]"></i>
                         <span x-text="recalledOrderId ? 'Perbarui Open Bill' : 'Open Bill'"></span>
                     </button>
-                    <button type="button" @click="openPayment()" :disabled="cart.length === 0"
+                    <button type="button" @click="openPayment()" :disabled="cart.length === 0 || paymentPending || !canManagePayments"
                         class="py-[11px] px-[16px] rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] border border-[#df5826] shadow-[0px_2px_6px_0px_rgba(223,88,38,0.25)] flex items-center justify-center gap-[8px] text-white text-[12.5px] font-bold hover:opacity-95 active:scale-[0.99] transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
                         <i class="fas fa-credit-card text-[12px]"></i>
                         <span>Bayar</span>
@@ -1028,20 +1013,16 @@
         </div>
 
         <div class="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
-            {{-- Fulfillment Type Summary --}}
-            <div class="bg-[#f8f9fa] p-1 rounded-[10px] grid grid-cols-3 gap-1">
-                <template x-for="mode in ['DINE_IN', 'TAKEAWAY', 'DELIVERY']" :key="mode">
-                    <button type="button"
-                        @click="paymentModal.fulfillment = mode; fulfillmentType = mode"
-                        :class="paymentModal.fulfillment === mode ? 'bg-white border border-[#d8dce2] text-[#111827] font-semibold shadow-sm' : 'text-[#53565a] font-medium'"
-                        class="py-1.5 rounded-[8px] text-[11.5px] transition">
-                        <span x-text="mode === 'DINE_IN' ? 'Dine-in' : (mode === 'TAKEAWAY' ? 'Takeaway' : 'Delivery')"></span>
-                    </button>
-                </template>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#e6e5e0] bg-[#f8f9fa] px-3 py-2">
+                <div class="min-w-0 text-[12px] font-semibold text-[#111827]">
+                    <span x-text="channelMeta().label"></span>
+                    <span x-show="isMerchantOrder && merchantOrderCode" class="ml-1 break-all font-medium text-[#53565a]" x-text="merchantOrderCode"></span>
+                </div>
+                <button type="button" @click="paymentModal.show = false" :disabled="paymentPending" class="text-[11px] font-semibold text-[#b84218] hover:underline">Ubah pesanan</button>
             </div>
 
-            {{-- CONTEXTUAL ACTION: MISSING TABLES --}}
-            <div x-show="paymentModal.fulfillment === 'DINE_IN' && tablesCount === 0" class="bg-[#fff6f0] border border-[#f5d5c6] rounded-[12px] p-3.5 flex items-center justify-between gap-3">
+            @can('manage-branch-tables')
+            <div x-show="fulfillmentType === 'DINE_IN' && tablesCount === 0" class="bg-[#fff6f0] border border-[#f5d5c6] rounded-[12px] p-3.5 flex items-center justify-between gap-3">
                 <div class="text-[11.5px] text-[#1e211f]">
                     <p class="font-bold text-[#df5826]">Meja Belum Tersedia</p>
                     <p class="text-[#53565a]">Tambahkan meja untuk pesanan Dine-in.</p>
@@ -1050,17 +1031,19 @@
                     + Buat Meja
                 </button>
             </div>
+            @endcan
 
             {{-- Method --}}
             <div>
                 <p class="text-[11px] font-bold text-[#53565a] uppercase tracking-wider mb-2">Metode Pembayaran</p>
-                <div class="grid grid-cols-3 gap-2">
-                    <template x-for="m in ['CASH','QRIS','CARD']" :key="m">
-                    <button type="button" @click="paymentModal.method = m; paymentModal.amountPaid = grandTotal"
-                        :class="paymentModal.method === m ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#d8dce2] bg-[#f8f9fa] text-[#53565a] hover:border-[#8b8e93]'"
+                <div role="group" aria-label="Metode pembayaran" class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <template x-for="method in visiblePaymentOptions" :key="method.value">
+                    <button type="button" @click="paymentModal.method = method.value; paymentModal.amountPaid = grandTotal"
+                        :aria-pressed="paymentModal.method === method.value" :disabled="paymentPending"
+                        :class="paymentModal.method === method.value ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#d8dce2] bg-[#f8f9fa] text-[#53565a] hover:border-[#8b8e93]'"
                         class="py-2.5 rounded-[10px] border font-semibold text-[12px] transition text-center">
-                        <i :class="m === 'CASH' ? 'fas fa-money-bill-wave' : m === 'QRIS' ? 'fas fa-qrcode' : 'fas fa-credit-card'" class="block text-base mb-1"></i>
-                        <span x-text="m === 'QRIS' ? 'QRIS' : m"></span>
+                        <i :class="'fas ' + method.icon" class="block text-base mb-1" aria-hidden="true"></i>
+                        <span x-text="method.label"></span>
                     </button>
                     </template>
                 </div>
@@ -1094,6 +1077,10 @@
                 </div>
             </div>
             </template>
+
+            <p x-show="paymentModal.method === 'OTHER' && isMerchantOrder" role="status" class="rounded-lg bg-[#f8f9fa] p-3 text-xs text-[#53565a]">
+                Konfirmasi setelah pembayaran terlihat di aplikasi merchant. Transaksi ini dicatat sebagai nontunai.
+            </p>
 
             {{-- QRIS --}}
             <template x-if="paymentModal.method === 'QRIS'">
@@ -1241,39 +1228,6 @@
                     class="py-2 px-4 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] text-white text-[12px] font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
                 <i class="fas" :class="offlineSyncing ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
                 <span x-text="offlineSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'"></span>
-            </button>
-        </div>
-    </div>
-</div>
-
-{{-- ═══════════════════════════════════════════════════════════ --}}
-{{-- DELIVERY SWITCH CONFIRMATION MODAL                         --}}
-{{-- ═══════════════════════════════════════════════════════════ --}}
-<div x-show="deliveryConfirmModal.show" x-cloak x-transition
-    class="fixed inset-0 z-50 bg-[#1e211f]/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white border border-[#e6e5e0] rounded-[24px] p-6 max-w-sm w-full text-center shadow-2xl relative"
-         @click.outside="deliveryConfirmModal.show = false">
-        
-        <div class="w-14 h-14 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center mx-auto mb-3.5 shadow-xs">
-            <i class="fas fa-motorcycle text-2xl"></i>
-        </div>
-
-        <h3 class="text-[18px] font-bold text-[#111827] leading-tight mb-2"
-            x-text="deliveryConfirmModal.title"></h3>
-        
-        <p class="text-[12.5px] text-[#53565a] mb-5 leading-relaxed"
-            x-text="deliveryConfirmModal.message">
-        </p>
-
-        <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" @click="deliveryConfirmModal.show = false"
-                class="py-2.5 px-3 rounded-[10px] border border-[#d8dce2] bg-gray-100 hover:bg-gray-200 text-[#53565a] text-[12.5px] font-semibold transition cursor-pointer">
-                Batal
-            </button>
-            <button type="button" @click="confirmSwitchFulfillment()"
-                class="py-2.5 px-3 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] hover:from-[#e0571e] hover:to-[#cb4c1d] text-white text-[12.5px] font-bold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
-                <i class="fas fa-check text-xs"></i>
-                <span>Ya, Ubah</span>
             </button>
         </div>
     </div>

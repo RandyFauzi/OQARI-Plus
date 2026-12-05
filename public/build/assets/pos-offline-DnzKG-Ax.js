@@ -6,7 +6,7 @@ var e=`snapshots`,t=`outbox`,n=new Map,r=new Map;function i(){return typeof inde
         <div class="line"><span>Subtotal</span><span>${r(e.subtotal)}</span></div>
         ${Number(e.discount_amount||0)>0?`<div class="line"><span>Diskon</span><span>-${r(e.discount_amount)}</span></div>`:``}
         <div class="line total"><span>TOTAL</span><span>${r(e.grand_total)}</span></div>
-        <div class="line"><span>Bayar (${_(e.payment_method||`CASH`)})</span><span>${r(e.amount_paid)}</span></div>
+        <div class="line"><span>Bayar (${_(e.payment_label||e.payment_method||`CASH`)})</span><span>${r(e.amount_paid)}</span></div>
         <div class="line"><span>Kembali</span><span>${r(e.change)}</span></div>
     `;return`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Struk Offline ${_(e.local_receipt_no)}</title>
     <style>
@@ -30,6 +30,7 @@ var e=`snapshots`,t=`outbox`,n=new Map,r=new Map;function i(){return typeof inde
         <div>No: <strong>${_(e.local_receipt_no||`OFFLINE`)}</strong></div>
         <div>Tgl: ${_(a)}</div>
         ${e.customer_name?`<div>Pelanggan: ${_(e.customer_name)}</div>`:``}
+        ${e.merchant_label?`<div>Kanal: ${_(e.merchant_label)}${e.merchant_order_code?` · ${_(e.merchant_order_code)}`:``}</div>`:``}
         ${e.table?`<div>Meja: ${_(e.table)}</div>`:``}
         <hr>
         ${o}
