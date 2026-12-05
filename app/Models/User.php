@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
-#[Hidden(['password', 'remember_token', 'permissions', 'account_version', 'crew_pin_hash'])]
+#[Hidden(['password', 'remember_token', 'permissions', 'account_version', 'crew_pin_hash', 'outlet_password_pending'])]
 class User extends Authenticatable implements OAuthenticatable
 {
     public function scopeUnarchived(Builder $query): Builder
@@ -44,6 +44,7 @@ class User extends Authenticatable implements OAuthenticatable
             'email_verified_at' => 'datetime',
             'archived_at' => 'datetime',
             'password' => 'hashed',
+            'outlet_password_pending' => 'boolean',
             'permissions' => 'array', 'is_active' => 'boolean', 'account_version' => 'integer',
         ];
     }
@@ -61,7 +62,8 @@ class User extends Authenticatable implements OAuthenticatable
     public function canUseMainLogin(): bool
     {
         if ($this->role === 'outlet') {
-            return $this->shop?->branches_enabled && $this->shop->branches()->whereKey($this->outlet_branch_id)->where('is_active', true)->exists();
+            return ! $this->outlet_password_pending && $this->shop?->branches_enabled
+                && $this->shop->branches()->whereKey($this->outlet_branch_id)->where('is_active', true)->exists();
         }
 
         return in_array($this->role, ['owner', 'warehouse', 'central_kitchen', 'superadmin'], true)

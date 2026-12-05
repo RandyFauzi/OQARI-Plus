@@ -2,6 +2,9 @@
 
 return [
     'groups' => [
+        'outlet_provisioning' => [
+            'users' => ['outlet_password_pending'],
+        ],
         'outlet_access' => [
             'shops' => ['outlet_login_enabled'],
             'users' => ['outlet_branch_id', 'crew_pin_hash'],
@@ -140,6 +143,7 @@ return [
         ],
     ],
     'features' => [
+        'outlet_provisioning' => ['outlet_provisioning'],
         'outlet_access' => ['outlet_access'],
         'branches' => ['branches', 'users', 'user_archive', 'location_inventory'],
         'summary' => ['summary'],

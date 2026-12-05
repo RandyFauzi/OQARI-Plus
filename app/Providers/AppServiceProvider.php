@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (! is_array(config('database_schema.features.outlet_access'))) {
+        if (! is_array(config('database_schema.features.outlet_provisioning'))) {
             config(['database_schema' => require config_path('database_schema.php')]);
         }
         if (! is_array(config('access.crew_roles'))) {

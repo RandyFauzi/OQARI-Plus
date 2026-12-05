@@ -18,6 +18,50 @@ class OutletCrewAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_migration_creates_only_missing_active_outlet_accounts_and_owner_can_issue_initial_password_once(): void
+    {
+        $shop = $this->business();
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $crew = $this->cashier($shop)->fresh();
+        $new = Branch::factory()->create(['shop_id' => $shop->id]);
+        $ready = Branch::factory()->create(['shop_id' => $shop->id]);
+        $inactive = Branch::factory()->create(['shop_id' => $shop->id, 'is_active' => false]);
+        $existing = $this->outlet($shop, $ready)->fresh();
+        $dummy = User::factory()->create(['email' => 'outlet-'.$new->id.'@outlet.oqari.test'])->fresh();
+        $otherOwner = User::factory()->create(['shop_id' => $this->business()->id, 'role' => 'owner']);
+
+        $migration = require database_path('migrations/2026_12_05_133856_provision_existing_outlet_accounts.php');
+        $migration->up();
+        $migration->up();
+
+        $account = User::where('outlet_branch_id', $new->id)->sole();
+        $this->assertTrue($account->outlet_password_pending);
+        $this->assertFalse($account->canUseMainLogin());
+        $this->assertNotSame($dummy->email, $account->email);
+        $this->assertDatabaseMissing('users', ['outlet_branch_id' => $inactive->id]);
+        $this->assertSame($existing->getAttributes(), $existing->fresh()->getAttributes());
+        $this->assertSame($dummy->getAttributes(), $dummy->fresh()->getAttributes());
+        $this->assertSame($crew->getAttributes(), $crew->fresh()->getAttributes());
+
+        $initialPassword = route('admin.branches.access.initial-password', $new);
+        $this->actingAs($otherOwner)->post($initialPassword)->assertNotFound();
+        $this->actingAs($crew)->post($initialPassword)->assertForbidden();
+        $this->actingAs($owner)->get(route('admin.branches.access'))->assertOk()->assertSee('Buat Kata Sandi Awal');
+        $this->postJson(route('admin.branches.access.enable'))->assertUnprocessable()->assertJsonValidationErrors('activation');
+        $issued = $this->post($initialPassword)->assertOk()->assertSee($account->email);
+        $this->assertStringContainsString('no-store', (string) $issued->headers->get('Cache-Control'));
+        $password = $issued->viewData('password');
+        $this->assertTrue(Hash::check($password, $account->fresh()->password));
+        $this->assertFalse($account->fresh()->outlet_password_pending);
+        $this->post($initialPassword)->assertConflict();
+        $this->get(route('admin.branches.access'))->assertOk()->assertDontSee($password);
+
+        $this->post(route('logout'))->assertRedirect();
+        $this->post(route('login'), ['email' => $account->email, 'password' => $password])
+            ->assertRedirect(route('admin.outlet.dashboard'));
+        $this->assertAuthenticatedAs($account);
+    }
+
     public function test_owner_can_prepare_accounts_and_switch_a_business_to_outlet_only_pos(): void
     {
         $shop = $this->business();

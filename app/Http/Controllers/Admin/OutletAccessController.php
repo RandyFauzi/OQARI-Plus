@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Branch\IssueInitialOutletPassword;
 use App\Http\Controllers\Controller;
 use App\Models\Shop;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Services\OutletCrewSession;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -55,6 +57,9 @@ class OutletAccessController extends Controller
             ]);
             if (! empty($data['password'])) {
                 $account->password = $data['password'];
+                if ($account->outlet_password_pending) {
+                    $account->outlet_password_pending = false;
+                }
             }
             if ($account->isDirty(['email', 'password'])) {
                 $account->account_version = (int) $account->account_version + 1;
@@ -64,6 +69,15 @@ class OutletAccessController extends Controller
         });
 
         return back()->with('success', 'Akun outlet disimpan.');
+    }
+
+    public function issueInitialPassword(Request $request, int $branch, IssueInitialOutletPassword $issue): Response
+    {
+        $credentials = $issue->execute($this->ownedShop($request), $branch);
+
+        return response()->view('Admin.Branches.initial-outlet-password', $credentials)
+            ->header('Cache-Control', 'private, no-store')
+            ->header('X-Frame-Options', 'DENY');
     }
 
     public function savePin(Request $request): RedirectResponse
@@ -94,6 +108,7 @@ class OutletAccessController extends Controller
         $shop = $this->ownedShop($request);
         $branches = $shop->branches()->where('is_active', true)->pluck('id');
         $ready = $shop->users()->where('role', 'outlet')->unarchived()->where('is_active', true)
+            ->where('outlet_password_pending', false)
             ->whereIn('outlet_branch_id', $branches)->count() === $branches->count();
         $hasCashier = $this->crew($shop)->whereNotNull('crew_pin_hash')->get()
             ->contains(fn (User $user): bool => in_array('manage-payments', $user->outletCrewPermissions(), true));

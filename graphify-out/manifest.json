@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "app/Models/User.php": {
-    "mtime": 1796476989.064299,
-    "seen": 1796477064.351838,
-    "ast_hash": "141ca5c795400d85503d72769dca7da2",
+    "mtime": 1796478020.2410064,
+    "seen": 1796478122.809552,
+    "ast_hash": "0e28f7cd72854ebbf377bce50c61bd9b",
     "semantic_hash": ""
   },
   "app/Providers/AppServiceProvider.php": {
-    "mtime": 1796477123.2385576,
-    "seen": 1796477155.7586946,
-    "ast_hash": "b1319153124adc9d0942a8c407dd58d6",
+    "mtime": 1796478020.2439823,
+    "seen": 1796478122.809564,
+    "ast_hash": "0680f2a22b00e376ac9eafcb60d1aba5",
     "semantic_hash": ""
   },
   "app/Services/GoBizService.php": {
@@ -1500,9 +1500,9 @@
     "semantic_hash": ""
   },
   "routes/web.php": {
-    "mtime": 1796477036.5853503,
-    "seen": 1796477064.352756,
-    "ast_hash": "2e868ec9dff77b7d28415318ad583420",
+    "mtime": 1796478020.2449741,
+    "seen": 1796478122.8108945,
+    "ast_hash": "d1d86d29ee036354a23fd2ccba276b93",
     "semantic_hash": ""
   },
   "tailwind.config.js": {
@@ -2004,8 +2004,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/AttendanceController.php": {
-    "mtime": 1796477029.0721407,
-    "seen": 1796477064.3510883,
+    "mtime": 1796478091.94406,
+    "seen": 1796478122.8091438,
     "ast_hash": "281e52b608aff635cfd23137cbebef88",
     "semantic_hash": ""
   },
@@ -2022,8 +2022,8 @@
     "semantic_hash": ""
   },
   "app/Models/Attendance.php": {
-    "mtime": 1796476307.0975559,
-    "seen": 1796477064.3517005,
+    "mtime": 1796478091.9425714,
+    "seen": 1796478122.8094347,
     "ast_hash": "3b00bb6428c34590dcf864d61d151ab1",
     "semantic_hash": ""
   },
@@ -2352,8 +2352,8 @@
     "semantic_hash": ""
   },
   "resources/views/components/cafe-sidebar.blade.php": {
-    "mtime": 1796477029.0741248,
-    "seen": 1796477064.3526053,
+    "mtime": 1796478091.9420762,
+    "seen": 1796478122.8107798,
     "ast_hash": "12d368a758d768374b6c7f52fb1b5ee3",
     "semantic_hash": ""
   },
@@ -2376,9 +2376,9 @@
     "semantic_hash": ""
   },
   "config/database_schema.php": {
-    "mtime": 1796476470.675962,
-    "seen": 1796477064.3519795,
-    "ast_hash": "303ef3d42112d467e67014bcf84aeaee",
+    "mtime": 1796478020.2424946,
+    "seen": 1796478122.8096697,
+    "ast_hash": "8f98e4845916d2047d1370173ce246f8",
     "semantic_hash": ""
   },
   "database/migrations/2026_10_20_065451_repair_legacy_database_columns.php": {
@@ -3246,8 +3246,8 @@
     "semantic_hash": ""
   },
   "app/Actions/Inventory/ManagePurchasing.php": {
-    "mtime": 1796476307.099548,
-    "seen": 1796477064.3508341,
+    "mtime": 1796478091.9445565,
+    "seen": 1796478122.8090212,
     "ast_hash": "10a96415d1ef606b810d672cfa2fca57",
     "semantic_hash": ""
   },
@@ -3294,8 +3294,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/LocationInventoryController.php": {
-    "mtime": 1796476307.0990438,
-    "seen": 1796477064.351141,
+    "mtime": 1796478091.943564,
+    "seen": 1796478122.8091905,
     "ast_hash": "39312752269183bd83577d1ae4cd0e9b",
     "semantic_hash": ""
   },
@@ -3546,8 +3546,8 @@
     "semantic_hash": ""
   },
   "tests/Feature/PurchaseOrderTest.php": {
-    "mtime": 1796476307.0950751,
-    "seen": 1796477064.3529205,
+    "mtime": 1796478091.9415808,
+    "seen": 1796478122.8110437,
     "ast_hash": "c454b595855907ec54bb28e06015b30a",
     "semantic_hash": ""
   },
@@ -3570,8 +3570,8 @@
     "semantic_hash": ""
   },
   "app/Http/Middleware/ResolveBranch.php": {
-    "mtime": 1796476989.0657873,
-    "seen": 1796477064.3512683,
+    "mtime": 1796478091.9430683,
+    "seen": 1796478122.8093028,
     "ast_hash": "01363583f1b95b3363c7c16920943f22",
     "semantic_hash": ""
   },
@@ -4554,9 +4554,9 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Admin/OutletAccessController.php": {
-    "mtime": 1796477033.5448964,
-    "seen": 1796477064.3511586,
-    "ast_hash": "f9383ed802686b84d340eed973bc2dca",
+    "mtime": 1796478020.2419982,
+    "seen": 1796478122.8092055,
+    "ast_hash": "34d8716df9ab147d84d3b6882fa1f2e9",
     "semantic_hash": ""
   },
   "app/Services/OutletCrewSession.php": {
@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "resources/views/Admin/Branches/access.blade.php": {
-    "mtime": 1796476601.3787937,
-    "seen": 1796477064.352414,
-    "ast_hash": "c772623f6641a207dac6320f3e0dde0c",
+    "mtime": 1796478090.2725801,
+    "seen": 1796478122.8105762,
+    "ast_hash": "d2e9540275ed81687b56f827f3a395a7",
     "semantic_hash": ""
   },
   "resources/views/Admin/Branches/outlet-dashboard.blade.php": {
@@ -4584,9 +4584,27 @@
     "semantic_hash": ""
   },
   "tests/Feature/OutletCrewAccessTest.php": {
-    "mtime": 1796477123.2400453,
-    "seen": 1796477155.7595725,
-    "ast_hash": "d51c848672b0de226d3b62988405d1b0",
+    "mtime": 1796478090.2720735,
+    "seen": 1796478122.811016,
+    "ast_hash": "9a6f695b2537aac01c748e4fb71cc909",
+    "semantic_hash": ""
+  },
+  "app/Actions/Branch/IssueInitialOutletPassword.php": {
+    "mtime": 1796478020.2405112,
+    "seen": 1796478122.8089752,
+    "ast_hash": "488ebda2ba91484b82c87ba59ae7c4d9",
+    "semantic_hash": ""
+  },
+  "database/migrations/2026_12_05_133856_provision_existing_outlet_accounts.php": {
+    "mtime": 1796478020.2400138,
+    "seen": 1796478122.809976,
+    "ast_hash": "c0194924693faeb75ce07cd7fba4a322",
+    "semantic_hash": ""
+  },
+  "resources/views/Admin/Branches/initial-outlet-password.blade.php": {
+    "mtime": 1796478056.9833689,
+    "seen": 1796478122.8105907,
+    "ast_hash": "c08cc1bd955e5a2a02f96bdce399bcbc",
     "semantic_hash": ""
   },
   "package-lock.json": {
