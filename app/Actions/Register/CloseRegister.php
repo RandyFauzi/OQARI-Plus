@@ -26,7 +26,7 @@ class CloseRegister
         return DB::transaction(function () use ($cashier, $actualCash, $notes, $sessionId, $expectedConfirmation) {
             User::whereKey($cashier->id)->lockForUpdate()->firstOrFail();
             $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $cashier->shop_id))
-                ->when($cashier->role !== 'owner' || $sessionId === null, fn (Builder $query) => $query->where('user_id', $cashier->id))
+                ->when(! in_array($cashier->role, ['owner', 'outlet'], true) || $sessionId === null, fn (Builder $query) => $query->where('user_id', $cashier->id))
                 ->when($sessionId !== null, fn (Builder $query) => $query->whereKey($sessionId))
                 ->where(fn (Builder $query) => $query->where('status', 'OPEN')->orWhere(fn (Builder $pending) => $pending
                     ->where('status', 'CLOSED')->whereNotNull('closed_at')->whereNull('actual_cash')->whereNull('difference')))

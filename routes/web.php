@@ -23,6 +23,7 @@ use App\Http\Controllers\Admin\McpConnectionController;
 use App\Http\Controllers\Admin\MenuCatalogController;
 use App\Http\Controllers\Admin\ModifierController;
 use App\Http\Controllers\Admin\OnboardingController;
+use App\Http\Controllers\Admin\OutletAccessController;
 use App\Http\Controllers\Admin\OwnerDashboardController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
@@ -112,6 +113,12 @@ Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('
     Route::get('/{branch}/staff', [BranchController::class, 'staff'])->name('staff');
     Route::post('/{branch}/staff', [BranchController::class, 'assign'])->name('assign');
     Route::delete('/{branch}/staff/{user}', [BranchController::class, 'unassign'])->name('unassign');
+    Route::middleware('schema:outlet_access')->controller(OutletAccessController::class)->group(function () {
+        Route::get('/access', 'settings')->name('access');
+        Route::put('/{branch}/account', 'saveAccount')->whereNumber('branch')->name('access.account');
+        Route::put('/access/crew-pin', 'savePin')->name('access.pin');
+        Route::post('/access/enable', 'enable')->name('access.enable');
+    });
 });
 
 Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_inventory'])->prefix('admin/warehouse')->name('admin.warehouse.')->group(function () {
@@ -122,6 +129,11 @@ Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_in
 });
 
 $operatingRoutes = function (): void {
+    Route::middleware('schema:outlet_access')->controller(OutletAccessController::class)->group(function () {
+        Route::get('/admin/outlet/dashboard', 'dashboard')->name('admin.outlet.dashboard');
+        Route::post('/admin/outlet/crew', 'loginCrew')->name('admin.outlet.crew.login');
+        Route::delete('/admin/outlet/crew', 'logoutCrew')->name('admin.outlet.crew.logout');
+    });
     Route::middleware(['can:view-customers', 'schema:customers'])->controller(CustomerPurchaseController::class)
         ->prefix('admin/customers')->name('admin.customers.')->group(function () {
             Route::get('/', 'index')->name('index');
@@ -367,9 +379,11 @@ $operatingRoutes = function (): void {
     Route::get('/admin/api/logs', [DashboardController::class, 'getLogs'])->middleware(['can:view-reports', 'schema:audit'])->name('admin.logs.index');
 
     // Profile (all authenticated users)
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::middleware('can:manage-own-profile')->group(function () {
+        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    });
 };
 
 Route::middleware(['auth', ResolveBranch::class])->group($operatingRoutes);

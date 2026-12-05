@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\OutletCrewSession;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,12 +41,18 @@ class ConfirmStaticQrisPayment
             }
 
             $this->payments->execute($order, 'QRIS', $receivedAmount, $reference);
-            $order->refresh()->update(['order_status' => 'CONFIRMED']);
+            $order->refresh();
+            $operatorId = app(OutletCrewSession::class)->paymentOperator($cashier, []);
+            if ($operatorId !== null) {
+                $order->operator_id = $operatorId;
+            }
+            $order->order_status = 'CONFIRMED';
+            $order->save();
             $this->inventory->deductStockForOrder($order);
 
             ActivityLog::create([
                 'shop_id' => $cashier->shop_id,
-                'user_id' => $cashier->id,
+                'user_id' => $operatorId ?? $cashier->id,
                 'action' => 'order.static_qris_confirmed',
                 'entity_type' => Order::class,
                 'entity_id' => $order->id,

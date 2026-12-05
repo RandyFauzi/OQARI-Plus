@@ -34,7 +34,6 @@
   "100": "layouts.sidebar",
   "101": "data.js",
   "102": "store.js",
-  "103": "login_admin.blade.php",
   "104": "register_admin.blade.php",
   "105": "reports/index.blade.php",
   "108": "tracking.blade.php",

@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateAttendanceLocationRequest;
 use App\Models\Attendance;
 use App\Models\User;
 use App\Services\BranchContext;
+use App\Services\OutletCrewSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,11 @@ class AttendanceController extends Controller
 {
     public function index(AttendanceReportRequest $request): View
     {
-        return $this->render($request, $request->validated(), $request->isTeamReport());
+        $user = $request->user();
+        $businessReport = $user->role === 'owner' && $user->shop?->outlet_login_enabled
+            && ! app(BranchContext::class)->branch() && $request->input('tab') !== 'mine';
+
+        return $this->render($request, $request->validated(), $request->isTeamReport() || $businessReport);
     }
 
     public function report(AttendanceReportRequest $request): RedirectResponse
@@ -37,7 +42,7 @@ class AttendanceController extends Controller
         $accuracy = isset($data['accuracy']) && $data['accuracy'] !== '' ? (float) $data['accuracy'] : null;
 
         $attendance = $recordAttendance->execute(
-            employee: $request->user(),
+            employee: app(OutletCrewSession::class)->current($request->user()) ?? $request->user(),
             type: $data['type'],
             note: $data['note'] ?? null,
             latitude: $latitude,
@@ -79,7 +84,7 @@ class AttendanceController extends Controller
     /** @param array<string, mixed> $filters */
     private function render(Request $request, array $filters, bool $isReport): View
     {
-        $user = $request->user();
+        $user = app(OutletCrewSession::class)->current($request->user()) ?? $request->user();
         $shop = $user->shop;
         $timezone = config('attendance.timezone');
         $today = CarbonImmutable::now($timezone);
@@ -108,12 +113,18 @@ class AttendanceController extends Controller
             'active' => (clone $query)->whereNull('checked_out_at')->count(),
             'minutes' => (int) (clone $query)->sum('worked_minutes'),
         ];
+        if ($isReport && $shop->outlet_login_enabled) {
+            $query->with('branch:id,name');
+        }
         $attendances = $query->with('user:id,name')->orderByDesc('work_date')->orderByDesc('id')
             ->paginate(20)->withQueryString();
         $active = null;
         $todayRecord = Attendance::where('shop_id', $user->shop_id)->where('user_id', $user->id)
             ->whereDate('work_date', $today->toDateString())->first();
-        $employees = $isReport ? app(BranchContext::class)->employees(User::query())->where('shop_id', $user->shop_id)->orderBy('name')->get(['id', 'name']) : collect();
+        $employees = $isReport ? User::where('shop_id', $user->shop_id)->where('role', '!=', 'outlet')
+            ->when(app(BranchContext::class)->id(), fn ($users, int $branchId) => $users
+                ->whereHas('attendances', fn ($records) => $records->where('branch_id', $branchId)))
+            ->orderBy('name')->get(['id', 'name']) : collect();
 
         return view('Admin.Attendance.index', compact(
             'attendances', 'active', 'todayRecord', 'employees', 'filters', 'summary', 'isReport', 'timezone', 'today', 'shop',

@@ -71,7 +71,7 @@ class BranchController extends Controller
         $branch = Branch::where('shop_id', $owner->shop_id)->findOrFail($branch);
         $members = $branch->memberships()->with('user')->get()->filter(fn ($member) => $member->user?->isAccountActive());
         $users = User::where('shop_id', $owner->shop_id)->unarchived()->where('is_active', true)
-            ->whereNotIn('role', ['owner', 'superadmin'])->orderBy('name')->get();
+            ->whereNotIn('role', ['owner', 'superadmin', 'outlet'])->orderBy('name')->get();
 
         return view('Admin.Branches.staff', compact('branch', 'members', 'users'));
     }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\BranchContext;
+use App\Services\OutletCrewSession;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Services\SchemaCompatibility;
 use Database\Factories\UserFactory;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
-#[Hidden(['password', 'remember_token', 'permissions', 'account_version'])]
+#[Hidden(['password', 'remember_token', 'permissions', 'account_version', 'crew_pin_hash'])]
 class User extends Authenticatable implements OAuthenticatable
 {
     public function scopeUnarchived(Builder $query): Builder
@@ -52,6 +53,33 @@ class User extends Authenticatable implements OAuthenticatable
         return $this->archived_at === null && (! array_key_exists('is_active', $this->getAttributes()) || $this->is_active === true);
     }
 
+    public function hasCrewRole(): bool
+    {
+        return in_array($this->role, config('access.crew_roles'), true);
+    }
+
+    public function canUseMainLogin(): bool
+    {
+        if ($this->role === 'outlet') {
+            return $this->shop?->branches_enabled && $this->shop->branches()->whereKey($this->outlet_branch_id)->where('is_active', true)->exists();
+        }
+
+        return in_array($this->role, ['owner', 'warehouse', 'central_kitchen', 'superadmin'], true)
+            || ! $this->shop?->outlet_login_enabled;
+    }
+
+    /** @return list<string> */
+    public function outletCrewPermissions(): array
+    {
+        if (! $this->hasCrewRole() || ! $this->isAccountActive()) {
+            return [];
+        }
+
+        $role = config('access.branch_defaults.'.$this->role, config('access.defaults.'.$this->role, []));
+
+        return array_values(array_intersect(config('access.outlet_crew_permissions'), $role, $this->permissions ?? $role));
+    }
+
     /** @return list<string> */
     public function effectivePermissions(): array
     {
@@ -61,6 +89,11 @@ class User extends Authenticatable implements OAuthenticatable
         $catalog = array_keys(config('access.permissions'));
         if ($this->role === 'owner') {
             return $catalog;
+        }
+        if ($this->role === 'outlet') {
+            $crew = app(OutletCrewSession::class)->current($this);
+
+            return ['manage-register', ...($crew?->outletCrewPermissions() ?? [])];
         }
         if ($role = app(BranchContext::class)->roleFor($this)) {
             $allowed = config('access.branch_defaults.'.$role, config('access.defaults.'.$role, []));
@@ -77,6 +110,12 @@ class User extends Authenticatable implements OAuthenticatable
 
     public function homeRoute(): string
     {
+        if ($this->role === 'outlet') {
+            return 'admin.outlet.dashboard';
+        }
+        if ($this->role === 'central_kitchen') {
+            return 'admin.production.index';
+        }
         if ($this->role === 'superadmin') {
             return 'superadmin.dashboard';
         }

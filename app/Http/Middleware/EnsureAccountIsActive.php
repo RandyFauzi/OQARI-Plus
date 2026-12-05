@@ -13,7 +13,7 @@ class EnsureAccountIsActive
     {
         $user = $request->user();
         $expired = $user && $request->hasSession() && (int) $request->session()->get('account_version', 0) !== (int) $user->account_version;
-        if ($user && (! $user->isAccountActive() || $expired)) {
+        if ($user && (! $user->isAccountActive() || ! $user->canUseMainLogin() || $expired)) {
             Auth::guard('web')->logout();
             if ($request->hasSession()) {
                 $request->session()->invalidate();

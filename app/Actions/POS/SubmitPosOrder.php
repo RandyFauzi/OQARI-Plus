@@ -12,6 +12,7 @@ use App\Models\Table;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\InventoryService;
+use App\Services\OutletCrewSession;
 use App\Services\SchemaCompatibility;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ class SubmitPosOrder
             }
 
             $isOfflineSync = ! empty($data['is_offline_sync']);
+            $operatorId = app(OutletCrewSession::class)->paymentOperator($cashier, $data);
             $order = null;
             if (! empty($data['recalled_order_id'])) {
                 $order = Order::where('shop_id', $shop->id)
@@ -112,7 +114,10 @@ class SubmitPosOrder
                 }
             }
 
-            $order->update($syncAttributes);
+            if ($operatorId !== null) {
+                $order->operator_id = $operatorId;
+            }
+            $order->fill($syncAttributes)->save();
             $offlineCreatedAt = $isOfflineSync && ! empty($data['offline_created_at'])
                 ? Carbon::parse($data['offline_created_at'])->utc()
                 : null;
@@ -149,7 +154,7 @@ class SubmitPosOrder
                 $shortageNote = $shortages !== [] ? ' [Stok minus: '.implode(', ', $shortages).']' : '';
                 ActivityLog::create([
                     'shop_id' => $shop->id,
-                    'user_id' => $cashier->id,
+                    'user_id' => $operatorId ?? $cashier->id,
                     'action' => $isOfflineSync ? 'pos.offline_order_synced' : 'pos.order_completed',
                     'entity_type' => Order::class,
                     'entity_id' => $order->id,

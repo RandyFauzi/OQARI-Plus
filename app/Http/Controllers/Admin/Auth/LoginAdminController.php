@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\OutletCrewSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,12 @@ class LoginAdminController extends Controller
 
         $destination = route($request->user()->homeRoute(), absolute: false);
 
+        if ($request->user()->role === 'outlet') {
+            $request->session()->forget('url.intended');
+
+            return redirect($destination);
+        }
+
         return redirect()->intended($destination);
     }
 
@@ -38,6 +45,9 @@ class LoginAdminController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        if ($request->user()?->role === 'outlet') {
+            app(OutletCrewSession::class)->end($request->user());
+        }
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

@@ -7,6 +7,7 @@ use App\Models\Attendance;
 use App\Models\CrewShift;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\BranchContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -43,12 +44,16 @@ class RecordAttendance
             [$distanceMeters, $inRadius] = $this->validateLocation($shop, $latitude, $longitude);
 
             $now = CarbonImmutable::now('UTC');
-            $query = Attendance::where('shop_id', $shop->id)->where('user_id', $employee->id);
+            $query = Attendance::withoutGlobalScope('branch')->where('shop_id', $shop->id)->where('user_id', $employee->id);
             $active = (clone $query)->whereNull('checked_out_at')->lockForUpdate()->first();
 
             if ($type === 'check_out') {
                 if (! $active) {
                     throw ValidationException::withMessages(['type' => 'Tidak ada absensi masuk yang belum ditutup.']);
+                }
+                $branchId = app(BranchContext::class)->id($shop->id);
+                if ($branchId && (int) $active->branch_id !== $branchId) {
+                    throw ValidationException::withMessages(['type' => 'Absen pulang harus dilakukan di outlet tempat Anda absen masuk.']);
                 }
                 if ($now->lt($active->checked_in_at)) {
                     throw ValidationException::withMessages(['type' => 'Waktu pulang tidak boleh sebelum waktu masuk.']);

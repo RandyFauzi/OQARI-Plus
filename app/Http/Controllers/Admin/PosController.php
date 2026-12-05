@@ -296,7 +296,7 @@ class PosController extends Controller
 
     public function submitOrder(SubmitPosOrderRequest $request, SubmitPosOrder $submitOrder): JsonResponse
     {
-        $order = $submitOrder->execute($request->user(), $request->validated());
+        $order = $submitOrder->execute($request->user(), $request->safe()->except('is_offline_sync'));
 
         return response()->json([
             'success' => true,

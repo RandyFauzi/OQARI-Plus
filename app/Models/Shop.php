@@ -102,6 +102,7 @@ class Shop extends Model
         'custom_units' => 'array',
         'sales_modes' => 'array',
         'branches_enabled' => 'boolean',
+        'outlet_login_enabled' => 'boolean',
         'receipt_settings' => 'array',
         'printer_settings' => 'array',
         'discount_settings' => 'array',

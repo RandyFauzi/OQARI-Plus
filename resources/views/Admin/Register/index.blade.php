@@ -859,7 +859,7 @@
 
                                     <td class="px-4 py-4 whitespace-nowrap text-right">
                                         <div class="flex items-center justify-end gap-1.5">
-                                            @if($session->status === 'CLOSED' && $session->closed_at && $session->actual_cash === null && $session->difference === null && (auth()->user()->role === 'owner' || (int) $session->user_id === (int) auth()->id()))
+                                            @if($session->status === 'CLOSED' && $session->closed_at && $session->actual_cash === null && $session->difference === null && (in_array(auth()->user()->role, ['owner', 'outlet'], true) || (int) $session->user_id === (int) auth()->id()))
                                                 <a href="{{ route('admin.register.index', ['shift' => $session->id]) }}" class="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-orange-800 hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-700">Hitung kas</a>
                                             @endif
                                             <button type="button" 

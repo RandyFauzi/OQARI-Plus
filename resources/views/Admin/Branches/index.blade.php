@@ -30,6 +30,9 @@
         </div>
 
         @if($isOwner)
+            @if(auth()->user()->shop->branches_enabled && app(\App\Services\SchemaCompatibility::class)->missing(['outlet_access']) === [])
+                <a href="{{ route('admin.branches.access') }}" class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-[13px] font-semibold text-gray-800 hover:bg-gray-50">Akun Outlet &amp; PIN Crew</a>
+            @endif
             <button type="button" @click="addBranchModal = true"
                     class="inline-flex h-[38px] w-fit cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00]">
                 <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>

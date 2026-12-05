@@ -21,6 +21,7 @@ class SubmitPosOrderRequest extends HoldPosOrderRequest
             'fulfillment_type' => ['nullable', 'in:DINE_IN,TAKEAWAY,DELIVERY'],
             'offline_created_at' => ['nullable', 'date'],
             'register_session_id' => ['nullable', 'integer', 'min:1'],
+            'operator_ticket' => ['nullable', 'string', 'max:2048'],
             'local_receipt_no' => ['nullable', 'string', 'max:32'],
             'is_offline_sync' => ['nullable', 'boolean'],
         ]);

@@ -2,6 +2,12 @@
 
 return [
     'branch_purchase_approval_limit' => 500000,
+    'crew_roles' => ['admin', 'manager', 'cashier', 'barista', 'kitchen', 'crew'],
+    'outlet_crew_permissions' => [
+        'record-attendance', 'view-own-schedule', 'access-pos', 'manage-payments', 'view-orders', 'manage-orders',
+        'view-kitchen', 'update-kitchen-status', 'receive-stock', 'manage-inventory',
+        'view-inventory-controls', 'record-inventory-controls',
+    ],
     'permissions' => [
         'access-pos' => ['group' => 'Kasir', 'label' => 'Buka kasir POS'],
         'manage-payments' => ['group' => 'Kasir', 'label' => 'Terima pembayaran'],
@@ -37,17 +43,19 @@ return [
         'manage-settings' => ['group' => 'Administrasi', 'label' => 'Kelola pengaturan cafe dan meja'],
         'view-reports' => ['group' => 'Laporan', 'label' => 'Lihat laporan, audit, dan kas seluruh cafe'],
     ],
-    'roles' => ['admin' => 'Admin Cafe', 'manager' => 'Manager', 'warehouse' => 'Admin Gudang', 'cashier' => 'Kasir', 'barista' => 'Barista', 'kitchen' => 'Dapur', 'crew' => 'Kru'],
+    'roles' => ['admin' => 'Admin Cafe', 'manager' => 'Manager', 'warehouse' => 'Admin Gudang', 'central_kitchen' => 'Central Kitchen', 'cashier' => 'Kasir', 'barista' => 'Barista', 'kitchen' => 'Dapur', 'crew' => 'Kru'],
     'role_descriptions' => [
         'admin' => 'Untuk pengelola kepercayaan owner yang menangani hampir seluruh operasional kafe. Kelola akun hanya jika diberi izin owner; Rekap Tim khusus owner.',
         'manager' => 'Untuk penanggung jawab operasional: pesanan, menu, stok, jadwal, kas, dan laporan. Pengelolaan akun memerlukan delegasi owner.',
         'warehouse' => 'Untuk staf Gudang Pusat (bukan akun outlet): mengelola Stok Gudang Utama, membuat & menerima PO, Central Kitchen, dan pengeluaran barang ke outlet.',
+        'central_kitchen' => 'Untuk staf yang mengelola resep, surat kerja, dan hasil produksi Central Kitchen.',
         'cashier' => 'Untuk penerima pesanan dan pembayaran: POS, pesanan, kas shift sendiri, dan absensi sendiri.',
         'barista' => 'Untuk peracik minuman: daftar pesanan, layar dapur, pembaruan status persiapan, dan absensi sendiri.',
         'kitchen' => 'Untuk tim dapur: daftar pesanan, layar dapur, pembaruan status persiapan, dan absensi sendiri.',
         'crew' => 'Untuk staf umum: absensi dan jadwal sendiri. Pilih ini jika staf tidak memerlukan akses kasir atau laporan.',
     ],
     'defaults' => [
+        'central_kitchen' => ['view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'record-attendance', 'view-own-schedule'],
         'owner' => ['*'], 'admin' => ['*'],
         'manager' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'manage-menu', 'manage-hpp', 'manage-crew', 'manage-settings', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'dispatch-stock', 'receive-stock', 'view-purchases', 'manage-purchases', 'approve-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule'],
         'warehouse' => ['manage-inventory', 'dispatch-stock', 'view-purchases', 'manage-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'record-attendance', 'view-own-schedule'],

@@ -20,9 +20,20 @@ class ResolveBranch
         $request->route()->forgetParameter('operatingBranch');
         $context->clear();
         $shop = $user?->shop;
+        if ($user?->role === 'outlet') {
+            $branch = $shop->branches()->where('is_active', true)->findOrFail($user->outlet_branch_id);
+            abort_if($slug !== null && $slug !== $branch->slug, 404);
+            $context->select($branch, 'outlet', $user->id);
+
+            return $next($request);
+        }
         if (! $shop?->branches_enabled) {
             abort_if($slug !== null, 404);
 
+            return $next($request);
+        }
+
+        if ($slug === null && $user->role === 'owner' && $shop->outlet_login_enabled && $request->routeIs('admin.attendance.*')) {
             return $next($request);
         }
 
@@ -33,7 +44,7 @@ class ResolveBranch
             return $next($request);
         }
 
-        if ($slug === null && $user->role === 'warehouse' && $request->routeIs(
+        if ($slug === null && in_array($user->role, ['warehouse', 'central_kitchen'], true) && $request->routeIs(
             'admin.purchases.*', 'admin.production.*', 'admin.attendance.*', 'admin.my-schedule',
         )) {
             return $next($request);

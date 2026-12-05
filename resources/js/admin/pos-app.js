@@ -1134,6 +1134,10 @@ export function posApp(customerScreen = null) {
                 if (this.recalledOrderId) {
                     throw new Error('Pembayaran Open Bill lama memerlukan koneksi internet.');
                 }
+                const { outletAccount, operatorTicket, crewExpiresAt } = window.POS_INITIAL_DATA ?? {};
+                if (outletAccount && (!operatorTicket || !crewExpiresAt || Date.now() >= crewExpiresAt * 1000)) {
+                    throw new Error('Sesi Crew berakhir. Sambungkan internet dan masuk kembali.');
+                }
                 const change = Math.max(0, amountPaid - this.grandTotal);
                 const receiptSnapshot = {
                     items: this.cart.map((i) => ({
@@ -1157,7 +1161,11 @@ export function posApp(customerScreen = null) {
                 };
                 const queued = await offline.queueOfflineOrder(this.offlineScopeKey(), {
                     requestId: this.checkoutRequestId,
-                    payload: { ...payload, register_session_id: window.POS_INITIAL_DATA?.registerSessionId ?? null },
+                    payload: {
+                        ...payload,
+                        register_session_id: window.POS_INITIAL_DATA?.registerSessionId ?? null,
+                        operator_ticket: window.POS_INITIAL_DATA?.operatorTicket ?? null,
+                    },
                     summary: {
                         customer_name: payload.customer_name || 'Walk-in',
                         table: payload.table || (payload.fulfillment_type === 'TAKEAWAY' ? 'Takeaway' : 'Tanpa Meja'),

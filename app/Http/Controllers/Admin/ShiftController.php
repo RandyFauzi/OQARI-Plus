@@ -11,6 +11,7 @@ use App\Models\CrewShift;
 use App\Models\ShiftTemplate;
 use App\Models\User;
 use App\Services\BranchContext;
+use App\Services\OutletCrewSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,11 +32,13 @@ class ShiftController extends Controller
     public function mySchedule(Request $request): View
     {
         $this->authorize('view-own-schedule');
-        $user = $request->user();
+        $crew = app(OutletCrewSession::class)->current($request->user());
+        $user = $crew ?? $request->user();
         abort_unless($user->shop_id, 403);
         $timezone = config('attendance.timezone');
         $today = CarbonImmutable::today($timezone)->locale('id');
         $shifts = CrewShift::where('shop_id', $user->shop_id)->where('user_id', $user->id)
+            ->when($crew, fn ($query) => $query->withoutGlobalScope('branch'))
             ->whereBetween('date', [$today->toDateString(), $today->addDays(6)->toDateString()])
             ->orderBy('date')->orderBy('start_time')->get();
         $grouped = $shifts->groupBy(fn (CrewShift $shift): string => $shift->date->format('Y-m-d'));

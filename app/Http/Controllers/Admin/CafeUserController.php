@@ -32,7 +32,7 @@ class CafeUserController extends Controller
         $users = $context->employees(User::query())
             ->where('shop_id', $shop->id)
             ->unarchived()
-            ->where('role', '!=', 'superadmin')
+            ->whereNotIn('role', ['superadmin', 'outlet'])
             ->with(['branchMemberships.branch:id,name,slug,is_primary'])
             ->when($filters['q'] ?? null, fn ($query, string $term) => $query->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%')))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('is_active', $status === 'active'))

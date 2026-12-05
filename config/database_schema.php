@@ -2,6 +2,12 @@
 
 return [
     'groups' => [
+        'outlet_access' => [
+            'shops' => ['outlet_login_enabled'],
+            'users' => ['outlet_branch_id', 'crew_pin_hash'],
+            'orders' => ['operator_id'],
+            'outlet_crew_sessions' => ['id', 'outlet_user_id', 'crew_user_id', 'branch_id', 'account_version', 'started_at', 'expires_at', 'ended_at'],
+        ],
         'branches' => [
             'shops' => ['branches_enabled'],
             'branches' => ['id', 'shop_id', 'slug', 'name', 'address', 'is_primary', 'is_active'],
@@ -134,6 +140,7 @@ return [
         ],
     ],
     'features' => [
+        'outlet_access' => ['outlet_access'],
         'branches' => ['branches', 'users', 'user_archive', 'location_inventory'],
         'summary' => ['summary'],
         'customers' => ['customers'],

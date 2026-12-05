@@ -38,10 +38,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (! is_array(config('database_schema.groups'))) {
+        if (! is_array(config('database_schema.features.outlet_access'))) {
             config(['database_schema' => require config_path('database_schema.php')]);
         }
-        if (! is_array(config('access.permissions'))) {
+        if (! is_array(config('access.crew_roles'))) {
             config(['access' => require config_path('access.php')]);
         }
         if (! is_array(config('admin_pages'))) {
@@ -63,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(now()->addDays(14));
 
         URL::formatPathUsing(function (string $path, ?Route $route): string {
-            if ($route === null || str_starts_with($path, '/admin/branches') || $route->named('admin.owner.*', 'admin.integrations.mcp*') ||
+            if ($route === null || str_starts_with($path, '/admin/branches') || in_array($path, ['/admin/login', '/admin/register'], true) || $route->named('admin.owner.*', 'admin.integrations.mcp*') ||
                 (! str_starts_with($path, '/admin/') && ! str_starts_with($path, '/shift/'))) {
                 return $path;
             }
@@ -81,8 +81,12 @@ class AppServiceProvider extends ServiceProvider
                 : collect());
         });
 
-        Gate::before(function (User $user): ?bool {
+        Gate::before(function (User $user, string $ability): ?bool {
             if (! $user->isAccountActive()) {
+                return false;
+            }
+            if (in_array($ability, ['access-pos', 'manage-payments'], true) && $user->role !== 'outlet'
+                && ($user->role === 'superadmin' || $user->shop?->outlet_login_enabled)) {
                 return false;
             }
 
@@ -112,6 +116,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-inventory-master', fn (User $user): bool => $user->can('manage-inventory') &&
             (app(BranchContext::class)->roleFor($user) === null || $user->role === 'owner'));
         Gate::define('manage-vouchers', fn (User $user): bool => $user->role === 'owner');
+        Gate::define('manage-own-profile', fn (User $user): bool => $user->role !== 'outlet');
         Gate::define('view-vouchers', fn (User $user): bool => $user->role === 'owner'
             || $user->can('access-pos')
             || $user->can('view-orders')

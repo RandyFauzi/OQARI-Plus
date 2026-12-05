@@ -5,9 +5,10 @@ $member = auth()->user();
 $cafe = $member?->shop;
 $activeBranch = app(\App\Services\BranchContext::class)->branch();
 $showOwnerDashboard = $member?->role === 'owner' && $cafe?->branches_enabled && !$activeBranch;
-$dashboardRoute = $showOwnerDashboard ? 'admin.owner.dashboard' : 'admin.dashboard';
-$dashboardLabel = $showOwnerDashboard ? 'Dashboard Owner' : 'Dashboard';
-$dashboardActive = request()->routeIs('admin.dashboard', 'branch.admin.dashboard', 'admin.owner.dashboard');
+$outletCrew = $member->role === 'outlet' ? app(\App\Services\OutletCrewSession::class)->current($member) : null;
+$dashboardRoute = $member->role === 'outlet' ? 'admin.outlet.dashboard' : ($showOwnerDashboard ? 'admin.owner.dashboard' : 'admin.dashboard');
+$dashboardLabel = $member->role === 'outlet' ? 'Dashboard Outlet' : ($showOwnerDashboard ? 'Dashboard Owner' : 'Dashboard');
+$dashboardActive = request()->routeIs($dashboardRoute, 'branch.'.$dashboardRoute);
 $groups = [
     'Operasional' => [
         ['access-pos', 'Kasir', 'fa-cash-register', 'admin.pos.index', 'images/sparta/nav-kasir.svg'],
@@ -55,6 +56,9 @@ if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
         'admin.users.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
+    if ($cafe->outlet_login_enabled) {
+        $businessRoutes[] = 'admin.attendance.index';
+    }
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);
 }
 if ($member?->role === 'superadmin') {
@@ -89,6 +93,17 @@ if ($member?->role === 'superadmin') {
 
         <!-- Navigation Links -->
         <nav class="sidebar-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3" aria-label="Menu utama" x-data="sidebarScroll('{{ $member->id }}')" @scroll.passive="savePosition()" @resize.window="$nextTick(() => revealActive())">
+            @if($outletCrew)
+                <form method="POST" action="{{ route('admin.outlet.crew.logout') }}" data-clear-pos-cache class="mb-2 rounded-lg border border-gray-200 bg-white p-2">
+                    @csrf
+                    @method('DELETE')
+                    <p class="truncate text-xs font-medium text-gray-800" x-show="!isMinimized || mobileNavOpen">{{ $outletCrew->name }}</p>
+                    <button type="submit" class="mt-1 inline-flex items-center gap-2 text-xs font-semibold text-red-700 hover:underline" title="Keluar Crew" aria-label="Keluar Crew">
+                        <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                        <span x-show="!isMinimized || mobileNavOpen">Keluar Crew</span>
+                    </button>
+                </form>
+            @endif
             @if($ownerOutletBranches->isNotEmpty())
                 <div class="mb-3 border-b border-[#e9ebf0] pb-2">
                     @if($ownerOutletBranches->count() > 1)
@@ -185,7 +200,7 @@ if ($member?->role === 'superadmin') {
 
         <!-- Bottom User Profile Card (Sparta Figma Style) -->
         <div class="shrink-0 border-t border-[#e9ebf0] p-3 bg-transparent space-y-1">
-            <a href="{{ route('profile.edit') }}" aria-label="Profil Saya" class="flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-gray-100/70 transition-colors group">
+            <a href="{{ route($member->role === 'outlet' ? 'admin.outlet.dashboard' : 'profile.edit') }}" aria-label="{{ $member->role === 'outlet' ? 'Dashboard Outlet' : 'Profil Saya' }}" class="flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-gray-100/70 transition-colors group">
                 <div class="w-8 h-8 rounded-full bg-[#dce8ec] text-[#111827] flex items-center justify-center font-bold text-xs shrink-0">
                     {{ strtoupper(substr($member->name ?? 'A', 0, 2)) }}
                 </div>
@@ -198,11 +213,11 @@ if ($member?->role === 'superadmin') {
                 </div>
             </a>
             
-            <form method="POST" action="{{ route('logout') }}" class="mt-0.5">
+            <form method="POST" action="{{ route('logout') }}" data-clear-pos-cache class="mt-0.5">
                 @csrf
-                <button type="submit" class="sidebar-link text-red-600 hover:text-red-700 hover:bg-red-50 text-xs py-1.5" title="Keluar" aria-label="Keluar">
+                <button type="submit" class="sidebar-link text-red-600 hover:text-red-700 hover:bg-red-50 text-xs py-1.5" title="{{ $member->role === 'outlet' ? 'Keluar Akun Outlet' : 'Keluar' }}" aria-label="{{ $member->role === 'outlet' ? 'Keluar Akun Outlet' : 'Keluar' }}">
                     <i class="fas fa-right-from-bracket text-sm" aria-hidden="true"></i>
-                    <span x-show="!isMinimized || mobileNavOpen">Keluar</span>
+                    <span x-show="!isMinimized || mobileNavOpen">{{ $member->role === 'outlet' ? 'Keluar Akun Outlet' : 'Keluar' }}</span>
                 </button>
             </form>
         </div>

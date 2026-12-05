@@ -77,7 +77,7 @@ class ManageBranches
     public function assign(Branch $branch, User $user, string $role): void
     {
         abort_unless((int) $user->shop_id === (int) $branch->shop_id &&
-            $user->isAccountActive() && ! in_array($user->role, ['owner', 'superadmin'], true) &&
+            $user->isAccountActive() && ! in_array($user->role, ['owner', 'superadmin', 'outlet'], true) &&
             array_key_exists($role, config('access.roles')), 404);
 
         $branch->memberships()->updateOrCreate(['user_id' => $user->id], ['role' => $role]);

@@ -44,12 +44,12 @@
 {{-- SHIFT GATE — Blur overlay if no active session             --}}
 {{-- ═══════════════════════════════════════════════════════════ --}}
 @if(!$activeSession)
-<div class="fixed inset-0 z-50 bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center p-4">
+<div class="fixed inset-0 z-50 bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-labelledby="open-shift-title">
     <div class="bg-white border border-[#e6e5e0] rounded-[20px] shadow-2xl p-7 w-full max-w-sm text-center">
         <div class="w-14 h-14 bg-[#fff6f0] border border-[#f5d5c6] rounded-[14px] flex items-center justify-center mx-auto mb-4">
             <i class="fas fa-cash-register text-xl text-[#df5826]"></i>
         </div>
-        <h2 class="text-[20px] font-bold text-[#1e211f] mb-1">Buka Shift Kasir</h2>
+        <h2 id="open-shift-title" class="text-[20px] font-bold text-[#1e211f] mb-1">Buka Shift Kasir</h2>
         <p class="text-[#8b8e93] text-[12px] mb-5">Masukkan modal kas awal sebelum mulai menerima pesanan</p>
         <form action="{{ route('shift.open') }}" method="POST" x-data="{
             rawCash: 100000,
@@ -88,8 +88,8 @@
                     <a href="{{ route('admin.register.index') }}" class="inline-block font-semibold text-[#df5826] underline">
                         {{ auth()->user()->role === 'owner' ? 'Periksa shift di Hitung Uang Kas' : 'Buka Hitung Uang Kas' }} &rarr;
                     </a>
-                    @unless(auth()->user()->role === 'owner')
-                        <p class="text-gray-700">Pemegang shift atau owner bisa menutupnya.</p>
+                    @unless(in_array(auth()->user()->role, ['owner', 'outlet'], true))
+                        <p class="text-gray-700">Pemegang shift, akun outlet, atau owner bisa menutupnya.</p>
                     @endunless
                 </div>
             @enderror
@@ -103,6 +103,10 @@
                 Buka Shift &amp; Mulai Kasir
             </button>
         </form>
+        <a href="{{ route(auth()->user()->role === 'outlet' ? 'admin.outlet.dashboard' : 'admin.register.index') }}"
+            class="mt-3 inline-flex rounded-lg px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+            {{ auth()->user()->role === 'outlet' ? 'Kembali ke Dashboard Outlet' : 'Buka Hitung Uang Kas' }}
+        </a>
     </div>
 </div>
 @endif
@@ -1659,6 +1663,9 @@
 window.POS_INITIAL_DATA = {
     shopId: {{ (int) $shop->id }},
     registerSessionId: {{ $activeSession?->id ?? 'null' }},
+    operatorTicket: @js(app(\App\Services\OutletCrewSession::class)->offlineTicket(auth()->user(), $activeSession?->id)),
+    crewExpiresAt: @js(app(\App\Services\OutletCrewSession::class)->expiresAt(auth()->user())),
+    outletAccount: @js(auth()->user()->role === 'outlet'),
     branchId: {{ app(\App\Services\BranchContext::class)->id((int) $shop->id) ?? 'null' }},
     shopInfo: {{ Illuminate\Support\Js::from([
         'name' => $shop->name,

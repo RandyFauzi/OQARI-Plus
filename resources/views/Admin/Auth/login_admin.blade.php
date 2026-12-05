@@ -28,6 +28,7 @@
 
                 <!-- Form -->
                 <form method="POST" action="{{ route('login') }}" class="space-y-5">
+                    <p class="text-sm text-gray-600">Gunakan email akun Anda. Jika bisnis sudah mengaktifkan akun Outlet, Crew masuk dengan PIN melalui Dashboard Outlet.</p>
                     @csrf
 
                     <!-- Email -->

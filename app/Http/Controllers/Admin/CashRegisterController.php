@@ -113,7 +113,7 @@ class CashRegisterController extends Controller
         $user = $request->user();
         $filters = $request->validated();
         $scope = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id));
-        $closeable = (clone $scope)->when($user->role !== 'owner', fn ($query) => $query->where('user_id', $user->id));
+        $closeable = (clone $scope)->when(! in_array($user->role, ['owner', 'outlet'], true), fn ($query) => $query->where('user_id', $user->id));
         $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])
             ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$user->id])->latest('id')->get();
         $activeSession = isset($filters['shift'])

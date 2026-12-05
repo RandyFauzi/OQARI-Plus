@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'oqari-pos-v2';
+const CACHE_VERSION = 'oqari-pos-v3';
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
@@ -94,6 +94,8 @@ self.addEventListener('fetch', (event) => {
                     if (response && response.status === 200 && !response.redirected) {
                         const clone = response.clone();
                         caches.open(SHELL_CACHE).then((cache) => cache.put(request, clone));
+                    } else if (response.status === 401 || response.status === 403 || response.redirected) {
+                        caches.open(SHELL_CACHE).then((cache) => cache.delete(request));
                     }
                     return response;
                 })

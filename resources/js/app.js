@@ -9,6 +9,12 @@ window.oqariBranchUrl = path => {
 
 window.oqariFetch = (path, options) => fetch(window.oqariBranchUrl(path), options);
 
+document.addEventListener('submit', event => {
+    if (event.target.matches('form[data-clear-pos-cache]')) {
+        navigator.serviceWorker?.controller?.postMessage({ type: 'CLEAR_POS_CACHE' });
+    }
+});
+
 window.newRequestId = function () {
     if (crypto.randomUUID) {
         return crypto.randomUUID();
