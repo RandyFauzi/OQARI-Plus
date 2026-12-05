@@ -86,8 +86,11 @@
                 <div role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 space-y-1">
                     <p>{{ $message }}</p>
                     <a href="{{ route('admin.register.index') }}" class="inline-block font-semibold text-[#df5826] underline">
-                        Cek / tutup shift di Hitung Uang Kas &rarr;
+                        {{ auth()->user()->role === 'owner' ? 'Periksa shift di Hitung Uang Kas' : 'Buka Hitung Uang Kas' }} &rarr;
                     </a>
+                    @unless(auth()->user()->role === 'owner')
+                        <p class="text-gray-700">Pemegang shift atau owner bisa menutupnya.</p>
+                    @endunless
                 </div>
             @enderror
             <div class="relative mb-4">
@@ -1655,6 +1658,7 @@
 <script>
 window.POS_INITIAL_DATA = {
     shopId: {{ (int) $shop->id }},
+    registerSessionId: {{ $activeSession?->id ?? 'null' }},
     branchId: {{ app(\App\Services\BranchContext::class)->id((int) $shop->id) ?? 'null' }},
     shopInfo: {{ Illuminate\Support\Js::from([
         'name' => $shop->name,

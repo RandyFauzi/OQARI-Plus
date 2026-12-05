@@ -113,7 +113,16 @@ class SubmitPosOrder
             }
 
             $order->update($syncAttributes);
-            $this->processPayment->execute($order, $data['payment_method'], (float) $data['amount_paid']);
+            $offlineCreatedAt = $isOfflineSync && ! empty($data['offline_created_at'])
+                ? Carbon::parse($data['offline_created_at'])->utc()
+                : null;
+            $this->processPayment->execute(
+                $order,
+                $data['payment_method'],
+                (float) $data['amount_paid'],
+                registerSessionId: $isOfflineSync && isset($data['register_session_id']) ? (int) $data['register_session_id'] : null,
+                offlineCreatedAt: $offlineCreatedAt,
+            );
             $order->refresh();
 
             if (! empty($cart['voucher'])) {

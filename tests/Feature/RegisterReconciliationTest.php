@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Branch\ManageBranches;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\Shop;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +122,67 @@ class RegisterReconciliationTest extends TestCase
         $this->actingAs($cashier)->get(route('admin.register.index'))->assertOk()->assertDontSee('Colleague private');
         $this->postJson(route('shift.close'), ['session_id' => $other->id, 'actual_cash' => 150000])->assertUnprocessable();
         $this->assertSame('OPEN', $session->fresh()->status);
+    }
+
+    public function test_owner_can_select_and_close_a_colleagues_shift_in_the_current_outlet(): void
+    {
+        [$cashier, $session] = $this->scenario();
+        $owner = User::factory()->create(['shop_id' => $cashier->shop_id, 'role' => 'owner']);
+        $branches = app(ManageBranches::class);
+        $branch = $branches->enable($owner->shop, 'Outlet Utama');
+        $otherBranch = $branches->create($owner->shop, 'Outlet Lain');
+        $payload = ['session_id' => $session->id, 'actual_cash' => 150000];
+
+        $this->actingAs($owner)->get(route('branch.admin.register.index', ['operatingBranch' => $branch->slug, 'shift' => $session->id]))
+            ->assertOk()->assertSee($cashier->name)->assertSee('Tutup Shift');
+        $this->postJson(route('branch.shift.close', ['operatingBranch' => $otherBranch->slug]), $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('session_id');
+        $this->postJson(route('branch.shift.close', ['operatingBranch' => $branch->slug]), $payload)
+            ->assertOk()->assertJsonPath('session.reconciliation_status', 'BALANCED');
+        $this->assertDatabaseHas('activity_logs', ['entity_id' => $session->id, 'user_id' => $owner->id, 'action' => 'register.closed']);
+        $this->assertSame($cashier->id, $session->fresh()->user_id);
+
+        $this->postJson(route('branch.shift.open', ['operatingBranch' => $branch->slug]), ['opening_cash' => 100000])->assertOk();
+    }
+
+    public function test_cutoff_closes_an_unchecked_shift_without_inventing_cash_and_allows_owner_to_reconcile_later(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 23:58:00', 'Asia/Makassar')->utc());
+        [$cashier, $session] = $this->scenario();
+        $owner = User::factory()->create(['shop_id' => $cashier->shop_id, 'role' => 'owner']);
+
+        $this->artisan('register:close-expired')->assertSuccessful();
+        $this->assertSame('OPEN', $session->fresh()->status);
+
+        $this->travel(1)->minute();
+        $this->artisan('register:close-expired')->assertSuccessful();
+        $this->artisan('register:close-expired')->assertSuccessful();
+        $session->refresh();
+        $closedAt = $session->closed_at->toIso8601String();
+        $this->assertSame('CLOSED', $session->status);
+        $this->assertNull($session->actual_cash);
+        $this->assertNull($session->difference);
+        $this->assertSame('150000.00', $session->expected_cash);
+        $this->assertDatabaseCount('activity_logs', 1);
+
+        $this->actingAs($owner)->get(route('admin.register.index', ['tab' => 'riwayat']))->assertOk()->assertSee('Hitung kas');
+        $this->get(route('admin.register.index', ['shift' => $session->id]))->assertOk()->assertSee('Simpan Hitung Kas');
+        $this->travel(1)->hour();
+        $this->postJson(route('shift.close'), ['session_id' => $session->id, 'actual_cash' => 150000])
+            ->assertOk()->assertJsonPath('session.reconciliation_status', 'BALANCED');
+        $this->assertSame($closedAt, $session->fresh()->closed_at->toIso8601String());
+        $this->assertDatabaseHas('activity_logs', ['entity_id' => $session->id, 'user_id' => $owner->id, 'action' => 'register.reconciled']);
+    }
+
+    public function test_opening_a_shift_catches_up_when_the_scheduler_has_not_run(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 17:00:00', 'Asia/Makassar')->utc());
+        [$cashier, $session] = $this->scenario();
+        $this->travel(1)->day();
+
+        $this->actingAs($cashier)->postJson(route('shift.open'), ['opening_cash' => 90000])->assertOk();
+        $this->assertDatabaseHas('cash_register_sessions', ['id' => $session->id, 'status' => 'CLOSED', 'actual_cash' => null]);
+        $this->assertDatabaseHas('cash_register_sessions', ['user_id' => $cashier->id, 'status' => 'OPEN', 'opening_cash' => 90000]);
     }
 
     public function test_manager_sees_own_cafe_history_and_filters_status_and_dates(): void

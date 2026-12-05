@@ -1157,7 +1157,7 @@ export function posApp(customerScreen = null) {
                 };
                 const queued = await offline.queueOfflineOrder(this.offlineScopeKey(), {
                     requestId: this.checkoutRequestId,
-                    payload,
+                    payload: { ...payload, register_session_id: window.POS_INITIAL_DATA?.registerSessionId ?? null },
                     summary: {
                         customer_name: payload.customer_name || 'Walk-in',
                         table: payload.table || (payload.fulfillment_type === 'TAKEAWAY' ? 'Takeaway' : 'Tanpa Meja'),

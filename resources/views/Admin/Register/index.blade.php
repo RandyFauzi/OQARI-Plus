@@ -122,6 +122,20 @@
         {{-- TAB 1: HITUNG UANG KAS (ACTIVE SHIFT RECONCILIATION) --}}
         <div x-show="activeTab === 'hitung'" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100">
             @if($activeSession)
+                @if($openSessions->count() > 1)
+                    <nav class="mb-4 flex flex-wrap gap-2" aria-label="Pilih shift terminal">
+                        @foreach($openSessions as $session)
+                            <a href="{{ route('admin.register.index', ['shift' => $session->id]) }}"
+                               @if($session->id === $activeSession->id) aria-current="true" @endif
+                               class="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-orange-700 {{ $session->id === $activeSession->id ? 'border-orange-700 bg-orange-50 text-orange-800' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50' }}">
+                                {{ $session->register?->name }} · {{ $session->user?->name }}
+                            </a>
+                        @endforeach
+                    </nav>
+                @endif
+                @if($activeSession->status === 'CLOSED')
+                    <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Shift sudah ditutup otomatis. Sinkronkan transaksi offline dari tablet kasir, lalu masukkan kas fisik yang tercatat untuk shift ini.</p>
+                @endif
                 <div x-data="cashReconciliation({{ Illuminate\Support\Js::from($breakdown['expected_cash']) }}, {{ Illuminate\Support\Js::from(old('actual_cash', '')) }})">
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
@@ -132,7 +146,7 @@
                                 <div class="flex items-center justify-between pb-3.5 border-b border-[#f0f0ee]">
                                     <div>
                                         <h2 id="shift-active-heading" class="text-base font-bold text-[#18181b]">
-                                            Shift Aktif #{{ $activeSession->id }}
+                                            {{ $activeSession->status === 'OPEN' ? 'Shift Aktif' : 'Shift Ditutup' }} #{{ $activeSession->id }}
                                         </h2>
                                         <p class="text-xs text-[#71717a] mt-0.5">
                                             {{ $activeSession->user?->name ?? auth()->user()->name }} · {{ $activeSession->register?->name ?? 'Main Register' }}
@@ -240,11 +254,13 @@
 
                             <div class="space-y-3 pt-2">
                                 {{-- Solid Orange Button: Catat Pengeluaran --}}
+                                @if($activeSession->status === 'OPEN' && (int) $activeSession->user_id === (int) auth()->id())
                                 <button type="button" @click="$dispatch('open-cash-out-modal')"
                                         class="w-full py-3 px-4 rounded-[12px] bg-[#df5826] hover:bg-[#c84a1d] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
                                     <i class="fas fa-file-invoice-dollar"></i>
                                     <span>Catat Pengeluaran</span>
                                 </button>
+                                @endif
 
                                 {{-- Information Note --}}
                                 <div class="p-3 rounded-xl bg-[#f8f9fa] border border-[#f0f0ee] text-center text-xs text-[#71717a]">
@@ -367,7 +383,7 @@
                                             ? 'bg-[#f9bca4] cursor-not-allowed opacity-90' 
                                             : 'bg-[#df5826] hover:bg-[#c84a1d]'">
                                     <i class="fas" :class="submitting ? 'fa-spinner fa-spin' : 'fa-lock'"></i>
-                                    <span x-text="submitting ? 'Menyimpan & Menutup Shift...' : 'Tutup Shift'">Tutup Shift</span>
+                                    <span x-text="submitting ? 'Menyimpan…' : @js($activeSession->status === 'OPEN' ? 'Tutup Shift' : 'Simpan Hitung Kas')">{{ $activeSession->status === 'OPEN' ? 'Tutup Shift' : 'Simpan Hitung Kas' }}</span>
                                 </button>
 
                                 <div class="p-3 rounded-xl bg-[#f8f9fa] border border-[#f0f0ee] text-center text-xs text-[#71717a]">
@@ -843,6 +859,9 @@
 
                                     <td class="px-4 py-4 whitespace-nowrap text-right">
                                         <div class="flex items-center justify-end gap-1.5">
+                                            @if($session->status === 'CLOSED' && $session->closed_at && $session->actual_cash === null && $session->difference === null && (auth()->user()->role === 'owner' || (int) $session->user_id === (int) auth()->id()))
+                                                <a href="{{ route('admin.register.index', ['shift' => $session->id]) }}" class="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-orange-800 hover:bg-orange-50 focus-visible:ring-2 focus-visible:ring-orange-700">Hitung kas</a>
+                                            @endif
                                             <button type="button" 
                                                     @click="openDetailModal({{ Illuminate\Support\Js::from([
                                                         'id' => $session->id,
@@ -857,8 +876,8 @@
                                                         'qris_sales' => (float) $session->total_qris_sales,
                                                         'other_sales' => (float) $session->total_other_sales,
                                                         'expected_cash' => (float) $session->expected_cash,
-                                                        'actual_cash' => (float) $session->actual_cash,
-                                                        'difference' => (float) $session->difference,
+                                                        'actual_cash' => $session->actual_cash === null ? null : (float) $session->actual_cash,
+                                                        'difference' => $session->difference === null ? null : (float) $session->difference,
                                                         'notes' => $session->notes
                                                     ]) }})"
                                                     class="w-8 h-8 rounded-lg border border-[#e6e5e0] bg-white hover:bg-gray-100 flex items-center justify-center text-[#71717a] hover:text-[#18181b] transition cursor-pointer"
@@ -939,12 +958,12 @@
                     </div>
                     <div class="p-2.5 rounded-xl bg-white border border-[#e6e5e0] shadow-2xs">
                         <span class="text-[10px] text-[#71717a] block">Fisik (Aktual)</span>
-                        <strong class="text-xs text-[#18181b]" x-text="money(activeDetail.actual_cash)"></strong>
+                        <strong class="text-xs text-[#18181b]" x-text="activeDetail.actual_cash === null ? 'Belum dihitung' : money(activeDetail.actual_cash)"></strong>
                     </div>
                     <div class="p-2.5 rounded-xl border shadow-2xs"
                          :class="activeDetail.difference === 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : (activeDetail.difference < 0 ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-800')">
                         <span class="text-[10px] block font-medium">Selisih</span>
-                        <strong class="text-xs" x-text="(activeDetail.difference > 0 ? '+' : '') + money(activeDetail.difference)"></strong>
+                        <strong class="text-xs" x-text="activeDetail.difference === null ? '—' : (activeDetail.difference > 0 ? '+' : '') + money(activeDetail.difference)"></strong>
                     </div>
                 </div>
 

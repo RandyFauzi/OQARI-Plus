@@ -11,6 +11,7 @@ use App\Models\ProductRecipe;
 use App\Models\RawMaterial;
 use App\Models\Shop;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -149,6 +150,36 @@ class PosOfflineSyncTest extends TestCase
             ->assertUnprocessable();
 
         $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_late_offline_payment_is_recorded_on_its_original_uncounted_shift(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 23:50:00', 'Asia/Makassar')->utc());
+        [$cashier, $product] = $this->scenario(100);
+        $this->openRegister($cashier);
+        $original = CashRegisterSession::sole();
+        $recordedAt = now()->addMinutes(5)->toIso8601String();
+
+        $this->travel(12)->minutes();
+        $this->artisan('register:close-expired')->assertSuccessful();
+        $this->actingAs($cashier)->postJson(route('shift.open'), ['opening_cash' => 10000])->assertOk();
+        $new = CashRegisterSession::where('status', 'OPEN')->sole();
+        $payload = [
+            'request_id' => (string) Str::uuid(),
+            'payment_method' => 'CASH',
+            'amount_paid' => 25000,
+            'items' => [['id' => $product->id, 'qty' => 1]],
+            'offline_created_at' => $recordedAt,
+            'register_session_id' => $original->id,
+        ];
+
+        $this->postJson(route('admin.pos.orders.sync-offline'), $payload)->assertOk();
+        $this->assertSame('25000.00', $original->fresh()->expected_cash);
+        $this->assertSame('0.00', $new->fresh()->total_cash_sales);
+        $this->postJson(route('shift.close'), ['session_id' => $original->id, 'actual_cash' => 25000])->assertOk();
+        $this->postJson(route('admin.pos.orders.sync-offline'), [...$payload, 'request_id' => (string) Str::uuid()])
+            ->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
+        $this->assertDatabaseCount('payments', 1);
     }
 
     /**

@@ -2,10 +2,13 @@
 
 namespace App\Actions\Payment;
 
+use App\Actions\Register\ExpireRegisterShifts;
 use App\Jobs\SendOrderReceiptEmail;
 use App\Models\CashRegisterSession;
 use App\Models\Order;
 use App\Models\Payment;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -27,9 +30,9 @@ class ProcessPayment
      * @param  float  $amountPaid  Physical amount tendered by customer
      * @param  string|null  $reference  External reference (Xendit ID, transfer ref, etc.)
      */
-    public function execute(Order $order, string $method, float $amountPaid, ?string $reference = null): Payment
+    public function execute(Order $order, string $method, float $amountPaid, ?string $reference = null, ?int $registerSessionId = null, ?CarbonInterface $offlineCreatedAt = null): Payment
     {
-        return DB::transaction(function () use ($order, $method, $amountPaid, $reference) {
+        return DB::transaction(function () use ($order, $method, $amountPaid, $reference, $registerSessionId, $offlineCreatedAt) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             if ($order->payment_status === 'PAID') {
                 throw ValidationException::withMessages(['amount_paid' => 'Pesanan sudah dibayar.']);
@@ -38,12 +41,7 @@ class ProcessPayment
                 throw ValidationException::withMessages(['amount_paid' => 'Jumlah pembayaran kurang.']);
             }
 
-            $session = CashRegisterSession::where('user_id', auth()->id())
-                ->whereHas('register', fn ($query) => $query->where('shop_id', $order->shop_id))
-                ->where('status', 'OPEN')->lockForUpdate()->first();
-            if (! $session) {
-                throw ValidationException::withMessages(['amount_paid' => 'Buka shift kasir Anda sebelum menerima pembayaran.']);
-            }
+            $session = $this->paymentSession($order, $registerSessionId, $offlineCreatedAt);
             $change = $amountPaid - $order->grand_total;
 
             // 1. Create Payment record
@@ -70,6 +68,9 @@ class ProcessPayment
                 'QRIS' => $session->increment('total_qris_sales', $order->grand_total),
                 default => $session->increment('total_other_sales', $order->grand_total),
             };
+            if ($session->status === 'CLOSED' && strtoupper($method) === 'CASH') {
+                $session->increment('expected_cash', $order->grand_total);
+            }
 
             if ($order->customer_email) {
                 DB::afterCommit(function () use ($order) {
@@ -79,5 +80,39 @@ class ProcessPayment
 
             return $payment;
         });
+    }
+
+    private function paymentSession(Order $order, ?int $registerSessionId, ?CarbonInterface $offlineCreatedAt): CashRegisterSession
+    {
+        $scope = CashRegisterSession::where('user_id', auth()->id())
+            ->whereHas('register', fn ($query) => $query->where('shop_id', $order->shop_id));
+
+        if ($registerSessionId !== null || $offlineCreatedAt !== null) {
+            $session = $offlineCreatedAt ? (clone $scope)
+                ->when($registerSessionId !== null, fn (Builder $query) => $query->whereKey($registerSessionId))
+                ->whereRaw('COALESCE(opened_at, created_at) <= ?', [$offlineCreatedAt])
+                ->where(fn (Builder $query) => $query->where('status', 'OPEN')->orWhere('closed_at', '>=', $offlineCreatedAt))
+                ->latest('opened_at')->latest('id')->lockForUpdate()->first() : null;
+
+            if ($session) {
+                if ($session->status === 'OPEN' || ($session->status === 'CLOSED' && $session->actual_cash === null && $session->difference === null)) {
+                    return $session;
+                }
+                throw ValidationException::withMessages(['amount_paid' => 'Kas shift asal sudah dihitung. Cocokkan transaksi offline dengan owner.']);
+            }
+
+            if ($registerSessionId !== null || (clone $scope)->where('closed_at', '>=', $offlineCreatedAt)->exists()) {
+                throw ValidationException::withMessages(['amount_paid' => 'Shift asal transaksi offline tidak ditemukan. Cocokkan dengan owner.']);
+            }
+        }
+
+        $cutoff = app(ExpireRegisterShifts::class)->cutoff();
+        $session = $scope->where('status', 'OPEN')
+            ->whereRaw('COALESCE(opened_at, created_at) >= ?', [$cutoff])->lockForUpdate()->first();
+        if (! $session) {
+            throw ValidationException::withMessages(['amount_paid' => 'Buka shift kasir Anda sebelum menerima pembayaran.']);
+        }
+
+        return $session;
     }
 }

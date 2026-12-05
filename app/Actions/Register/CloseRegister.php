@@ -5,6 +5,7 @@ namespace App\Actions\Register;
 use App\Models\ActivityLog;
 use App\Models\CashRegisterSession;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,17 +25,22 @@ class CloseRegister
     {
         return DB::transaction(function () use ($cashier, $actualCash, $notes, $sessionId, $expectedConfirmation) {
             User::whereKey($cashier->id)->lockForUpdate()->firstOrFail();
-            $session = CashRegisterSession::where('user_id', $cashier->id)
-                ->whereHas('register', fn ($query) => $query->where('shop_id', $cashier->shop_id))
-                ->where('status', 'OPEN')->lockForUpdate()->first();
+            $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $cashier->shop_id))
+                ->when($cashier->role !== 'owner' || $sessionId === null, fn (Builder $query) => $query->where('user_id', $cashier->id))
+                ->when($sessionId !== null, fn (Builder $query) => $query->whereKey($sessionId))
+                ->where(fn (Builder $query) => $query->where('status', 'OPEN')->orWhere(fn (Builder $pending) => $pending
+                    ->where('status', 'CLOSED')->whereNotNull('closed_at')->whereNull('actual_cash')->whereNull('difference')))
+                ->when($sessionId === null, fn (Builder $query) => $query->where('status', 'OPEN'))
+                ->lockForUpdate()->first();
 
             if (! $session) {
+                if ($sessionId !== null) {
+                    throw ValidationException::withMessages(['session_id' => 'Shift tidak tersedia untuk dihitung. Muat ulang halaman.']);
+                }
                 throw ValidationException::withMessages(['actual_cash' => 'Tidak ada sesi kasir yang aktif untuk ditutup.']);
             }
 
-            if ($sessionId !== null && $sessionId !== $session->id) {
-                throw ValidationException::withMessages(['session_id' => 'Sesi kasir sudah berubah. Muat ulang halaman sebelum menutup.']);
-            }
+            $wasClosed = $session->status === 'CLOSED';
             $breakdown = $this->calculateExpectedCash->execute($session, true);
             $expectedCash = $breakdown['expected_cash'];
             if ($expectedConfirmation !== null && (int) round($expectedConfirmation * 100) !== (int) round($expectedCash * 100)) {
@@ -48,7 +54,7 @@ class CloseRegister
 
             $session->update([
                 'status' => 'CLOSED',
-                'closed_at' => now(),
+                'closed_at' => $wasClosed ? $session->closed_at : now(),
                 'actual_cash' => $actualCash,
                 'expected_cash' => $expectedCash,
                 'difference' => $difference,
@@ -57,9 +63,10 @@ class CloseRegister
 
             ActivityLog::create([
                 'shop_id' => $cashier->shop_id, 'user_id' => $cashier->id,
-                'action' => 'register.closed', 'entity_type' => CashRegisterSession::class, 'entity_id' => $session->id,
-                'description' => 'Menutup sesi kasir #'.$session->id,
-                'new_values' => array_merge($breakdown, ['actual_cash' => $actualCash, 'difference' => $difference, 'reconciliation_status' => $session->reconciliation_status, 'notes' => $notes]),
+                'action' => $wasClosed ? 'register.reconciled' : 'register.closed',
+                'entity_type' => CashRegisterSession::class, 'entity_id' => $session->id,
+                'description' => ($wasClosed ? 'Menghitung kas shift #' : 'Menutup sesi kasir #').$session->id,
+                'new_values' => array_merge($breakdown, ['opened_by' => $session->user_id, 'actual_cash' => $actualCash, 'difference' => $difference, 'reconciliation_status' => $session->reconciliation_status, 'notes' => $notes]),
             ]);
 
             return $session->fresh();

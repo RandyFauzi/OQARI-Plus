@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Register\CalculateExpectedCash;
 use App\Actions\Register\CloseRegister;
+use App\Actions\Register\ExpireRegisterShifts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CloseRegisterRequest;
 use App\Http\Requests\RegisterHistoryRequest;
@@ -23,7 +24,7 @@ use Illuminate\View\View;
 
 class CashRegisterController extends Controller
 {
-    public function openShift(Request $request)
+    public function openShift(Request $request, ExpireRegisterShifts $expire)
     {
         if ($request->has('opening_cash') && is_string($request->opening_cash)) {
             $val = trim($request->opening_cash);
@@ -42,6 +43,7 @@ class CashRegisterController extends Controller
         ]);
 
         $user = Auth::user();
+        $expire->execute((int) $user->shop_id);
 
         return DB::transaction(function () use ($user, $request) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
@@ -65,24 +67,20 @@ class CashRegisterController extends Controller
                 $register = $request->filled('register_id')
                     ? (clone $registers)->findOrFail($request->integer('register_id'))
                     : (clone $registers)->whereDoesntHave('sessions', fn ($scope) => $scope->where('status', 'OPEN'))->orderBy('id')->first();
-                if (! $register || $register->sessions()->where('status', 'OPEN')->exists()) {
-                    $openSession = CashRegisterSession::whereIn('cash_register_id', (clone $registers)->pluck('id'))
-                        ->where('status', 'OPEN')
-                        ->with('user:id,name')
-                        ->latest('opened_at')
-                        ->first();
-                    $holder = $openSession?->user?->name;
-                    $message = $holder
-                        ? "Terminal kasir sedang digunakan oleh {$holder}. Tutup shift di menu Hitung Uang Kas terlebih dahulu."
-                        : 'Semua terminal yang dipilih sedang digunakan.';
-
-                    throw ValidationException::withMessages(['register_id' => $message]);
-                }
             } else {
+                $user->shop()->lockForUpdate()->firstOrFail();
                 $register = CashRegister::firstOrCreate(
                     ['shop_id' => $user->shop_id, 'name' => 'Main Register'],
                     ['is_active' => true],
                 );
+            }
+
+            $occupied = $branch ? $register?->sessions()->where('status', 'OPEN')->with('user:id,name')->latest('id')->first() : null;
+            if (! $register || $occupied) {
+                $holder = $occupied?->user?->name;
+                throw ValidationException::withMessages(['register_id' => $holder
+                    ? "Shift {$holder} masih aktif di {$register->name}. Pilih terminal lain atau tutup shift lama."
+                    : 'Tidak ada terminal kosong. Periksa shift aktif di Hitung Uang Kas.']);
             }
 
             $session = CashRegisterSession::create([
@@ -115,16 +113,16 @@ class CashRegisterController extends Controller
         $user = $request->user();
         $filters = $request->validated();
         $scope = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id));
-        $activeSession = (clone $scope)->where('user_id', $user->id)
-            ->where('status', 'OPEN')
-            ->with(['register', 'transactions' => fn ($q) => $q->whereNull('cancelled_at')->latest('id')])
-            ->latest('id')
-            ->first()
-            ?? (clone $scope)
-                ->where('status', 'OPEN')
-                ->with(['register', 'transactions' => fn ($q) => $q->whereNull('cancelled_at')->latest('id')])
-                ->latest('id')
-                ->first();
+        $closeable = (clone $scope)->when($user->role !== 'owner', fn ($query) => $query->where('user_id', $user->id));
+        $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])
+            ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$user->id])->latest('id')->get();
+        $activeSession = isset($filters['shift'])
+            ? (clone $closeable)->whereKey($filters['shift'])
+                ->where(fn ($query) => $query->where('status', 'OPEN')->orWhere(fn ($pending) => $pending
+                    ->where('status', 'CLOSED')->whereNotNull('closed_at')->whereNull('actual_cash')->whereNull('difference')))
+                ->firstOrFail()
+            : $openSessions->first();
+        $activeSession?->load(['register', 'user', 'transactions' => fn ($query) => $query->whereNull('cancelled_at')->latest('id')]);
         $breakdown = $activeSession ? $calculateExpectedCash->execute($activeSession) : null;
         $history = (clone $scope)->with(['user', 'register']);
         if (! $user->can('view-reports')) {
@@ -181,7 +179,7 @@ class CashRegisterController extends Controller
         $shop = $user->shop;
         $sessions = $history->latest('id')->paginate(20)->withQueryString();
 
-        return view('Admin.Register.index', compact('activeSession', 'breakdown', 'sessions', 'filters', 'shop', 'statusCounts'));
+        return view('Admin.Register.index', compact('activeSession', 'openSessions', 'breakdown', 'sessions', 'filters', 'shop', 'statusCounts'));
     }
 
     public function closeShift(CloseRegisterRequest $request, CloseRegister $closeRegister): JsonResponse|RedirectResponse
@@ -193,7 +191,7 @@ class CashRegisterController extends Controller
             return response()->json(['success' => true, 'session' => $session, 'difference' => $session->difference]);
         }
 
-        return redirect()->route('admin.register.index')->with('success', 'Shift berhasil ditutup. Status: '.match ($session->reconciliation_status) {
+        return redirect()->route('admin.register.index')->with('success', 'Shift berhasil ditutup dan hitung kas tersimpan. '.match ($session->reconciliation_status) {
             'SHORT' => 'Kas kurang', 'OVER' => 'Kas lebih', default => 'Kas sesuai'
         }.'.');
     }
@@ -224,73 +222,74 @@ class CashRegisterController extends Controller
 
         $user = $request->user();
 
-        // Cari sesi register yang sedang aktif (milik kasir atau milik toko)
-        $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
-            ->where('status', 'OPEN')
-            ->where('user_id', $user->id)
-            ->latest('id')
-            ->first()
-            ?? CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
+        return DB::transaction(function () use ($request, $calculateExpectedCash, $validated, $user): JsonResponse|RedirectResponse {
+            $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
                 ->where('status', 'OPEN')
+                ->where('user_id', $user->id)
                 ->latest('id')
-                ->first();
+                ->lockForUpdate()->first()
+                ?? CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
+                    ->where('status', 'OPEN')
+                    ->latest('id')
+                    ->lockForUpdate()->first();
 
-        if (! $session) {
-            if ($request->wantsJson() || $request->ajax()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu untuk mencatat pengeluaran kas.',
-                ], 422);
+            if (! $session) {
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu untuk mencatat pengeluaran kas.',
+                    ], 422);
+                }
+
+                return redirect()->back()->with('error', 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu.');
             }
 
-            return redirect()->back()->with('error', 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu.');
-        }
+            $item = trim($validated['item']);
+            $notes = ! empty($validated['notes']) ? trim($validated['notes']) : null;
+            $categoryPrefix = ! empty($validated['category']) && $validated['category'] !== 'Operasional' ? '['.trim($validated['category']).'] ' : '';
+            $description = $notes ? "{$categoryPrefix}{$item} - {$notes}" : "{$categoryPrefix}{$item}";
 
-        $item = trim($validated['item']);
-        $notes = ! empty($validated['notes']) ? trim($validated['notes']) : null;
-        $categoryPrefix = ! empty($validated['category']) && $validated['category'] !== 'Operasional' ? '['.trim($validated['category']).'] ' : '';
-        $description = $notes ? "{$categoryPrefix}{$item} - {$notes}" : "{$categoryPrefix}{$item}";
+            $transactionData = [
+                'type' => 'CASH_OUT',
+                'amount' => (float) $validated['amount'],
+                'description' => $description,
+            ];
 
-        $transactionData = [
-            'type' => 'CASH_OUT',
-            'amount' => (float) $validated['amount'],
-            'description' => $description,
-        ];
+            if (Schema::hasColumn('cash_drawer_transactions', 'user_id')) {
+                $transactionData['user_id'] = $user->id;
+            }
 
-        if (Schema::hasColumn('cash_drawer_transactions', 'user_id')) {
-            $transactionData['user_id'] = $user->id;
-        }
+            if (Schema::hasColumn('cash_drawer_transactions', 'shop_id')) {
+                $transactionData['shop_id'] = $user->shop_id;
+            }
 
-        if (Schema::hasColumn('cash_drawer_transactions', 'shop_id')) {
-            $transactionData['shop_id'] = $user->shop_id;
-        }
+            $transaction = $session->transactions()->create($transactionData);
 
-        $transaction = $session->transactions()->create($transactionData);
+            if (class_exists(ActivityLog::class)) {
+                ActivityLog::create([
+                    'shop_id' => $user->shop_id,
+                    'user_id' => $user->id,
+                    'action' => 'cash_drawer.cash_out',
+                    'entity_type' => CashRegisterSession::class,
+                    'entity_id' => $session->id,
+                    'description' => 'Mencatat kas keluar Rp '.number_format((float) $validated['amount'], 0, ',', '.')." ({$description})",
+                    'ip_address' => $request->ip(),
+                    'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
+                ]);
+            }
 
-        if (class_exists(ActivityLog::class)) {
-            ActivityLog::create([
-                'shop_id' => $user->shop_id,
-                'user_id' => $user->id,
-                'action' => 'cash_drawer.cash_out',
-                'entity_type' => CashRegisterSession::class,
-                'entity_id' => $session->id,
-                'description' => 'Mencatat kas keluar Rp '.number_format((float) $validated['amount'], 0, ',', '.')." ({$description})",
-                'ip_address' => $request->ip(),
-                'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
-            ]);
-        }
+            $breakdown = $calculateExpectedCash->execute($session);
 
-        $breakdown = $calculateExpectedCash->execute($session);
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat!',
+                    'transaction' => $transaction,
+                    'breakdown' => $breakdown,
+                ]);
+            }
 
-        if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat!',
-                'transaction' => $transaction,
-                'breakdown' => $breakdown,
-            ]);
-        }
-
-        return redirect()->back()->with('success', 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat.');
+            return redirect()->back()->with('success', 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat.');
+        }, 3);
     }
 }
