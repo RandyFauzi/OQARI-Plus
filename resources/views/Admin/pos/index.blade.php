@@ -200,8 +200,68 @@
 {{-- ═══════════════════════════════════════════════════════════ --}}
 <div class="flex-1 p-3 sm:p-4 lg:p-[20px] xl:p-[24px] flex flex-col lg:flex-row items-start gap-4 lg:gap-[18px] pb-24 lg:pb-[24px]">
 
-    {{-- LEFT COLUMN: Menu Catalog --}}
+    {{-- LEFT COLUMN: Compact Antrean (max 3) + Menu Catalog (Figma 256:46) --}}
     <div class="flex-1 w-full min-w-0 flex flex-col gap-[16px]">
+
+        {{-- 1. COMPACT ANTREAN STRIP (Max 3 latest orders: QRIS, Merchant, Active) --}}
+        <section class="bg-white border border-[#e6e5e0] rounded-[16px] p-3.5 sm:p-4 flex flex-col gap-3 shadow-2xs">
+            <div class="flex items-center justify-between">
+                <h2 class="text-[15px] font-bold text-[#111827] flex items-center gap-1.5 leading-tight">
+                    <span>Antrean</span>
+                    <span class="font-normal text-[#71717a]">(<span x-text="queueOrders.length">0</span>)</span>
+                </h2>
+                <a href="{{ route('admin.orders.index') }}" class="inline-flex items-center gap-1 text-[12px] font-semibold text-[#df5826] hover:text-[#b84218] transition">
+                    <span>Semua Pesanan</span>
+                    <i class="fas fa-chevron-right text-[10px]"></i>
+                </a>
+            </div>
+
+            <div x-show="visibleQueueOrders.length === 0" x-cloak class="bg-[#f8f9fa] border border-dashed border-[#e6e5e0] rounded-[12px] py-2.5 px-4 flex items-center justify-center text-center">
+                <p class="text-[12px] text-[#71717a]">Belum ada antrean pesanan aktif.</p>
+            </div>
+
+            <div x-show="visibleQueueOrders.length > 0" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                <template x-for="order in visibleQueueOrders" :key="order.id">
+                    <button type="button" @click="openOrderDetail(order)"
+                         class="w-full text-left bg-white border border-[#e5e7eb] hover:border-[#df5826]/60 rounded-[12px] p-2.5 flex items-center justify-between gap-2.5 shadow-[0px_1px_4px_rgba(0,0,0,0.03)] hover:shadow-sm transition-all cursor-pointer group select-none">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <template x-if="channelMeta(order.order_channel || order.fulfillment_type).merchant">
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa]">
+                                    <img :src="@js(asset('images/sparta')) + '/' + channelMeta(order.order_channel || order.fulfillment_type).icon" class="h-5 w-5" alt="">
+                                </div>
+                            </template>
+                            <template x-if="!channelMeta(order.order_channel || order.fulfillment_type).merchant">
+                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-bold text-[#111827]"
+                                     x-text="order.channel_code || channelMeta(order.order_channel || order.fulfillment_type).short"></div>
+                            </template>
+
+                            <div class="min-w-0">
+                                <h4 class="text-[13px] font-bold text-[#111827] truncate group-hover:text-[#df5826] transition-colors leading-tight"
+                                    x-text="getOrderQueueTitle(order)"></h4>
+                                <div class="flex items-center gap-1 text-[11px] text-[#71717a] mt-0.5 leading-tight truncate">
+                                    <span x-text="(order.items_count || (order.items ? order.items.length : 0)) + ' Items'"></span>
+                                    <span class="text-[#d4d4d8]">·</span>
+                                    <span class="truncate" x-text="order.merchant_order_code || '#' + order.id"></span>
+                                    <span class="text-[#d4d4d8]">·</span>
+                                    <span class="shrink-0" x-text="order.awaiting_qris ? 'QRIS' : (order.is_open_bill ? 'Open Bill' : (order.payment_method === 'OTHER' && channelMeta(order.order_channel).merchant ? 'Aplikasi' : (order.payment_method || 'PAID')))"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="shrink-0">
+                            <span x-show="order.awaiting_qris"
+                                  class="px-2 py-0.5 rounded-[7px] text-[10px] font-bold whitespace-nowrap inline-flex items-center bg-amber-50 border border-amber-200 text-amber-700">
+                                Konfirmasi QRIS
+                            </span>
+                            <span x-show="!order.awaiting_qris"
+                                  :class="getOrderStatusInfo(order).classes"
+                                  class="px-2 py-0.5 rounded-[7px] text-[10px] font-bold whitespace-nowrap inline-flex items-center"
+                                  x-text="getOrderStatusInfo(order).label"></span>
+                        </div>
+                    </button>
+                </template>
+            </div>
+        </section>
 
         {{-- MENU CATALOG SECTION (Figma 45:12312) --}}
         <section class="bg-white border border-[#e6e5e0] rounded-[16px] p-[14px] flex flex-col">

@@ -312,6 +312,26 @@ export function posApp(customerScreen = null) {
         },
 
         // ── Queue Formatting Helpers (Figma Frame 1597884462) ──
+        get queueOrders() {
+            const seen = new Set();
+            const merged = [];
+            for (const qris of (this.staticQrisOrders || [])) {
+                if (qris?.id && !seen.has(qris.id)) {
+                    seen.add(qris.id);
+                    merged.push({ ...qris, awaiting_qris: true });
+                }
+            }
+            for (const order of (this.activeOrders || [])) {
+                if (order?.id && !seen.has(order.id)) {
+                    seen.add(order.id);
+                    merged.push(order);
+                }
+            }
+            return merged;
+        },
+        get visibleQueueOrders() {
+            return this.queueOrders.slice(0, 3);
+        },
         openOrderDetail(order) {
             if (!order || !order.id) return;
             this.$dispatch('open-order-detail', order);
