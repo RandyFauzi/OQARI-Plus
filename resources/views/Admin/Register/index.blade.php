@@ -99,18 +99,34 @@
             </div>
         @endif
 
-        {{-- 2-TAB SWITCH BAR (Figma 220:2220 & 221:2978) --}}
-        <div class="border-b border-[#e6e5e0] flex items-center gap-2">
+        {{-- 4-TAB SWITCH BAR --}}
+        <div class="border-b border-[#e6e5e0] flex items-center gap-2 overflow-x-auto hide-scroll">
             <button type="button" @click="activeTab = 'hitung'"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px]"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px] whitespace-nowrap"
                     :class="activeTab === 'hitung' 
                         ? 'border-[#df5826] bg-[#fff8f5] text-[#df5826]' 
                         : 'border-transparent text-[#71717a] hover:text-[#18181b] hover:bg-white/60'">
                 <i class="fas fa-calculator text-xs"></i>
                 <span>Hitung Uang Kas</span>
             </button>
+            <button type="button" @click="activeTab = 'petty'"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px] whitespace-nowrap"
+                    :class="activeTab === 'petty' 
+                        ? 'border-[#df5826] bg-[#fff8f5] text-[#df5826]' 
+                        : 'border-transparent text-[#71717a] hover:text-[#18181b] hover:bg-white/60'">
+                <i class="fas fa-coins text-xs"></i>
+                <span>Petty Cash</span>
+            </button>
+            <button type="button" @click="activeTab = 'pendapatan'"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px] whitespace-nowrap"
+                    :class="activeTab === 'pendapatan' 
+                        ? 'border-[#df5826] bg-[#fff8f5] text-[#df5826]' 
+                        : 'border-transparent text-[#71717a] hover:text-[#18181b] hover:bg-white/60'">
+                <i class="fas fa-chart-line text-xs"></i>
+                <span>Pendapatan Harian</span>
+            </button>
             <button type="button" @click="activeTab = 'riwayat'"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px]"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-t-xl transition cursor-pointer border-b-2 -mb-[1px] whitespace-nowrap"
                     :class="activeTab === 'riwayat' 
                         ? 'border-[#df5826] bg-[#fff8f5] text-[#df5826]' 
                         : 'border-transparent text-[#71717a] hover:text-[#18181b] hover:bg-white/60'">
@@ -175,8 +191,23 @@
                                         <span class="sr-only">{{ number_format($breakdown['expected_cash'], 2, ',', '.') }}</span>
                                     </div>
                                     <p class="text-xs text-[#71717a] mt-1">
-                                        Jumlah uang yang seharusnya ada di laci kasir.
+                                        Total uang fisik di laci = Sisa Petty Cash + Pendapatan Tunai.
                                     </p>
+
+                                    <div class="mt-4 grid grid-cols-2 gap-2.5">
+                                        <button type="button" @click="activeTab = 'petty'" class="text-left rounded-xl border border-orange-200 bg-orange-50/60 p-3 hover:bg-orange-50 transition cursor-pointer">
+                                            <span class="text-[11px] font-semibold text-[#df5826] block">Sisa Petty Cash</span>
+                                            <span class="text-sm font-bold text-[#18181b] mt-0.5 block">
+                                                Rp {{ number_format($breakdown['petty_cash_balance'] ?? ($breakdown['opening_cash'] + $breakdown['cash_in'] - $breakdown['cash_out']), 0, ',', '.') }}
+                                            </span>
+                                        </button>
+                                        <button type="button" @click="activeTab = 'pendapatan'" class="text-left rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 hover:bg-emerald-50 transition cursor-pointer">
+                                            <span class="text-[11px] font-semibold text-emerald-700 block">Pendapatan Tunai</span>
+                                            <span class="text-sm font-bold text-[#18181b] mt-0.5 block">
+                                                Rp {{ number_format($breakdown['cash_sales'], 0, ',', '.') }}
+                                            </span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {{-- Collapsible Accordion: Rincian Perhitungan (Figma 220:2216) --}}
@@ -633,7 +664,188 @@
             @endif
         </div>
 
-        {{-- TAB 2: RIWAYAT TUTUP KASIR (Figma 221:2978) --}}
+        {{-- TAB 2: PETTY CASH (KAS KECIL HARIAN) --}}
+        <div x-show="activeTab === 'petty'" x-cloak x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-5">
+            @if($activeSession && $breakdown)
+                @php
+                    $pettyBalance = $breakdown['petty_cash_balance'] ?? ($breakdown['opening_cash'] + $breakdown['cash_in'] - $breakdown['cash_out']);
+                @endphp
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Petty Cash Awal</span>
+                        <div class="text-xl font-bold text-[#18181b] mt-1">Rp {{ number_format($breakdown['opening_cash'], 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Modal awal kembalian &amp; operasional hari ini.</p>
+                    </div>
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Top Up / Kas Masuk Lain</span>
+                        <div class="text-xl font-bold text-emerald-600 mt-1">+ Rp {{ number_format($breakdown['cash_in'], 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Penambahan kas non-penjualan.</p>
+                    </div>
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Pengeluaran Kecil</span>
+                        <div class="text-xl font-bold text-red-600 mt-1">- Rp {{ number_format($breakdown['cash_out'], 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Pembelian kecil / operasional dari laci.</p>
+                    </div>
+                    <div class="bg-[#fff8f5] border border-orange-200 rounded-2xl p-4">
+                        <span class="text-xs font-semibold text-[#df5826]">Saldo Sisa Petty Cash</span>
+                        <div class="text-xl font-bold text-[#18181b] mt-1">Rp {{ number_format($pettyBalance, 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Modal yang harus disisakan untuk shift/besok.</p>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-[#e6e5e0] rounded-2xl overflow-hidden">
+                    <div class="px-5 py-4 border-b border-[#f0f0ee] flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-[#18181b]">Mutasi Petty Cash</h2>
+                            <p class="text-xs text-[#71717a]">Catatan keluar-masuk kas kecil (terpisah dari omzet penjualan).</p>
+                        </div>
+                        <button type="button" @click="$dispatch('open-cash-out-modal')"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#df5826] hover:bg-[#c84a1d] text-white text-xs font-bold transition cursor-pointer">
+                            <i class="fas fa-plus"></i>
+                            <span>Catat Kas Masuk / Pengeluaran</span>
+                        </button>
+                    </div>
+                    @if($activeSession->transactions->isEmpty())
+                        <div class="p-8 text-center text-xs text-[#71717a]">
+                            Belum ada mutasi Petty Cash tambahan pada sesi hari ini.
+                        </div>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-[#fafaf9] border-b border-[#e6e5e0] text-[#71717a]">
+                                    <tr>
+                                        <th class="px-5 py-3 font-semibold">Waktu</th>
+                                        <th class="px-5 py-3 font-semibold">Jenis</th>
+                                        <th class="px-5 py-3 font-semibold">Keterangan</th>
+                                        <th class="px-5 py-3 font-semibold text-right">Nominal</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#f0f0ee]">
+                                    @foreach($activeSession->transactions as $tx)
+                                        <tr>
+                                            <td class="px-5 py-3 text-[#71717a]">{{ $tx->created_at?->timezone(config('attendance.timezone') ?? config('app.timezone'))->format('H:i') }}</td>
+                                            <td class="px-5 py-3">
+                                                @if($tx->type === 'CASH_IN')
+                                                    <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold">Kas Masuk</span>
+                                                @else
+                                                    <span class="px-2 py-0.5 rounded-md bg-red-50 text-red-700 font-semibold">Pengeluaran</span>
+                                                @endif
+                                            </td>
+                                            <td class="px-5 py-3 text-[#18181b]">{{ $tx->reason ?: '-' }}</td>
+                                            <td class="px-5 py-3 text-right font-bold {{ $tx->type === 'CASH_IN' ? 'text-emerald-600' : 'text-red-600' }}">
+                                                {{ $tx->type === 'CASH_IN' ? '+' : '-' }} Rp {{ number_format((float) $tx->amount, 0, ',', '.') }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="bg-white border border-[#e6e5e0] rounded-2xl p-8 text-center text-xs text-[#71717a]">
+                    Belum ada sesi Petty Cash aktif hari ini.
+                </div>
+            @endif
+        </div>
+
+        {{-- TAB 3: PENDAPATAN HARIAN (OMZET PENJUALAN TERPISAH DARI PETTY CASH) --}}
+        <div x-show="activeTab === 'pendapatan'" x-cloak x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-5">
+            @if($activeSession && $breakdown)
+                @php
+                    $cashSales = (float) ($breakdown['cash_sales'] ?? $activeSession->total_cash_sales);
+                    $qrisSales = (float) ($activeSession->total_qris_sales ?? 0);
+                    $otherSales = (float) ($activeSession->total_other_sales ?? 0);
+                    $totalRevenue = $cashSales + $qrisSales + $otherSales;
+                    $pettyBalance = (float) ($breakdown['petty_cash_balance'] ?? ($breakdown['opening_cash'] + $breakdown['cash_in'] - $breakdown['cash_out']));
+                @endphp
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Penjualan Tunai (Cash)</span>
+                        <div class="text-xl font-bold text-emerald-600 mt-1">Rp {{ number_format($cashSales, 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Setoran tunai murni (di luar Petty Cash).</p>
+                    </div>
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Penjualan QRIS</span>
+                        <div class="text-xl font-bold text-[#18181b] mt-1">Rp {{ number_format($qrisSales, 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Masuk ke rekening / settlement QRIS.</p>
+                    </div>
+                    <div class="bg-white border border-[#e6e5e0] rounded-2xl p-4">
+                        <span class="text-xs font-medium text-[#71717a]">Aplikasi / Transfer / Lainnya</span>
+                        <div class="text-xl font-bold text-[#18181b] mt-1">Rp {{ number_format($otherSales, 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-[#71717a] mt-1">Gojek, Shopee, Grab, Transfer, EDC.</p>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                        <span class="text-xs font-semibold text-emerald-800">Total Pendapatan Harian</span>
+                        <div class="text-xl font-bold text-emerald-900 mt-1">Rp {{ number_format($totalRevenue, 0, ',', '.') }}</div>
+                        <p class="text-[11px] text-emerald-700 mt-1">Total seluruh omzet penjualan sesi ini.</p>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-[#e6e5e0] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#18181b]">Panduan Pemisahan Uang Saat Closing</h3>
+                        <p class="text-xs text-[#71717a] mt-1">
+                            Total uang fisik di laci (<strong>Rp {{ number_format($breakdown['expected_cash'], 0, ',', '.') }}</strong>) terdiri dari
+                            <strong>Rp {{ number_format($pettyBalance, 0, ',', '.') }}</strong> sisa Petty Cash dan
+                            <strong>Rp {{ number_format($cashSales, 0, ',', '.') }}</strong> setoran penjualan tunai bersih.
+                        </p>
+                    </div>
+                    <button type="button" @click="activeTab = 'hitung'"
+                            class="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#e6e5e0] bg-white hover:bg-gray-50 text-xs font-semibold text-[#18181b] cursor-pointer">
+                        <i class="fas fa-calculator text-[#df5826]"></i>
+                        <span>Ke Hitung Uang Kas</span>
+                    </button>
+                </div>
+
+                <div class="bg-white border border-[#e6e5e0] rounded-2xl overflow-hidden">
+                    <div class="px-5 py-4 border-b border-[#f0f0ee]">
+                        <h2 class="text-sm font-bold text-[#18181b]">Rincian Transaksi Penjualan Sesi Ini</h2>
+                        <p class="text-xs text-[#71717a]">Daftar pesanan lunas yang tercatat sejak sesi dibuka ({{ ($shiftOrders ?? collect())->count() }} transaksi).</p>
+                    </div>
+                    @if(($shiftOrders ?? collect())->isEmpty())
+                        <div class="p-8 text-center text-xs text-[#71717a]">
+                            Belum ada transaksi penjualan lunas pada sesi ini.
+                        </div>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-[#fafaf9] border-b border-[#e6e5e0] text-[#71717a]">
+                                    <tr>
+                                        <th class="px-5 py-3 font-semibold">Order</th>
+                                        <th class="px-5 py-3 font-semibold">Pelanggan</th>
+                                        <th class="px-5 py-3 font-semibold">Channel</th>
+                                        <th class="px-5 py-3 font-semibold">Metode</th>
+                                        <th class="px-5 py-3 font-semibold">Waktu</th>
+                                        <th class="px-5 py-3 font-semibold text-right">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#f0f0ee]">
+                                    @foreach($shiftOrders as $ord)
+                                        <tr>
+                                            <td class="px-5 py-3 font-bold text-[#18181b]">#{{ $ord->id }}</td>
+                                            <td class="px-5 py-3 text-[#18181b]">{{ $ord->customer_name ?: 'Walk-in Customer' }}</td>
+                                            <td class="px-5 py-3 text-[#71717a]">{{ $ord->channelLabel() }}</td>
+                                            <td class="px-5 py-3">
+                                                <span class="px-2 py-0.5 rounded-md bg-[#f4f4f3] text-[#18181b] font-semibold">{{ $ord->payment_method ?: 'CASH' }}</span>
+                                            </td>
+                                            <td class="px-5 py-3 text-[#71717a]">{{ ($ord->paid_at ?? $ord->created_at)?->timezone(config('attendance.timezone') ?? config('app.timezone'))->format('H:i') }}</td>
+                                            <td class="px-5 py-3 text-right font-bold text-[#18181b]">Rp {{ number_format((float) $ord->grand_total, 0, ',', '.') }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+                </div>
+            @else
+                <div class="bg-white border border-[#e6e5e0] rounded-2xl p-8 text-center text-xs text-[#71717a]">
+                    Belum ada sesi aktif hari ini. Lihat riwayat penjualan per shift pada tab Riwayat Tutup Kasir.
+                </div>
+            @endif
+        </div>
+
+        {{-- TAB 4: RIWAYAT TUTUP KASIR (Figma 221:2978) --}}
         <div x-show="activeTab === 'riwayat'" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" class="space-y-5">
             
             {{-- BANNER: Selesai beroperasi hari ini? (Figma 221:2978) --}}

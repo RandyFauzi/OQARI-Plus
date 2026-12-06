@@ -11,6 +11,7 @@ use App\Http\Requests\RegisterHistoryRequest;
 use App\Models\ActivityLog;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
+use App\Models\Order;
 use App\Models\User;
 use App\Services\BranchContext;
 use Illuminate\Http\JsonResponse;
@@ -186,8 +187,18 @@ class CashRegisterController extends Controller
 
         $shop = $user->shop;
         $sessions = $history->latest('id')->paginate(20)->withQueryString();
+        $shiftOrders = $activeSession
+            ? Order::where('shop_id', $user->shop_id)
+                ->where('payment_status', 'PAID')
+                ->where('order_status', '!=', 'CANCELLED')
+                ->where('created_at', '>=', $activeSession->opened_at ?? $activeSession->created_at)
+                ->when($activeSession->closed_at, fn ($query, $closedAt) => $query->where('created_at', '<=', $closedAt))
+                ->latest('id')
+                ->limit(100)
+                ->get(['id', 'customer_name', 'payment_method', 'order_channel', 'fulfillment_type', 'grand_total', 'paid_at', 'created_at'])
+            : collect();
 
-        return view('Admin.Register.index', compact('activeSession', 'openSessions', 'breakdown', 'sessions', 'filters', 'shop', 'statusCounts'));
+        return view('Admin.Register.index', compact('activeSession', 'openSessions', 'breakdown', 'sessions', 'filters', 'shop', 'statusCounts', 'shiftOrders'));
     }
 
     public function closeShift(CloseRegisterRequest $request, CloseRegister $closeRegister): JsonResponse|RedirectResponse
