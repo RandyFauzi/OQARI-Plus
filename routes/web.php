@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\ModifierController;
 use App\Http\Controllers\Admin\OnboardingController;
 use App\Http\Controllers\Admin\OutletAccessController;
 use App\Http\Controllers\Admin\OwnerDashboardController;
+use App\Http\Controllers\Admin\OwnerSalesImportController;
 use App\Http\Controllers\Admin\PosController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
 use App\Http\Controllers\Admin\ReportController;
@@ -75,6 +76,16 @@ Route::get('/harga', function () {
 
 Route::get('/admin/owner/dashboard', OwnerDashboardController::class)
     ->middleware(['auth', 'schema:branches,orders'])->name('admin.owner.dashboard');
+
+Route::middleware(['auth', 'schema:branches,orders,payments'])
+    ->controller(OwnerSalesImportController::class)
+    ->prefix('admin/owner/import-sales')
+    ->name('admin.owner.import.')
+    ->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/preview', 'preview')->name('preview');
+        Route::post('/', 'store')->name('store');
+    });
 
 Route::middleware(['auth', 'can:view-customers', 'schema:customers'])->controller(CustomerPurchaseController::class)
     ->prefix('admin/owner/customers')->name('admin.owner.customers.')->group(function () {

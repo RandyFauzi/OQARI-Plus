@@ -10,6 +10,9 @@
             <p class="mt-1 text-[13px] leading-[18px] text-[#7f837e]">{{ auth()->user()->shop->name }} · Pantau performa penjualan seluruh outlet.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            <a href="{{ route('admin.owner.import.index') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-4 text-sm font-semibold text-orange-800 hover:bg-orange-100 focus-visible:ring-2 focus-visible:ring-orange-700">
+                <i class="fas fa-file-import" aria-hidden="true"></i> Import Data POS
+            </a>
             <a href="{{ route('admin.owner.customers.index') }}" class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-orange-700">
                 <i class="fas fa-address-book" aria-hidden="true"></i> Pelanggan
             </a>

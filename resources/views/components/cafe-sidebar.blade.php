@@ -46,6 +46,9 @@ $groups = [
         ($member?->role === 'owner' && config('custom_domains.enabled'))
             ? [null, 'Domain Kustom', 'fa-globe', 'admin.custom-domain.index', null]
             : null,
+        ($member?->role === 'owner')
+            ? [null, 'Import Data POS', 'fa-file-import', 'admin.owner.import.index', null]
+            : null,
         ['manage-settings', 'Jam Operasional', 'fa-clock', 'admin.operating-hours.index', 'images/sparta/clock.svg'],
         ['manage-settings', 'Pengaturan Struk', 'fa-print', 'admin.receipt-settings.index', 'images/sparta/nav-struk.svg'],
         ['manage-hpp', 'Kalkulator HPP', 'fa-calculator', 'admin.hpp.index', 'images/sparta/nav-hpp.svg'],
@@ -55,7 +58,7 @@ $groups = [
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
-        'admin.users.index', 'admin.attendance.index', 'admin.checklists.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
+        'admin.users.index', 'admin.attendance.index', 'admin.checklists.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.owner.import.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
     if ($cafe->outlet_login_enabled) {
         $businessRoutes[] = 'admin.attendance.index';
