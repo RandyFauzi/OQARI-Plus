@@ -315,16 +315,26 @@ export function posApp(customerScreen = null) {
         get queueOrders() {
             const seen = new Set();
             const merged = [];
+            const normalize = (order, extra = {}) => {
+                const items = Array.isArray(order.items) ? order.items : [];
+                const computedCount = items.reduce((sum, item) => sum + Number(item.qty ?? item.quantity ?? 1), 0);
+                const rawCount = Number(order.items_count ?? 0);
+                return {
+                    ...order,
+                    ...extra,
+                    items_count: rawCount > 0 ? rawCount : computedCount,
+                };
+            };
             for (const qris of (this.staticQrisOrders || [])) {
                 if (qris?.id && !seen.has(qris.id)) {
                     seen.add(qris.id);
-                    merged.push({ ...qris, awaiting_qris: true });
+                    merged.push(normalize(qris, { awaiting_qris: true }));
                 }
             }
             for (const order of (this.activeOrders || [])) {
                 if (order?.id && !seen.has(order.id)) {
                     seen.add(order.id);
-                    merged.push(order);
+                    merged.push(normalize(order));
                 }
             }
             return merged;
@@ -373,7 +383,7 @@ export function posApp(customerScreen = null) {
             if (!order) return 'Pelanggan';
             const cust = String(order.customer_name || '').trim();
             const isGenericCust = !cust || cust.toLowerCase() === 'walk-in customer' || cust.toLowerCase() === 'pelanggan';
-            const source = this.channelMeta(order.order_channel || order.fulfillment_type);
+            const source = this.orderChannelInfo(order);
             if (source.merchant) return isGenericCust ? source.label : cust;
 
             const rawTable = order.table && typeof order.table === 'object' ? (order.table.name || '') : String(order.table || '');
@@ -594,6 +604,9 @@ export function posApp(customerScreen = null) {
         },
         channelMeta(channel) {
             return orderChannelMeta(channel || this.orderChannel);
+        },
+        orderChannelInfo(order) {
+            return orderChannelMeta(order?.order_channel || order?.fulfillment_type || 'DINE_IN');
         },
         get isMerchantOrder() {
             return this.channelMeta().merchant === true;

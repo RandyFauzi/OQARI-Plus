@@ -341,10 +341,44 @@ class PosController extends Controller
             return response()->json([]);
         }
 
-        return response()->json(Order::where('shop_id', $request->user()->shop_id)
-            ->where('branch_id', $branchId)->where('payment_channel', Order::StaticQrisChannel)
-            ->where('order_status', 'HOLD')->where('payment_status', 'UNPAID')
-            ->orderByDesc('id')->get(['id', 'customer_name', 'grand_total']));
+        $orders = Order::where('shop_id', $request->user()->shop_id)
+            ->where('branch_id', $branchId)
+            ->where('payment_channel', Order::StaticQrisChannel)
+            ->where('order_status', 'HOLD')
+            ->where('payment_status', 'UNPAID')
+            ->with(['items', 'table'])
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (Order $order): array {
+                $tableDigits = $order->table ? preg_replace('/\D/', '', (string) $order->table->name) : '';
+
+                return [
+                    'id' => $order->id,
+                    'customer_name' => $order->customer_name ?: 'Walk-in Customer',
+                    'grand_total' => (float) $order->grand_total,
+                    'total' => (float) $order->grand_total,
+                    'table' => $order->table?->name ?? ($order->fulfillment_type === 'TAKEAWAY' ? 'Takeaway' : ($order->fulfillment_type === 'DELIVERY' ? 'Delivery' : 'Tanpa Meja')),
+                    'table_number' => $tableDigits,
+                    'fulfillment_type' => $order->fulfillment_type ?? 'DINE_IN',
+                    'order_channel' => $order->resolvedChannel(),
+                    'channel_label' => $order->channelLabel(),
+                    'channel_code' => $order->channelShortCode(),
+                    'merchant_order_code' => $order->merchant_order_code,
+                    'payment_method' => $order->payment_method ?? 'QRIS',
+                    'order_status' => $order->order_status,
+                    'payment_status' => $order->payment_status,
+                    'items_count' => (int) $order->items->sum('quantity'),
+                    'time' => $order->created_at?->format('H:i') ?? '--:--',
+                    'items' => $order->items->map(fn ($item): array => [
+                        'name' => $item->product_name,
+                        'qty' => (int) $item->quantity,
+                        'status' => $item->status ?? null,
+                    ])->values()->all(),
+                ];
+            })
+            ->values();
+
+        return response()->json($orders);
     }
 
     public function confirmStaticQris(Request $request, int $order, BranchContext $branches, ConfirmStaticQrisPayment $action): JsonResponse

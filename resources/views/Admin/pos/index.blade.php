@@ -225,14 +225,14 @@
                     <button type="button" @click="openOrderDetail(order)"
                          class="w-full text-left bg-white border border-[#e5e7eb] hover:border-[#df5826]/60 rounded-[12px] p-2.5 flex items-center justify-between gap-2.5 shadow-[0px_1px_4px_rgba(0,0,0,0.03)] hover:shadow-sm transition-all cursor-pointer group select-none">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <template x-if="channelMeta(order.order_channel || order.fulfillment_type).merchant">
+                            <template x-if="orderChannelInfo(order).merchant">
                                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa]">
-                                    <img :src="@js(asset('images/sparta')) + '/' + channelMeta(order.order_channel || order.fulfillment_type).icon" class="h-5 w-5" alt="">
+                                    <img :src="@js(asset('images/sparta')) + '/' + orderChannelInfo(order).icon" class="h-5 w-5" alt="">
                                 </div>
                             </template>
-                            <template x-if="!channelMeta(order.order_channel || order.fulfillment_type).merchant">
+                            <template x-if="!orderChannelInfo(order).merchant">
                                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e5e7eb] bg-[#f8f9fa] text-[11px] font-bold text-[#111827]"
-                                     x-text="order.channel_code || channelMeta(order.order_channel || order.fulfillment_type).short"></div>
+                                     x-text="order.channel_code || orderChannelInfo(order).short"></div>
                             </template>
 
                             <div class="min-w-0">
@@ -243,7 +243,7 @@
                                     <span class="text-[#d4d4d8]">·</span>
                                     <span class="truncate" x-text="order.merchant_order_code || '#' + order.id"></span>
                                     <span class="text-[#d4d4d8]">·</span>
-                                    <span class="shrink-0" x-text="order.awaiting_qris ? 'QRIS' : (order.is_open_bill ? 'Open Bill' : (order.payment_method === 'OTHER' && channelMeta(order.order_channel).merchant ? 'Aplikasi' : (order.payment_method || 'PAID')))"></span>
+                                    <span class="shrink-0" x-text="order.awaiting_qris ? 'QRIS' : (order.is_open_bill ? 'Open Bill' : (order.payment_method === 'OTHER' && orderChannelInfo(order).merchant ? 'Aplikasi' : (order.payment_method || 'PAID')))"></span>
                                 </div>
                             </div>
                         </div>

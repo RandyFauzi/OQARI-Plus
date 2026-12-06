@@ -116,7 +116,10 @@ class StaticQrisTest extends TestCase
         $payment = ['reference' => 'QR-123', 'received_amount' => 47000];
         $this->postJson(route('branch.admin.pos.qris.confirm', ['operatingBranch' => $otherBranch->slug, 'order' => $orderId]), $payment)->assertNotFound();
         $this->postJson($confirm, [...$payment, 'received_amount' => 46000])->assertUnprocessable()->assertJsonValidationErrors('received_amount');
-        $this->postJson($confirm, $payment)->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
+        $cashier = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier']);
+        $branch->memberships()->create(['user_id' => $cashier->id, 'role' => 'cashier']);
+        $this->actingAs($cashier)->postJson($confirm, $payment)->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
+        $this->actingAs($owner);
         $this->postJson("/cabang/{$branch->slug}/admin/api/orders/{$orderId}/status", ['status' => 'PREPARING'])->assertUnprocessable();
         $this->postJson(route('branch.admin.pos.orders.recall', $branchRoutes))->assertNotFound();
 
@@ -129,7 +132,11 @@ class StaticQrisTest extends TestCase
             'opening_cash' => 0,
         ]);
         $this->getJson(route('branch.admin.pos.qris.index', ['operatingBranch' => $branch->slug]))
-            ->assertJsonPath('0.id', $orderId);
+            ->assertJsonPath('0.id', $orderId)
+            ->assertJsonPath('0.order_channel', 'TAKEAWAY')
+            ->assertJsonPath('0.fulfillment_type', 'TAKEAWAY')
+            ->assertJsonPath('0.channel_code', 'TA')
+            ->assertJsonPath('0.items_count', 2);
         $this->postJson($confirm, [...$payment, 'reference' => 'qr-123'])->assertOk()->assertJsonPath('payment_status', 'PAID');
         $this->postJson($confirm, $payment)->assertOk();
         $this->get($trackingUrl)->assertOk()->assertSee('Pembayaran dikonfirmasi')->assertDontSee($path);
