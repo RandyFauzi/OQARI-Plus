@@ -200,83 +200,10 @@
 {{-- ═══════════════════════════════════════════════════════════ --}}
 <div class="flex-1 p-3 sm:p-4 lg:p-[20px] xl:p-[24px] flex flex-col lg:flex-row items-start gap-4 lg:gap-[18px] pb-24 lg:pb-[24px]">
 
-    {{-- LEFT COLUMN: Antrean + Menu (Figma 45:12193) --}}
+    {{-- LEFT COLUMN: Menu Catalog --}}
     <div class="flex-1 w-full min-w-0 flex flex-col gap-[16px]">
 
-        {{-- 1. ANTREAN STATUS SECTION (Figma 45:12194 / Frame 1597884462) --}}
-        <section class="bg-white border border-[#e6e5e0] rounded-[16px] p-3.5 sm:p-4 flex flex-col gap-3 shadow-2xs">
-            {{-- Header Row: Antrean (N) + Status pesanan on left, Semua Pesanan > on right --}}
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-[15px] sm:text-[16px] font-bold text-[#111827] flex items-center gap-1.5 leading-tight">
-                        <span>Antrean</span>
-                        <span class="font-normal text-[#71717a]">(<span x-text="activeOrders.length">0</span>)</span>
-                    </h2>
-                    <p class="text-[11.5px] text-[#71717a] mt-0.5 leading-tight">Status pesanan</p>
-                </div>
-                <a href="{{ route('admin.orders.index') }}" class="inline-flex items-center gap-1 text-[12px] font-semibold text-[#df5826] hover:text-[#b84218] transition">
-                    <span>Semua Pesanan</span>
-                    <i class="fas fa-chevron-right text-[10px]"></i>
-                </a>
-            </div>
-
-            @can('manage-payments')
-                <section x-show="staticQrisOrders.length" x-cloak class="mb-4 rounded-[12px] border border-amber-200 bg-amber-50 p-3">
-                    <h3 class="text-sm font-bold text-[#111827]">Pesanan menunggu verifikasi QRIS</h3>
-                    <template x-for="order in staticQrisOrders" :key="order.id">
-                        <div class="mt-2 flex flex-wrap items-center gap-2 border-t border-amber-200 pt-2">
-                            <p class="grow text-sm font-semibold text-[#111827]" x-text="'#' + order.id + ' · ' + order.customer_name + ' · ' + Number(order.grand_total).toLocaleString('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 })"></p>
-                            <button type="button" @click="openOrderDetail(order)" class="min-h-10 rounded-[10px] border border-[#f9731f] bg-white px-3 text-xs font-semibold text-[#c94d00] hover:bg-[#fff6f0]">Lihat Detail</button>
-                        </div>
-                    </template>
-                </section>
-            @endcan
-
-            <div>
-                {{-- Empty State when no active orders --}}
-                <div x-show="activeOrders.length === 0" x-cloak class="bg-[#f8f9fa] border border-dashed border-[#e6e5e0] rounded-[12px] py-3 px-4 flex items-center justify-center text-center">
-                    <p class="text-[12px] text-[#71717a]">Belum ada antrean pesanan aktif.</p>
-                </div>
-
-                {{-- Active Queue Cards (Horizontal Scroll, matching Figma Frame 1597884462) --}}
-                <div x-show="activeOrders.length > 0" class="flex items-center gap-3 overflow-x-auto hide-scroll pb-1">
-                    <template x-for="(order, oIdx) in activeOrders" :key="order.id">
-                        <button type="button" @click="openOrderDetail(order)"
-                             class="min-w-[235px] sm:min-w-[270px] max-w-[320px] bg-white border border-[#e5e7eb] hover:border-[#df5826]/60 rounded-[14px] p-2.5 sm:p-3 flex items-center justify-between gap-3 shadow-[0px_2px_8px_rgba(0,0,0,0.03)] hover:shadow-md transition-all cursor-pointer group shrink-0 select-none">
-                            
-                            {{-- Left: Channel / Merchant Badge matching Figma (TA, DI, GO, SH, GR) --}}
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[11px] font-bold tracking-wide select-none"
-                                     :class="channelMeta(order.order_channel || order.fulfillment_type).iconBg"
-                                     x-text="order.channel_code || channelMeta(order.order_channel || order.fulfillment_type).short"></div>
-
-                                {{-- Center: Customer/Table Name + Items & ID --}}
-                                <div class="min-w-0">
-                                    <h4 class="text-[13px] sm:text-[13.5px] font-bold text-[#111827] truncate group-hover:text-[#df5826] transition-colors leading-tight"
-                                        x-text="getOrderQueueTitle(order)"></h4>
-                                    <div class="flex items-center gap-1.5 text-[11px] text-[#71717a] mt-0.5 leading-tight truncate font-normal">
-                                        <span x-text="(order.items_count || (order.items ? order.items.length : 0)) + ' Items'"></span>
-                                        <span class="text-[#d4d4d8]">·</span>
-                                        <span class="truncate" :title="order.merchant_order_code || null" x-text="order.merchant_order_code || '#' + order.id"></span>
-                                        <span class="text-[#d4d4d8]">·</span>
-                                        <span class="shrink-0" x-text="order.is_open_bill ? 'Open Bill' : (order.payment_method === 'OTHER' && channelMeta(order.order_channel).merchant ? 'Bayar di aplikasi' : order.payment_method || 'PAID')"></span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Right: Status Badge (Consistent with Pesanan Aktif & Figma) --}}
-                            <div class="shrink-0">
-                                <span :class="getOrderStatusInfo(order).classes"
-                                      class="px-2.5 py-1 rounded-[7px] text-[10.5px] font-bold whitespace-nowrap inline-flex items-center gap-1"
-                                      x-text="getOrderStatusInfo(order).label"></span>
-                            </div>
-                        </button>
-                    </template>
-                </div>
-            </div>
-        </section>
-
-        {{-- 2. MENU CATALOG SECTION (Figma 45:12312) --}}
+        {{-- MENU CATALOG SECTION (Figma 45:12312) --}}
         <section class="bg-white border border-[#e6e5e0] rounded-[16px] p-[14px] flex flex-col">
             {{-- Search & Category Filter Row (Figma 45:12313) --}}
             <div class="pb-[12px] border-b border-[#e6e5e0] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[12px]">
