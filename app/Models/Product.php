@@ -23,6 +23,8 @@ class Product extends Model
         'price',
         'discount_price',
         'is_discount_active',
+        'is_merchant_price_active',
+        'merchant_prices',
         'image_path',
         'is_sold_out',
         'is_best_seller',
@@ -35,6 +37,8 @@ class Product extends Model
         'price' => 'float',
         'discount_price' => 'float',
         'is_discount_active' => 'boolean',
+        'is_merchant_price_active' => 'boolean',
+        'merchant_prices' => 'array',
         'hpp_settings' => 'array',
         'is_best_seller' => 'boolean',
         'is_sold_out' => 'boolean',
@@ -133,5 +137,75 @@ class Product extends Model
             && $this->discount_price !== null
             && (float) $this->discount_price > 0
             && (float) $this->discount_price < (float) $this->price;
+    }
+
+    public function priceForChannel(?string $channel = null): float
+    {
+        $channelKey = strtoupper(trim((string) $channel));
+        if (! $this->is_merchant_price_active || ! in_array($channelKey, Order::MerchantChannels, true)) {
+            return (float) $this->effective_price;
+        }
+
+        $prices = is_array($this->merchant_prices) ? $this->merchant_prices : [];
+        $config = $prices[$channelKey] ?? null;
+        if (! is_array($config) || ! isset($config['value']) || (float) $config['value'] <= 0) {
+            return (float) $this->effective_price;
+        }
+
+        $value = (float) $config['value'];
+        if (($config['type'] ?? 'nominal') === 'percent') {
+            return (float) round((float) $this->price * (1 + ($value / 100)));
+        }
+
+        return max(0.0, $value);
+    }
+
+    /** @return array<string, float> */
+    public function resolvedMerchantPrices(): array
+    {
+        $resolved = [];
+        if (! $this->is_merchant_price_active) {
+            return $resolved;
+        }
+
+        foreach (Order::MerchantChannels as $channel) {
+            $prices = is_array($this->merchant_prices) ? $this->merchant_prices : [];
+            $config = $prices[$channel] ?? null;
+            if (is_array($config) && isset($config['value']) && (float) $config['value'] > 0) {
+                $resolved[$channel] = $this->priceForChannel($channel);
+            }
+        }
+
+        return $resolved;
+    }
+
+    /** @return array<string, array{type: string, value: float}>|null */
+    public static function sanitizeMerchantPrices(mixed $raw): ?array
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach (Order::MerchantChannels as $channel) {
+            $entry = $raw[$channel] ?? null;
+            if (! is_array($entry)) {
+                continue;
+            }
+            $value = isset($entry['value']) && $entry['value'] !== '' ? (float) $entry['value'] : 0.0;
+            if ($value <= 0) {
+                continue;
+            }
+            $type = ($entry['type'] ?? 'nominal') === 'percent' ? 'percent' : 'nominal';
+            $clean[$channel] = [
+                'type' => $type,
+                'value' => $type === 'percent' ? min(500.0, max(0.0, $value)) : min(999999999.99, $value),
+            ];
+        }
+
+        return $clean === [] ? null : $clean;
     }
 }

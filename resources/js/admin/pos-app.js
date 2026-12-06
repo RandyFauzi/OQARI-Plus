@@ -478,7 +478,7 @@ export function posApp(customerScreen = null) {
         },
         get modalTotal() {
             if (!this.modifierModal.product) return 0;
-            let base = Number(this.modifierModal.product.effective_price || this.modifierModal.product.price);
+            let base = this.productChannelPrice(this.modifierModal.product);
             if (this.modifierModal.selectedVariant) base += Number(this.modifierModal.selectedVariant.price_adjustment || 0);
             this.modifierModal.selectedModifiers.forEach(m => base += Number(m.price_adjustment || 0));
             return base;
@@ -533,10 +533,11 @@ export function posApp(customerScreen = null) {
             }
         },
         addToCartDirectly(p, servingType = 'DINE_IN') {
-            const unitPrice = Number(p.effective_price !== undefined ? p.effective_price : p.price);
+            const unitPrice = this.productChannelPrice(p);
             const existing = this.cart.find(c => c.id === p.id && !c.variant_id && (!c.modifiers || c.modifiers.length === 0) && !c.notes && (c.serving_type || 'DINE_IN') === servingType);
             if (existing) {
                 existing.qty++;
+                existing.price = unitPrice;
                 existing.subtotal = existing.price * existing.qty;
             } else {
                 this.cart.push({
@@ -545,8 +546,12 @@ export function posApp(customerScreen = null) {
                     variant_id: null, variant: null,
                     modifiers: [], notes: '', showNotes: false, qty: 1, 
                     price: unitPrice,
+                    base_effective_price: Number(p.effective_price !== undefined ? p.effective_price : p.price),
+                    is_merchant_price_active: Boolean(p.is_merchant_price_active),
+                    merchant_prices: p.merchant_prices || {},
+                    extras_total: 0,
                     regular_price: Number(p.price),
-                    has_discount: Boolean(p.has_active_discount),
+                    has_discount: Boolean(p.has_active_discount) && !this.hasMerchantPriceOverride(p),
                     discount_percentage: p.discount_percentage || null,
                     subtotal: unitPrice,
                     serving_type: servingType,
@@ -590,6 +595,19 @@ export function posApp(customerScreen = null) {
             if (key === 'TAKEAWAY') return this.salesModes.includes('TAKEAWAY');
             return this.salesModes.includes('DELIVERY');
         },
+        hasMerchantPriceOverride(product, channel = this.orderChannel) {
+            if (!product || !product.is_merchant_price_active) return false;
+            const key = String(channel || '').toUpperCase();
+            const mp = product.merchant_prices && typeof product.merchant_prices === 'object' ? product.merchant_prices : {};
+            return Number(mp[key] || 0) > 0;
+        },
+        productChannelPrice(product, channel = this.orderChannel) {
+            if (!product) return 0;
+            if (this.hasMerchantPriceOverride(product, channel)) {
+                return Number(product.merchant_prices[String(channel || '').toUpperCase()]);
+            }
+            return Number(product.effective_price !== undefined ? product.effective_price : (product.base_effective_price ?? product.price ?? 0));
+        },
         setOrderChannel(channel) {
             const next = String(channel).toUpperCase();
             if (!Object.hasOwn(orderChannels, next) || !this.isChannelEnabled(next) || this.orderChannel === next) return;
@@ -602,6 +620,11 @@ export function posApp(customerScreen = null) {
             }
             this.cart.forEach(item => {
                 item.serving_type = this.fulfillmentType;
+                const base = this.productChannelPrice(item, next);
+                const extras = Number(item.extras_total || 0);
+                item.price = base + extras;
+                item.has_discount = Boolean(item.regular_price && base < item.regular_price) && !this.hasMerchantPriceOverride(item, next);
+                item.subtotal = item.price * item.qty;
             });
         },
         channelMeta(channel) {
@@ -636,6 +659,8 @@ export function posApp(customerScreen = null) {
             const mods = [...this.modifierModal.selectedModifiers];
             const notes = this.modifierModal.notes.trim();
             const price = this.modalTotal;
+            const baseChannelPrice = this.productChannelPrice(p);
+            const extrasTotal = Math.max(0, price - baseChannelPrice);
             const servingType = this.modifierModal.servingType || this.fulfillmentType || this.channelMeta(this.defaultOrderChannel).fulfillment;
 
             this.cart.push({
@@ -645,8 +670,12 @@ export function posApp(customerScreen = null) {
                 variant: variant?.name ?? null,
                 modifiers: mods,
                 notes, showNotes: Boolean(notes), qty, price,
+                base_effective_price: Number(p.effective_price !== undefined ? p.effective_price : p.price),
+                is_merchant_price_active: Boolean(p.is_merchant_price_active),
+                merchant_prices: p.merchant_prices || {},
+                extras_total: extrasTotal,
                 regular_price: Number(p.price),
-                has_discount: Boolean(p.has_active_discount),
+                has_discount: Boolean(p.has_active_discount) && !this.hasMerchantPriceOverride(p),
                 discount_percentage: p.discount_percentage || null,
                 subtotal: price * qty,
                 serving_type: servingType,

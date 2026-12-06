@@ -607,6 +607,8 @@ const getCsrfToken = () =>
                         discount_type: 'nominal',
                         discount_percent: null,
                         is_discount_active: false,
+                        is_merchant_price_active: false,
+                        merchant_prices: this.defaultMerchantPrices(),
                         categoryId: this.categories.length > 0 ? this.categories[0].id : '', 
                         desc: '',
                         imagePreview: null, 
@@ -614,6 +616,28 @@ const getCsrfToken = () =>
                         has_addons: false,
                         modifier_group_ids: [] 
                     });
+                },
+                defaultMerchantPrices(raw = null) {
+                    const src = raw && typeof raw === 'object' ? raw : {};
+                    const out = {};
+                    ['GOJEK', 'SHOPEE', 'GRAB'].forEach(code => {
+                        const entry = src[code] && typeof src[code] === 'object' ? src[code] : {};
+                        out[code] = {
+                            type: entry.type === 'percent' ? 'percent' : 'nominal',
+                            value: entry.value !== undefined && entry.value !== null ? entry.value : ''
+                        };
+                    });
+                    return out;
+                },
+                merchantPreviewPrice(draft, code) {
+                    const cfg = draft?.merchant_prices?.[code];
+                    const val = Number(cfg?.value || 0);
+                    if (!val || val <= 0) return null;
+                    if (cfg.type === 'percent') {
+                        const base = Number(draft.price || 0);
+                        return base > 0 ? Math.round(base * (1 + (val / 100))) : null;
+                    }
+                    return val;
                 },
                 setDiscountType(draft, type) {
                     draft.discount_type = type;
@@ -979,6 +1003,8 @@ const getCsrfToken = () =>
                         formData.append(`items[${index}][category_name]`, item.categoryId);
                         formData.append(`items[${index}][discount_price]`, (item.discount_price !== undefined && item.discount_price !== null && item.discount_price !== '') ? item.discount_price : '');
                         formData.append(`items[${index}][is_discount_active]`, item.is_discount_active ? '1' : '0');
+                        formData.append(`items[${index}][is_merchant_price_active]`, item.is_merchant_price_active ? '1' : '0');
+                        formData.append(`items[${index}][merchant_prices]`, JSON.stringify(item.merchant_prices || {}));
                         if (item.desc) formData.append(`items[${index}][description]`, item.desc);
                         if (item.imageFile) formData.append(`images[${index}]`, item.imageFile);
                         if (item.has_addons && Array.isArray(item.modifier_group_ids)) {
@@ -1013,6 +1039,8 @@ const getCsrfToken = () =>
                                         price: Number(savedItem.price),
                                         discount_price: savedItem.discount_price !== null && savedItem.discount_price !== undefined ? Number(savedItem.discount_price) : null,
                                         is_discount_active: Boolean(savedItem.is_discount_active),
+                                        is_merchant_price_active: Boolean(savedItem.is_merchant_price_active),
+                                        merchant_prices: savedItem.merchant_prices || null,
                                         effective_price: Number(savedItem.effective_price || savedItem.price),
                                         discount_percentage: savedItem.discount_percentage || null,
                                         has_active_discount: Boolean(savedItem.has_active_discount),
@@ -2353,6 +2381,8 @@ const getCsrfToken = () =>
                         discount_type: 'nominal',
                         discount_percent: discPercent,
                         is_discount_active: Boolean(item.is_discount_active),
+                        is_merchant_price_active: Boolean(item.is_merchant_price_active),
+                        merchant_prices: this.defaultMerchantPrices(item.merchant_prices),
                         categoryId: matchedCatId || (this.categories.length > 0 ? this.categories[0].id : ''),
                         desc: item.desc || item.description || '',
                         imagePreview: item.image || item.image_url || null,

@@ -918,6 +918,74 @@
                                 </div>
                             </div>
 
+                            <!-- Per-Merchant Pricing Strip (Gojek / Shopee / Grab) -->
+                            <div class="w-full pt-3 mt-3 border-t border-dashed border-[#e9ebf0] rounded-[12px] bg-[#f8f9fa] p-3 border border-[#e9ebf0]">
+                                <div class="flex items-center justify-between gap-3">
+                                    <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                                        <input type="checkbox" x-model="draft.is_merchant_price_active" class="sr-only">
+                                        <div class="relative w-11 h-6 rounded-full transition-colors duration-200 ease-in-out p-0.5 shadow-inner shrink-0"
+                                             :class="draft.is_merchant_price_active ? 'bg-[#df5826]' : 'bg-gray-300 hover:bg-gray-400'">
+                                            <div class="w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ease-in-out"
+                                                 :class="draft.is_merchant_price_active ? 'translate-x-5' : 'translate-x-0'"></div>
+                                        </div>
+                                        <div class="flex flex-col">
+                                            <span class="text-[12.5px] font-bold text-[#111827] flex items-center gap-1.5">
+                                                <i class="fas fa-store text-[#df5826] text-[11px]"></i>
+                                                <span>Aktifkan Harga Merchant</span>
+                                            </span>
+                                            <span class="text-[10.5px] text-[#7f837e]">Atur harga khusus Gojek, Shopee, dan Grab (nominal atau % markup dari harga outlet).</span>
+                                        </div>
+                                    </label>
+                                </div>
+
+                                <div x-show="draft.is_merchant_price_active" x-transition class="mt-3 pt-3 border-t border-[#e9ebf0] space-y-2.5">
+                                    <template x-for="merchant in [{ code: 'GOJEK', label: 'Gojek', icon: 'pos-merchant-gojek.svg' }, { code: 'SHOPEE', label: 'Shopee', icon: 'pos-merchant-shopee.svg' }, { code: 'GRAB', label: 'Grab', icon: 'pos-merchant-grab.svg' }]" :key="merchant.code">
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[10px] bg-white border border-[#e9ebf0] p-2.5">
+                                            <div class="flex items-center gap-2 min-w-[100px]">
+                                                <img :src="@js(asset('images/sparta')) + '/' + merchant.icon" class="w-5 h-5 shrink-0" alt="">
+                                                <span class="text-[12px] font-bold text-[#111827]" x-text="merchant.label"></span>
+                                            </div>
+
+                                            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1 justify-end">
+                                                <div class="inline-flex p-0.5 rounded-[8px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
+                                                    <button type="button"
+                                                            @click="draft.merchant_prices[merchant.code].type = 'nominal'"
+                                                            :class="draft.merchant_prices[merchant.code].type === 'nominal' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                            class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                        Rp Nominal
+                                                    </button>
+                                                    <button type="button"
+                                                            @click="draft.merchant_prices[merchant.code].type = 'percent'"
+                                                            :class="draft.merchant_prices[merchant.code].type === 'percent' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                            class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                        % Markup
+                                                    </button>
+                                                </div>
+
+                                                <div x-show="draft.merchant_prices[merchant.code].type === 'nominal'" class="relative w-32">
+                                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#7f837e] pointer-events-none">Rp</span>
+                                                    <input type="number" min="0" step="100"
+                                                           x-model="draft.merchant_prices[merchant.code].value"
+                                                           placeholder="Harga"
+                                                           class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-8 pr-2.5 py-1.5 text-[12px] font-bold text-[#111827] outline-none">
+                                                </div>
+
+                                                <div x-show="draft.merchant_prices[merchant.code].type === 'percent'" class="relative w-24">
+                                                    <input type="number" min="0" max="500" step="1"
+                                                           x-model="draft.merchant_prices[merchant.code].value"
+                                                           placeholder="20"
+                                                           class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-2.5 pr-6 py-1.5 text-[12px] font-bold text-[#df5826] outline-none">
+                                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#df5826] pointer-events-none">%</span>
+                                                </div>
+
+                                                <span class="text-[11px] font-semibold text-[#df5826] min-w-[90px] text-right"
+                                                      x-text="merchantPreviewPrice(draft, merchant.code) ? ('→ ' + formatRp(merchantPreviewPrice(draft, merchant.code))) : 'Ikut harga normal'"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
                             <!-- Add-ons / Modifiers Section -->
                             <div class="w-full pt-3 mt-3 border-t border-dashed border-[#e9ebf0] rounded-[12px] bg-[#f8f9fa] p-3 border border-[#e9ebf0]">
                                 <div class="flex items-center justify-between">

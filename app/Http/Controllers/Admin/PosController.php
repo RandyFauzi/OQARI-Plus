@@ -408,7 +408,7 @@ class PosController extends Controller
         $shop = Auth::user()->shop()->lockForUpdate()->firstOrFail();
 
         $calcCart = app(CalculateCart::class);
-        $cart = $calcCart->execute($shop, $validated['items']);
+        $cart = $calcCart->execute($shop, $validated['items'], $validated['order_channel'] ?? null);
         $cart = app(ApplyDiscount::class)->execute($shop, $cart, $validated);
 
         // Check if updating an existing Open Bill / Unpaid Order

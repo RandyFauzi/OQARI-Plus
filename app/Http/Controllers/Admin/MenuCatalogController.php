@@ -267,6 +267,14 @@ class MenuCatalogController extends Controller
             $data['is_discount_active'] = filter_var($request->input('is_discount_active'), FILTER_VALIDATE_BOOLEAN);
         }
 
+        if ($request->has('is_merchant_price_active')) {
+            $data['is_merchant_price_active'] = filter_var($request->input('is_merchant_price_active'), FILTER_VALIDATE_BOOLEAN);
+        }
+
+        if ($request->has('merchant_prices')) {
+            $data['merchant_prices'] = Product::sanitizeMerchantPrices($request->input('merchant_prices'));
+        }
+
         if ($request->has('cogs')) {
             $data['cogs'] = $request->cogs;
         }

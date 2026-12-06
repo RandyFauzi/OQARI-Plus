@@ -21,7 +21,7 @@ class CalculateCart
      *
      * @throws ValidationException
      */
-    public function execute(Shop $shop, array $items): array
+    public function execute(Shop $shop, array $items, ?string $orderChannel = null): array
     {
         $subtotal = 0;
         $totalCogs = 0;
@@ -41,7 +41,7 @@ class CalculateCart
                 throw ValidationException::withMessages(['items' => 'Produk tidak tersedia atau sudah habis.']);
             }
 
-            $price = (float) $product->effective_price;
+            $price = $product->priceForChannel($orderChannel);
             $cogs = (float) ($product->cogs ?? 0);
             $variantId = $item['variant_id'] ?? null;
             $variantName = null;

@@ -86,6 +86,14 @@ class SaveBulkMenuAction
                     $productData['is_discount_active'] = filter_var($itemData['is_discount_active'], FILTER_VALIDATE_BOOLEAN);
                 }
 
+                if (isset($itemData['is_merchant_price_active'])) {
+                    $productData['is_merchant_price_active'] = filter_var($itemData['is_merchant_price_active'], FILTER_VALIDATE_BOOLEAN);
+                }
+
+                if (array_key_exists('merchant_prices', $itemData)) {
+                    $productData['merchant_prices'] = Product::sanitizeMerchantPrices($itemData['merchant_prices']);
+                }
+
                 $menu = null;
                 if (! empty($itemData['id']) && is_numeric($itemData['id']) && (int) $itemData['id'] > 0) {
                     $menu = Product::where('id', (int) $itemData['id'])->where('shop_id', $shopId)->first();

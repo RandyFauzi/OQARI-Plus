@@ -55,7 +55,7 @@ class SubmitPosOrder
             }
 
             $alreadyReleased = $order?->items()->whereNotNull('stock_posted_at')->exists() ?? false;
-            $cart = $alreadyReleased ? null : $this->applyDiscount->execute($shop, $this->calculateCart->execute($shop, $data['items']), $data);
+            $cart = $alreadyReleased ? null : $this->applyDiscount->execute($shop, $this->calculateCart->execute($shop, $data['items'], $data['order_channel'] ?? null), $data);
 
             if ($order && ! $alreadyReleased) {
                 $order->items()->delete();

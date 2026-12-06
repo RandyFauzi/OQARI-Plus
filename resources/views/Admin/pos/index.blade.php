@@ -316,6 +316,8 @@
                             'effective_price' => (float) $product->effective_price,
                             'discount_percentage' => $product->discount_percentage,
                             'has_active_discount' => (bool) $product->has_active_discount,
+                            'is_merchant_price_active' => (bool) $product->is_merchant_price_active,
+                            'merchant_prices' => $product->resolvedMerchantPrices(),
                             'image_url' => $product->image_url,
                             'category_id' => $product->category_id,
                             'category_name' => $product->category_name ?? ($product->category?->name ?? 'Menu'),
@@ -377,15 +379,18 @@
                                     </div>
                                     @if($product->has_active_discount)
                                         <div class="flex items-baseline gap-1.5 shrink-0">
-                                            <span class="text-[10px] text-[#8b8e93] line-through">
+                                            <span x-show="!hasMerchantPriceOverride({{ Illuminate\Support\Js::from($productPayload) }})" class="text-[10px] text-[#8b8e93] line-through">
                                                 Rp{{ number_format($product->price, 0, ',', '.') }}
                                             </span>
-                                            <span class="text-[13.5px] xl:text-[15px] font-extrabold text-[#df5826] leading-none">
+                                            <span class="text-[13.5px] xl:text-[15px] font-extrabold text-[#df5826] leading-none"
+                                                  x-text="'Rp' + formatRp(productChannelPrice({{ Illuminate\Support\Js::from($productPayload) }}))">
                                                 Rp{{ number_format($product->effective_price, 0, ',', '.') }}
                                             </span>
                                         </div>
                                     @else
-                                        <span class="text-[13.5px] xl:text-[15px] font-extrabold text-[#111827] leading-none shrink-0">
+                                        <span class="text-[13.5px] xl:text-[15px] font-extrabold leading-none shrink-0"
+                                              :class="hasMerchantPriceOverride({{ Illuminate\Support\Js::from($productPayload) }}) ? 'text-[#df5826]' : 'text-[#111827]'"
+                                              x-text="'Rp' + formatRp(productChannelPrice({{ Illuminate\Support\Js::from($productPayload) }}))">
                                             Rp{{ number_format($product->price, 0, ',', '.') }}
                                         </span>
                                     @endif
