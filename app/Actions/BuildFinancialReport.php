@@ -36,7 +36,7 @@ class BuildFinancialReport
         [, $period, $start, $end] = $this->range($filters);
 
         return Order::where('shop_id', $user->shop_id)->where('payment_status', 'PAID')->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled'])
-            ->when($period !== 'all', fn (Builder $query) => $query->whereBetween('created_at', [$start, $end]));
+            ->when($period !== 'all', fn (Builder $query) => $query->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$start, $end]));
     }
 
     /** @param array<string, mixed> $filters
@@ -59,7 +59,7 @@ class BuildFinancialReport
             ->whereHas('order', fn (Builder $order) => $order->where('shop_id', $user->shop_id)->where('payment_status', 'PAID')->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled']))
             ->when($period !== 'all', fn (Builder $query) => $query->whereBetween('created_at', [$start, $end]))
             ->select('payment_method', DB::raw('SUM(amount) AS total'))->groupBy('payment_method')->pluck('total', 'payment_method');
-        $transactions = (clone $query)->with('table:id,name')->orderByDesc('created_at')->orderByDesc('id')->paginate(25)->withQueryString();
+        $transactions = (clone $query)->with('table:id,name')->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')->paginate(25)->withQueryString();
         $bestSellers = DB::table('order_items')->joinSub((clone $query)->select('id'), 'paid_orders', 'paid_orders.id', '=', 'order_items.order_id')
             ->select('product_name', DB::raw('SUM(quantity) AS total_qty'), DB::raw('SUM(subtotal) AS total_revenue'))
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();

@@ -18,9 +18,32 @@
         <button type="submit" class="h-11 rounded-lg border border-[#e9ebf0] px-4 text-xs font-semibold text-[#53565a] hover:bg-gray-50">Tampilkan</button>
     </form>
     <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        @foreach(['Penjualan bersih' => $netSales, 'HPP tersimpan' => $totalCogs, 'Laba kotor' => $grossProfit, 'Total tagihan dibayar' => $grandTotal] as $label => $amount)
-            <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm"><p class="text-xs text-[#7f837e]">{{ $label }}</p><p class="mt-3 text-xl font-semibold">Rp {{ number_format($amount, 0, ',', '.') }}</p></div>
-        @endforeach
+        <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
+            <p class="text-xs text-[#7f837e]">Penjualan bersih</p>
+            <p class="mt-3 text-xl font-semibold">Rp {{ number_format($netSales, 0, ',', '.') }}</p>
+        </div>
+        <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
+            <p class="text-xs text-[#7f837e]">HPP tersimpan</p>
+            <p class="mt-3 text-xl font-semibold">Rp {{ number_format($totalCogs, 0, ',', '.') }}</p>
+        </div>
+        <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs text-[#7f837e]">Laba kotor</p>
+                <span class="rounded-md bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700">{{ $margin }}%</span>
+            </div>
+            <p class="mt-3 text-xl font-semibold text-emerald-700">Rp {{ number_format($grossProfit, 0, ',', '.') }}</p>
+        </div>
+        <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs text-[#7f837e]">Kas keluar tercatat</p>
+                @if(($totalCashOut ?? 0) > 0)
+                    <button type="button" @click="reportTab = 'cash_out'; document.getElementById('report-tables-container')?.scrollIntoView({ behavior: 'smooth' })" class="text-[10.5px] text-[#df5826] hover:text-[#c94d00] underline font-semibold cursor-pointer">
+                        Rincian
+                    </button>
+                @endif
+            </div>
+            <p class="mt-3 text-xl font-semibold text-[#df5826]">Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</p>
+        </div>
     </div>
     <div class="mb-5 grid gap-5 lg:grid-cols-3">
         <section class="rounded-xl border border-[#e9ebf0] bg-white p-5">
@@ -30,15 +53,8 @@
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Rata-rata transaksi</dt><dd class="font-medium">Rp {{ number_format($aov, 0, ',', '.') }}</dd></div>
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Margin laba kotor</dt><dd class="font-medium">{{ $margin }}%</dd></div>
                 <div class="flex justify-between items-center border-t border-[#f0f0ee] pt-2">
-                    <dt class="text-[#7f837e] flex items-center gap-1.5">
-                        <span>Kas keluar tercatat</span>
-                        @if(($totalCashOut ?? 0) > 0)
-                            <button type="button" @click="reportTab = 'cash_out'; document.getElementById('report-tables-container')?.scrollIntoView({ behavior: 'smooth' })" class="text-[10.5px] text-[#df5826] hover:text-[#c94d00] underline font-semibold cursor-pointer">
-                                (Lihat Rincian)
-                            </button>
-                        @endif
-                    </dt>
-                    <dd class="font-bold text-[#df5826]">Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</dd>
+                    <dt class="text-[#7f837e]">Laba bersih operasional</dt>
+                    <dd class="font-bold text-[#111827]">Rp {{ number_format($grossProfit - ($totalCashOut ?? 0), 0, ',', '.') }}</dd>
                 </div>
             </dl>
         </section>

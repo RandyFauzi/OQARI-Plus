@@ -308,15 +308,6 @@
                             </div>
 
                             <div class="space-y-3 pt-2">
-                                {{-- Solid Orange Button: Catat Pengeluaran --}}
-                                @if($activeSession->status === 'OPEN' && (int) $activeSession->user_id === (int) auth()->id())
-                                <button type="button" @click="$dispatch('open-cash-out-modal')"
-                                        class="w-full py-3 px-4 rounded-[12px] bg-[#df5826] hover:bg-[#c84a1d] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
-                                    <i class="fas fa-file-invoice-dollar"></i>
-                                    <span>Catat Pengeluaran</span>
-                                </button>
-                                @endif
-
                                 {{-- Information Note --}}
                                 <div class="p-3 rounded-xl bg-[#f8f9fa] border border-[#f0f0ee] text-center text-xs text-[#71717a]">
                                     <span class="font-bold text-[#18181b]">Hanya uang tunai di laci.</span> QRIS dan kartu / EDC tidak masuk hitungan ini.
