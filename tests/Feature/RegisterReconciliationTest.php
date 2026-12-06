@@ -350,20 +350,22 @@ class RegisterReconciliationTest extends TestCase
         ]);
     }
 
-    public function test_open_shift_redirects_back_with_error_for_html_form_when_active_session_exists(): void
+    public function test_open_shift_reuses_existing_active_session_without_error(): void
     {
-        [$cashier] = $this->scenario();
+        [$cashier, $session] = $this->scenario();
 
         $this->actingAs($cashier)
             ->from(route('admin.register.index'))
             ->post(route('shift.open'), ['opening_cash' => 100000])
             ->assertRedirect(route('admin.register.index'))
-            ->assertSessionHas('error', 'Anda sudah memiliki shift yang aktif!');
+            ->assertSessionHas('success', 'Petty Cash harian sudah aktif dan otomatis digunakan.');
 
         $this->actingAs($cashier)
             ->postJson(route('shift.open'), ['opening_cash' => 100000])
-            ->assertStatus(400)
-            ->assertJson(['success' => false, 'message' => 'Anda sudah memiliki shift yang aktif!']);
+            ->assertOk()
+            ->assertJson(['success' => true, 'reused' => true])
+            ->assertJsonPath('session.id', $session->id);
+        $this->assertDatabaseCount('cash_register_sessions', 1);
     }
 
     public function test_daily_petty_cash_is_shared_across_outlet_devices_and_owner_is_never_blocked(): void
@@ -376,22 +378,25 @@ class RegisterReconciliationTest extends TestCase
         // Owner never sees blocking Petty Cash modal even before any shift is opened
         $this->actingAs($owner)->get(route('admin.pos.index'))
             ->assertOk()
-            ->assertDontSee('Simpan Petty Cash &amp; Mulai Kasir', false);
+            ->assertViewHas('requiresShiftGate', false);
 
         // Cashier1 fills daily Petty Cash once
         $this->actingAs($cashier1)->get(route('admin.pos.index'))
             ->assertOk()
-            ->assertSee('Simpan Petty Cash &amp; Mulai Kasir', false);
-        $this->actingAs($cashier1)->postJson(route('shift.open'), ['opening_cash' => 100000])
+            ->assertViewHas('requiresShiftGate', true);
+        $this->actingAs($cashier1)->postJson(route('shift.open'), ['opening_cash' => 150000])
             ->assertOk();
 
-        // Cashier2 on another device automatically shares the open daily session (not prompted again)
+        // Cashier2 on another device automatically shares the open daily session (not prompted again) & sees it on Hitung Uang Kas
         $this->actingAs($cashier2)->get(route('admin.pos.index'))
             ->assertOk()
-            ->assertDontSee('Simpan Petty Cash &amp; Mulai Kasir', false);
+            ->assertViewHas('requiresShiftGate', false);
+        $this->actingAs($cashier2)->get(route('admin.register.index'))
+            ->assertOk()
+            ->assertSee('150.000');
 
         // Concurrent shift.open from Cashier2 reuses the active session without throwing error
-        $this->actingAs($cashier2)->postJson(route('shift.open'), ['opening_cash' => 100000])
+        $this->actingAs($cashier2)->postJson(route('shift.open'), ['opening_cash' => 150000])
             ->assertOk()
             ->assertJsonPath('reused', true);
     }

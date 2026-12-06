@@ -49,17 +49,22 @@ class CashRegisterController extends Controller
         return DB::transaction(function () use ($user, $request) {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-            // Check if already open
-            $active = CashRegisterSession::where('user_id', $user->id)
+            // Check if this outlet/shop already has an active daily Petty Cash session (shared across devices & accounts)
+            $existingOutletSession = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
                 ->where('status', 'OPEN')
+                ->latest('id')
                 ->first();
 
-            if ($active) {
+            if ($existingOutletSession) {
                 if ($request->wantsJson() || $request->ajax()) {
-                    return response()->json(['success' => false, 'message' => 'Anda sudah memiliki shift yang aktif!'], 400);
+                    return response()->json([
+                        'success' => true,
+                        'session' => $existingOutletSession,
+                        'reused' => true,
+                    ]);
                 }
 
-                return redirect()->back()->with('error', 'Anda sudah memiliki shift yang aktif!');
+                return redirect()->back()->with('success', 'Petty Cash harian sudah aktif dan otomatis digunakan.');
             }
 
             $registers = CashRegister::where('shop_id', $user->shop_id)->where('is_active', true);
@@ -120,11 +125,16 @@ class CashRegisterController extends Controller
     public function index(RegisterHistoryRequest $request, CalculateExpectedCash $calculateExpectedCash): View
     {
         $user = $request->user();
+        app(ExpireRegisterShifts::class)->execute((int) $user->shop_id);
         $filters = $request->validated();
         $scope = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id));
-        $closeable = (clone $scope)->when(! in_array($user->role, ['owner', 'outlet'], true), fn ($query) => $query->where('user_id', $user->id));
+        $canViewAllOutletSessions = in_array($user->role, ['owner', 'outlet', 'admin', 'manager'], true);
+        $closeable = (clone $scope)->when(! $canViewAllOutletSessions, fn ($query) => $query->where('user_id', $user->id));
         $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])
             ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$user->id])->latest('id')->get();
+        if ($openSessions->isEmpty() && ! isset($filters['shift'])) {
+            $openSessions = (clone $scope)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])->latest('id')->limit(1)->get();
+        }
         $activeSession = isset($filters['shift'])
             ? (clone $closeable)->whereKey($filters['shift'])
                 ->where(fn ($query) => $query->where('status', 'OPEN')->orWhere(fn ($pending) => $pending
