@@ -6,6 +6,7 @@ use App\Actions\Branch\ManageBranches;
 use App\Events\OrderCreated;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\User;
@@ -154,5 +155,7 @@ class StaticQrisTest extends TestCase
         $secondConfirm = route('branch.admin.pos.qris.confirm', ['operatingBranch' => $branch->slug, 'order' => $secondId]);
         $this->postJson($secondConfirm, $payment)->assertUnprocessable()->assertJsonValidationErrors('reference');
         $this->assertDatabaseHas('orders', ['id' => $secondId, 'payment_status' => 'UNPAID']);
+        $this->postJson($secondConfirm, ['received_amount' => 47000, 'reference' => null])->assertOk()->assertJsonPath('payment_status', 'PAID');
+        $this->assertStringStartsWith('QRIS-'.$secondId.'-', (string) Order::findOrFail($secondId)->payment_reference);
     }
 }

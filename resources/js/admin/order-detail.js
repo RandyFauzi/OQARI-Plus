@@ -29,7 +29,7 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
         },
         get canConfirmPayment() {
             return canManagePayments && this.awaitingPayment && !this.pending
-                && this.amount !== '' && Number(this.amount) === this.order.total && this.reference.trim() !== '';
+                && this.amount !== '' && Number(this.amount) === this.order.total;
         },
         get readyBatches() {
             if (!canManageOrders || !this.order || this.awaitingPayment
@@ -71,6 +71,9 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
 
             try {
                 this.order = await this.send('/admin/api/orders/' + id + '/detail', null, controller.signal);
+                if (this.awaitingPayment && this.order?.total !== undefined) {
+                    this.amount = String(this.order.total);
+                }
             } catch (error) {
                 if (error.name !== 'AbortError') this.error = error.message;
             } finally {
@@ -102,7 +105,7 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
             this.error = '';
             try {
                 await this.send('/admin/pos/static-qris/' + id + '/confirm', {
-                    reference: this.reference.trim(),
+                    reference: this.reference.trim() || null,
                     received_amount: Number(this.amount),
                 });
                 this.order.payment_status = 'PAID';

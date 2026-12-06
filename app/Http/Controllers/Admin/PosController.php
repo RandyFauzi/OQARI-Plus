@@ -386,10 +386,13 @@ class PosController extends Controller
         $branch = $branches->branch();
         abort_unless($branch, 404);
         $data = $request->validate([
-            'reference' => ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9._\/-]+\z/'],
+            'reference' => ['nullable', 'string', 'max:100', 'regex:/\A[A-Za-z0-9._\/-]+\z/'],
             'received_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
         ]);
-        $order = $action->execute($request->user(), $branch, $order, strtoupper($data['reference']), (float) $data['received_amount']);
+        $reference = filled($data['reference'] ?? null)
+            ? strtoupper((string) $data['reference'])
+            : 'QRIS-'.$order.'-'.now()->format('His');
+        $order = $action->execute($request->user(), $branch, $order, $reference, (float) $data['received_amount']);
 
         return response()->json(['id' => $order->id, 'payment_status' => $order->payment_status]);
     }

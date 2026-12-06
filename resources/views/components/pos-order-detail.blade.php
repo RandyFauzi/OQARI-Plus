@@ -73,11 +73,14 @@
                             <form x-show="awaitingPayment" @submit.prevent="confirmPayment()" class="grid gap-3 border-t border-[#d8dce2] pt-4">
                                 <label class="grid gap-1 text-[13px] font-semibold">Nominal diterima
                                     <input type="number" min="0" step="0.01" inputmode="decimal" required x-model="amount" :placeholder="money(order.total)" :disabled="pending" class="rounded-xl border-[#d8dce2] bg-[#f8f9fa] text-sm">
+                                    <span x-show="amount !== '' && Number(amount) !== order.total" class="text-[11px] font-normal text-red-600" x-text="'Nominal harus sama dengan total tagihan (' + money(order.total) + ')'"></span>
                                 </label>
-                                <label class="grid gap-1 text-[13px] font-semibold">Referensi pembayaran
-                                    <input type="text" maxlength="100" autocomplete="off" required x-model="reference" :disabled="pending" class="rounded-xl border-[#d8dce2] bg-[#f8f9fa] text-sm">
+                                <label class="grid gap-1 text-[13px] font-semibold">Referensi pembayaran <span class="font-normal text-[#71717a]">(opsional)</span>
+                                    <input type="text" maxlength="100" autocomplete="off" x-model="reference" placeholder="Otomatis jika dikosongkan" :disabled="pending" class="rounded-xl border-[#d8dce2] bg-[#f8f9fa] text-sm">
                                 </label>
-                                <button type="submit" :disabled="!canConfirmPayment" class="rounded-xl border border-[#f9731f] px-4 py-2.5 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] disabled:opacity-50">Konfirmasi Dana Masuk</button>
+                                <button type="submit" :disabled="!canConfirmPayment" class="rounded-xl bg-[#df5826] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:bg-[#f3f4f6] disabled:text-[#9ca3af] disabled:shadow-none">
+                                    <span x-text="pending ? 'Mengonfirmasi...' : 'Konfirmasi Dana Masuk'"></span>
+                                </button>
                             </form>
                         @endcan
                     </section>

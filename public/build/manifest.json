@@ -4,7 +4,7 @@
     "name": "order-channels"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BnS8PN0J.css",
+    "file": "assets/app-BA7X89pC.css",
     "name": "app",
     "names": [
       "app.css"
@@ -37,7 +37,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-ArszB3Ki.js",
+    "file": "assets/app-BLh6PvJa.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
