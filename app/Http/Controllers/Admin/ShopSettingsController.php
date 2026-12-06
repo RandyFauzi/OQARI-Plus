@@ -36,6 +36,7 @@ class ShopSettingsController extends Controller
             'logo' => 'nullable|mimes:jpeg,png,jpg,webp|max:2048',
             'theme_style' => 'nullable|string|in:grid,list,compact,cards,sticker,bistro',
             'ordering_mode' => 'nullable|string|in:qr_menu,pickup_only',
+            'sales_modes' => 'nullable',
             'is_open' => 'nullable|boolean',
             'slogan' => 'nullable|string|max:255',
             'font_family' => 'nullable|string|max:50',
@@ -186,6 +187,20 @@ class ShopSettingsController extends Controller
         if ($request->has('operating_hours')) {
             $val = $request->operating_hours;
             $shop->operating_hours = is_array($val) ? $val : json_decode($val, true);
+        }
+        if ($request->has('sales_modes')) {
+            $rawModes = $request->input('sales_modes');
+            $decoded = is_array($rawModes) ? $rawModes : json_decode((string) $rawModes, true);
+            if (is_array($decoded)) {
+                $sanitized = array_values(array_intersect(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], array_map('strval', $decoded)));
+                if ($sanitized === []) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Pilih minimal satu layanan penjualan (Dine In, Takeaway, atau Delivery).',
+                    ], 422);
+                }
+                $shop->sales_modes = $sanitized;
+            }
         }
         if ($request->filled('primary_color')) {
             $shop->primary_color = $request->primary_color;

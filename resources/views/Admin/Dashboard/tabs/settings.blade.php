@@ -206,6 +206,37 @@
                             </div>
                         </div>
 
+                        <!-- Layanan Penjualan Kasir / POS (Dine In, Takeaway, Delivery/Merchant) -->
+                        <div>
+                            <label class="block text-sm font-bold text-ink mb-1">Layanan Penjualan di Kasir / POS</label>
+                            <p class="text-xs text-muted mb-3">Aktifkan atau nonaktifkan pilihan Dine In, Takeaway, serta Delivery &amp; Merchant (Gojek/Shopee/Grab) di halaman Kasir.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                @foreach([
+                                    ['DINE_IN', 'Dine In (Makan di Tempat)', 'Menampilkan tab Dine In dan pilihan nomor meja di Kasir.', 'fa-utensils'],
+                                    ['TAKEAWAY', 'Takeaway (Bungkus)', 'Pesanan bungkus langsung dibawa pulang oleh pelanggan.', 'fa-bag-shopping'],
+                                    ['DELIVERY', 'Delivery &amp; Merchant', 'Mengaktifkan Gojek, Shopee, Grab, dan Delivery di Kasir.', 'fa-motorcycle'],
+                                ] as [$modeKey, $modeTitle, $modeDesc, $modeIcon])
+                                    <button type="button" @click="toggleSalesMode('{{ $modeKey }}')"
+                                            :class="(settings.sales_modes || []).includes('{{ $modeKey }}') ? 'border-primary bg-primary/5 ring-2 ring-primary/20' : 'border-line hover:border-gray-300 bg-white opacity-75'"
+                                            class="p-4 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer">
+                                        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                                             :class="(settings.sales_modes || []).includes('{{ $modeKey }}') ? 'bg-primary/10 text-primary' : 'bg-gray-100 text-gray-500'">
+                                            <i class="fas {{ $modeIcon }} text-sm"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-xs font-bold text-ink">{!! $modeTitle !!}</span>
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                                                      :class="(settings.sales_modes || []).includes('{{ $modeKey }}') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-100 text-gray-500'"
+                                                      x-text="(settings.sales_modes || []).includes('{{ $modeKey }}') ? 'Aktif' : 'Nonaktif'"></span>
+                                            </div>
+                                            <p class="text-[11px] text-muted mt-1 leading-relaxed">{{ $modeDesc }}</p>
+                                        </div>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
                         <!-- Opsi Layout Menu -->
                         <div>
                             <label class="block text-sm font-bold text-ink mb-2">Opsi Layout Menu Pelanggan</label>

@@ -463,7 +463,7 @@
                             <span>Batal / Pesanan Baru</span>
                         </button>
                     </template>
-                    <button type="button" @click="clearCart()" x-show="!recalledOrderId && (cart.length > 0 || orderChannel !== 'DINE_IN')" :disabled="paymentPending" x-cloak
+                    <button type="button" @click="clearCart()" x-show="!recalledOrderId && (cart.length > 0 || orderChannel !== defaultOrderChannel)" :disabled="paymentPending" x-cloak
                         class="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#df5826] hover:text-[#b84218] transition cursor-pointer">
                         <span>Reset</span>
                         <i class="fas fa-rotate-right text-[11px]"></i>
@@ -511,7 +511,7 @@
 
             <div role="group" aria-label="Kanal pesanan" class="flex flex-wrap gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
                 @foreach(['DINE_IN' => 'Dine In', 'TAKEAWAY' => 'Takeaway', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab', 'DELIVERY' => 'Delivery'] as $channel => $label)
-                    <button type="button" @click="setOrderChannel(@js($channel))" :aria-pressed="orderChannel === @js($channel)" :disabled="paymentPending"
+                    <button type="button" x-show="isChannelEnabled(@js($channel))" x-cloak @click="setOrderChannel(@js($channel))" :aria-pressed="orderChannel === @js($channel)" :disabled="paymentPending"
                         :class="orderChannel === @js($channel) ? 'bg-white text-[#df5826] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
                         class="min-h-8 grow rounded-lg px-1.5 py-1.5 text-center text-[10.5px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#df5826]">
                         {{ $label }}
@@ -565,14 +565,16 @@
                                 <template x-if="!isMerchantOrder && fulfillmentType === 'DELIVERY'">
                                     <span class="rounded-[6px] border border-[#e5e7eb] bg-[#f3f4f6] px-2 py-0.5 text-[10.5px] text-[#374151]">Delivery</span>
                                 </template>
-                                <template x-if="fulfillmentType !== 'DELIVERY'">
+                                <template x-if="!isMerchantOrder && fulfillmentType !== 'DELIVERY'">
                                     <button type="button" @click="toggleServingType(idx)"
-                                        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#374151] border border-[#e5e7eb] text-[10.5px] font-medium transition cursor-pointer"
-                                        :title="'Klik untuk ubah ke ' + ((item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Dine In' : 'Takeaway')">
-                                        <i class="fas fa-utensils text-[9px] text-[#53565a]" x-show="(item.serving_type || 'DINE_IN') !== 'TAKEAWAY'"></i>
-                                        <i class="fas fa-shopping-bag text-[9px] text-[#53565a]" x-show="(item.serving_type || 'DINE_IN') === 'TAKEAWAY'"></i>
-                                        <span x-text="(item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Takeaway' : 'Dine In'"></span>
-                                        <i class="fas fa-right-left text-[8px] text-[#8b8e93] opacity-70 ml-0.5"></i>
+                                        :disabled="!allowsDineIn"
+                                        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#f3f4f6] text-[#374151] border border-[#e5e7eb] text-[10.5px] font-medium transition"
+                                        :class="allowsDineIn ? 'hover:bg-[#e5e7eb] cursor-pointer' : 'cursor-default'"
+                                        :title="allowsDineIn ? ('Klik untuk ubah ke ' + ((item.serving_type || 'DINE_IN') === 'TAKEAWAY' ? 'Dine In' : 'Takeaway')) : 'Takeaway'">
+                                        <i class="fas fa-utensils text-[9px] text-[#53565a]" x-show="allowsDineIn && (item.serving_type || 'DINE_IN') !== 'TAKEAWAY'"></i>
+                                        <i class="fas fa-shopping-bag text-[9px] text-[#53565a]" x-show="!allowsDineIn || (item.serving_type || 'DINE_IN') === 'TAKEAWAY'"></i>
+                                        <span x-text="(allowsDineIn && (item.serving_type || 'DINE_IN') !== 'TAKEAWAY') ? 'Dine In' : 'Takeaway'"></span>
+                                        <i x-show="allowsDineIn" class="fas fa-right-left text-[8px] text-[#8b8e93] opacity-70 ml-0.5"></i>
                                     </button>
                                 </template>
                                 <span x-show="item.variant" x-cloak class="text-[10.5px] text-[#53565a] truncate" x-text="'· ' + item.variant"></span>
@@ -1556,7 +1558,7 @@ window.POS_INITIAL_DATA = {
         ],
     ]) }},
     tablesCount: {{ $tables->count() }} || 0,
-    salesModes: @json($shop->sales_modes ?? ['DINE_IN', 'TAKEAWAY', 'DELIVERY']),
+    salesModes: @json($shop->effectiveSalesModes()),
     canManagePayments: @js(auth()->user()?->can('manage-payments') ?? false),
     staticQrisReady: @js((bool) $staticQrisReady),
     routes: {

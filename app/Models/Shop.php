@@ -127,6 +127,24 @@ class Shop extends Model
         return ! is_null($this->latitude) && ! is_null($this->longitude);
     }
 
+    /** @return list<string> */
+    public function effectiveSalesModes(): array
+    {
+        $modes = $this->sales_modes;
+        if (! is_array($modes) || $modes === []) {
+            return ['TAKEAWAY', 'DELIVERY'];
+        }
+
+        $filtered = array_values(array_intersect(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], $modes));
+
+        return $filtered !== [] ? $filtered : ['TAKEAWAY', 'DELIVERY'];
+    }
+
+    public function allowsDineIn(): bool
+    {
+        return in_array('DINE_IN', $this->effectiveSalesModes(), true);
+    }
+
     public function branches(): HasMany
     {
         return $this->hasMany(Branch::class);

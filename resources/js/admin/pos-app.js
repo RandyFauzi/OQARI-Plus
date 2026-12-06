@@ -1,6 +1,14 @@
 import { orderChannels, orderChannelMeta } from './order-channels.js';
 
 export function posApp(customerScreen = null) {
+    const initialSalesModes = (Array.isArray(window.POS_INITIAL_DATA?.salesModes) && window.POS_INITIAL_DATA.salesModes.length > 0)
+        ? window.POS_INITIAL_DATA.salesModes
+        : ['TAKEAWAY', 'DELIVERY'];
+    const initialChannel = initialSalesModes.includes('DINE_IN')
+        ? 'DINE_IN'
+        : (initialSalesModes.includes('TAKEAWAY') ? 'TAKEAWAY' : 'GOJEK');
+    const initialFulfillment = orderChannelMeta(initialChannel).fulfillment;
+
     return {
         ...(customerScreen && window.posCustomerBridge(customerScreen)),
         // State
@@ -11,8 +19,9 @@ export function posApp(customerScreen = null) {
         isQueueExpanded: true,
         activeCategory: null,
         search: '',
-        fulfillmentType: 'DINE_IN',
-        orderChannel: 'DINE_IN',
+        salesModes: initialSalesModes,
+        fulfillmentType: initialFulfillment,
+        orderChannel: initialChannel,
         merchantOrderCode: '',
         customerName: '',
         selectedTable: '',
@@ -537,9 +546,21 @@ export function posApp(customerScreen = null) {
             const idx = this.modifierModal.selectedModifiers.findIndex(m => m.id === mod.id);
             idx === -1 ? this.modifierModal.selectedModifiers.push(mod) : this.modifierModal.selectedModifiers.splice(idx, 1);
         },
+        get allowsDineIn() {
+            return this.salesModes.includes('DINE_IN');
+        },
+        get defaultOrderChannel() {
+            return this.allowsDineIn ? 'DINE_IN' : (this.salesModes.includes('TAKEAWAY') ? 'TAKEAWAY' : 'GOJEK');
+        },
+        isChannelEnabled(channel) {
+            const key = String(channel || '').toUpperCase();
+            if (key === 'DINE_IN') return this.salesModes.includes('DINE_IN');
+            if (key === 'TAKEAWAY') return this.salesModes.includes('TAKEAWAY');
+            return this.salesModes.includes('DELIVERY');
+        },
         setOrderChannel(channel) {
             const next = String(channel).toUpperCase();
-            if (!Object.hasOwn(orderChannels, next) || this.orderChannel === next) return;
+            if (!Object.hasOwn(orderChannels, next) || !this.isChannelEnabled(next) || this.orderChannel === next) return;
 
             this.orderChannel = next;
             this.fulfillmentType = this.channelMeta(next).fulfillment;
@@ -563,7 +584,7 @@ export function posApp(customerScreen = null) {
                 : this.paymentOptions;
         },
         toggleServingType(idx) {
-            if (!this.cart[idx] || this.fulfillmentType === 'DELIVERY') return;
+            if (!this.cart[idx] || this.fulfillmentType === 'DELIVERY' || !this.allowsDineIn) return;
             this.cart[idx].serving_type = (this.cart[idx].serving_type === 'TAKEAWAY') ? 'DINE_IN' : 'TAKEAWAY';
         },
 
@@ -580,7 +601,7 @@ export function posApp(customerScreen = null) {
             const mods = [...this.modifierModal.selectedModifiers];
             const notes = this.modifierModal.notes.trim();
             const price = this.modalTotal;
-            const servingType = this.modifierModal.servingType || 'DINE_IN';
+            const servingType = this.modifierModal.servingType || this.fulfillmentType || this.channelMeta(this.defaultOrderChannel).fulfillment;
 
             this.cart.push({
                 id: p.id, name: p.name,
@@ -620,8 +641,8 @@ export function posApp(customerScreen = null) {
             this.customerName = '';
             this.selectedTable = '';
             this.merchantOrderCode = '';
-            this.orderChannel = 'DINE_IN';
-            this.fulfillmentType = 'DINE_IN';
+            this.orderChannel = this.defaultOrderChannel;
+            this.fulfillmentType = this.channelMeta(this.defaultOrderChannel).fulfillment;
             this.discount = {
                 type: null,
                 value: 0,

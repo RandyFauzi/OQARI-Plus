@@ -149,7 +149,7 @@ class PosController extends Controller
             'displayUrl' => route('admin.pos.customer-display', ['terminal' => $terminal]),
             'kioskUrl' => route('admin.pos.customer-kiosk', ['terminal' => $terminal]),
             'products' => $activeSession ? RelayCustomerDisplay::catalog($products) : [],
-            'salesModes' => $shop->sales_modes ?? ['DINE_IN', 'TAKEAWAY'],
+            'salesModes' => $shop->effectiveSalesModes(),
         ];
 
         return view('Admin.pos.index', compact(
@@ -190,7 +190,7 @@ class PosController extends Controller
             'customerScreen' => [
                 ...$this->customerScreenConfig($shop->id, $this->displayTerminal($request)),
                 'products' => $catalog,
-                'salesModes' => $shop->sales_modes ?? ['DINE_IN', 'TAKEAWAY'],
+                'salesModes' => $shop->effectiveSalesModes(),
             ],
         ]);
     }

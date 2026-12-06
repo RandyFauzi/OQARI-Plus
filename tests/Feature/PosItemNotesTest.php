@@ -149,6 +149,39 @@ class PosItemNotesTest extends TestCase
             ->assertJsonPath('order.merchant_order_code', 'SF-4421');
     }
 
+    public function test_owner_can_toggle_dine_in_and_sales_modes_in_store_settings(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'sales_modes' => null]);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+
+        $this->assertFalse($shop->allowsDineIn());
+        $this->assertSame(['TAKEAWAY', 'DELIVERY'], $shop->effectiveSalesModes());
+
+        // Owner enables Dine-In
+        $this->actingAs($owner)->postJson(route('admin.settings.save'), [
+            'name' => $shop->name,
+            'sales_modes' => json_encode(['DINE_IN', 'TAKEAWAY', 'DELIVERY']),
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $shop->refresh();
+        $this->assertTrue($shop->allowsDineIn());
+        $this->assertSame(['DINE_IN', 'TAKEAWAY', 'DELIVERY'], $shop->effectiveSalesModes());
+
+        // Owner disables Dine-In again
+        $this->actingAs($owner)->postJson(route('admin.settings.save'), [
+            'name' => $shop->name,
+            'sales_modes' => json_encode(['TAKEAWAY', 'DELIVERY']),
+        ])->assertOk();
+
+        $this->assertFalse($shop->fresh()->allowsDineIn());
+
+        // Empty sales_modes rejected
+        $this->actingAs($owner)->postJson(route('admin.settings.save'), [
+            'name' => $shop->name,
+            'sales_modes' => json_encode([]),
+        ])->assertUnprocessable();
+    }
+
     public function test_editing_a_merchant_open_bill_keeps_the_new_channel_and_app_payment_out_of_cash(): void
     {
         [$cashier, $product] = $this->scenario();

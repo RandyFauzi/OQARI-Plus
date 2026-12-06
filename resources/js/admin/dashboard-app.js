@@ -1159,6 +1159,9 @@ const getCsrfToken = () =>
                     is_open: window.INITIAL_DATA.shop?.is_open ?? true,
                     theme_style: ['list', 'grid', 'compact', 'cards', 'sticker', 'bistro'].includes(window.INITIAL_DATA.shop?.theme_style) ? window.INITIAL_DATA.shop?.theme_style : 'list',
                     ordering_mode: ['qr_menu', 'pickup_only'].includes(window.INITIAL_DATA.shop?.ordering_mode) ? window.INITIAL_DATA.shop?.ordering_mode : 'qr_menu',
+                    sales_modes: (Array.isArray(window.INITIAL_DATA.shop?.sales_modes) && window.INITIAL_DATA.shop.sales_modes.length > 0)
+                        ? window.INITIAL_DATA.shop.sales_modes
+                        : ['TAKEAWAY', 'DELIVERY'],
                     font_family: window.INITIAL_DATA.shop?.font_family || 'poppins',
                     title_font_family: window.INITIAL_DATA.shop?.title_font_family || 'poppins',
                     receipt_header: window.INITIAL_DATA.shop?.receipt_header || '',
@@ -4778,6 +4781,20 @@ if (res.ok) {
                         this.addToast(e.message || 'Gagal menghapus grup addon', 'error');
                     }
                 },
+                toggleSalesMode(mode) {
+                    const current = Array.isArray(this.settings.sales_modes) ? [...this.settings.sales_modes] : ['TAKEAWAY', 'DELIVERY'];
+                    const idx = current.indexOf(mode);
+                    if (idx !== -1) {
+                        if (current.length <= 1) {
+                            this.addToast('Minimal satu layanan penjualan harus aktif.', 'error');
+                            return;
+                        }
+                        current.splice(idx, 1);
+                    } else {
+                        current.push(mode);
+                    }
+                    this.settings.sales_modes = current;
+                },
                 saveSettings() {
                     if (!this.settings.name || !this.settings.slug) {
                         this.addToast('Nama dan Slug toko wajib diisi!', 'error');
@@ -4794,6 +4811,7 @@ if (res.ok) {
                     formData.append('is_open', this.settings.is_open ? 1 : 0);
                     formData.append('theme_style', this.settings.theme_style || '');
                     formData.append('ordering_mode', this.settings.ordering_mode || 'qr_menu');
+                    formData.append('sales_modes', JSON.stringify(this.settings.sales_modes || ['TAKEAWAY', 'DELIVERY']));
                     formData.append('font_family', this.settings.font_family || '');
                     formData.append('title_font_family', this.settings.title_font_family || '');
                     formData.append('receipt_header', this.settings.receipt_header || '');
