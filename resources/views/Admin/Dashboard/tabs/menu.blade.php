@@ -475,9 +475,11 @@
                                     this.isAddingNew = false;
                                     this.updatePosition();
                                     this.openDropdown = true;
-                                    this.$nextTick(() => {
-                                        this.$refs.searchCatInput?.focus();
-                                    });
+                                    if (window.innerWidth >= 1024) {
+                                        this.$nextTick(() => {
+                                            this.$refs.searchCatInput?.focus({ preventScroll: true });
+                                        });
+                                    }
                                 },
                                 openWithAddMode() {
                                     this.isAddingNew = true;
@@ -524,8 +526,8 @@
                                 }
                              }"
                              @close-all-dropdowns.window="openDropdown = false"
-                             @scroll.window="if(openDropdown) openDropdown = false"
-                             @resize.window="if(openDropdown) openDropdown = false"
+                             @scroll.window="if(openDropdown) updatePosition()"
+                             @resize.window="if(openDropdown) updatePosition()"
                              @keydown.escape.window="openDropdown = false"
                              :class="openDropdown ? 'z-30 relative' : 'z-10 relative'"
                              class="flex flex-col gap-3.5 p-4 bg-white rounded-[16px] border border-[#e9ebf0] shadow-xs hover:border-[#dcdfe5] transition">
