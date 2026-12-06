@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\BranchController;
 use App\Http\Controllers\Admin\CafeUserController;
 use App\Http\Controllers\Admin\CashRegisterController;
 use App\Http\Controllers\Admin\CentralKitchenController;
+use App\Http\Controllers\Admin\ChecklistController;
 use App\Http\Controllers\Admin\CustomDomainController;
 use App\Http\Controllers\Admin\CustomerPurchaseController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -153,6 +154,14 @@ $operatingRoutes = function (): void {
     Route::post('/admin/attendance', [AttendanceController::class, 'store'])->middleware('schema:attendance')->middleware('throttle:20,1')->name('admin.attendance.store');
     Route::put('/admin/attendance/location', [AttendanceController::class, 'updateLocationSettings'])->middleware('schema:attendance')->name('admin.attendance.location');
     Route::get('/admin/attendance/report', [AttendanceController::class, 'report'])->middleware('schema:attendance')->name('admin.attendance.report');
+
+    // Checklist Tugas & Laporan Evidence
+    Route::get('/admin/checklists', [ChecklistController::class, 'index'])->name('admin.checklists.index');
+    Route::post('/admin/checklists/templates', [ChecklistController::class, 'storeTemplate'])->name('admin.checklists.templates.store');
+    Route::patch('/admin/checklists/templates/{template}/toggle', [ChecklistController::class, 'toggleTemplate'])->name('admin.checklists.templates.toggle');
+    Route::delete('/admin/checklists/templates/{template}', [ChecklistController::class, 'destroyTemplate'])->name('admin.checklists.templates.destroy');
+    Route::post('/admin/checklists/items/{item}/submit', [ChecklistController::class, 'submitItem'])->name('admin.checklists.items.submit');
+    Route::get('/admin/checklists/items/{item}/history', [ChecklistController::class, 'itemHistory'])->name('admin.checklists.items.history');
 
     // Dashboard (accessible to all authenticated users)
     Route::get('/admin/dashboard', [AdminPageController::class, 'index'])->name('admin.dashboard');

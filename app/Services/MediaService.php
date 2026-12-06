@@ -93,6 +93,14 @@ class MediaService
         return $this->processAndStore($file, $directory, $filename, $maxSize, $maxSize);
     }
 
+    public function storeChecklistEvidence(UploadedFile $file, int $shopId, string $date): string
+    {
+        $directory = "media/shops/{$shopId}/checklists/{$date}";
+        $filename = 'evidence_'.Str::random(12).'.webp';
+
+        return $this->processAndStore($file, $directory, $filename, 1200, 1200);
+    }
+
     public function storeStaticQris(UploadedFile $file, int $shopId, int $branchId): string
     {
         $path = "media/shops/{$shopId}/branches/{$branchId}/qris/".Str::uuid().'.png';
