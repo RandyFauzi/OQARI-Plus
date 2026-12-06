@@ -102,18 +102,7 @@ class ChecklistController extends Controller
         $user = $request->user();
         abort_unless($user->role === 'owner' && $user->shop_id, 403);
 
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:500'],
-            'frequency' => ['required', Rule::in(['DAILY', 'WEEKLY', 'ONCE'])],
-            'target_branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('shop_id', $user->shop_id)],
-            'target_roles' => ['nullable', 'array'],
-            'target_roles.*' => ['string', Rule::in(['all', ...array_keys(config('access.roles', []))])],
-            'items' => ['required', 'array', 'min:1', 'max:30'],
-            'items.*.title' => ['required', 'string', 'max:150'],
-            'items.*.instructions' => ['nullable', 'string', 'max:400'],
-            'items.*.require_photo' => ['nullable', 'boolean'],
-        ]);
+        $data = $this->validateTemplate($request, $user->shop_id);
 
         DB::transaction(function () use ($user, $data): void {
             $roles = $data['target_roles'] ?? ['all'];
@@ -132,18 +121,97 @@ class ChecklistController extends Controller
                 'is_active' => true,
             ]);
 
-            foreach (array_values($data['items']) as $idx => $item) {
-                $template->items()->create([
-                    'title' => trim((string) $item['title']),
-                    'instructions' => isset($item['instructions']) ? trim((string) $item['instructions']) : null,
-                    'require_photo' => array_key_exists('require_photo', $item) ? (bool) $item['require_photo'] : true,
-                    'sort_order' => $idx + 1,
-                ]);
-            }
+            $this->syncTemplateItems($template, $data['items']);
         });
 
         return redirect()->route('admin.checklists.index', ['tab' => 'templates'])
             ->with('success', 'Template checklist berhasil dibuat.');
+    }
+
+    public function updateTemplate(Request $request, ChecklistTemplate $template): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->role === 'owner' && (int) $template->shop_id === (int) $user->shop_id, 403);
+
+        $data = $this->validateTemplate($request, $user->shop_id);
+
+        DB::transaction(function () use ($template, $data): void {
+            $roles = $data['target_roles'] ?? ['all'];
+            if (in_array('all', $roles, true)) {
+                $roles = ['all'];
+            }
+
+            $template->update([
+                'target_branch_id' => $data['target_branch_id'] ?? null,
+                'title' => trim($data['title']),
+                'description' => isset($data['description']) ? trim((string) $data['description']) : null,
+                'frequency' => $data['frequency'],
+                'target_roles' => $roles,
+            ]);
+
+            $this->syncTemplateItems($template, $data['items']);
+        });
+
+        return redirect()->route('admin.checklists.index', ['tab' => 'templates'])
+            ->with('success', 'Template checklist berhasil diperbarui.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validateTemplate(Request $request, int $shopId): array
+    {
+        $actionKeys = array_keys(ChecklistTemplateItem::actionOptions());
+
+        return $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'frequency' => ['required', Rule::in(['DAILY', 'WEEKLY', 'ONCE'])],
+            'target_branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('shop_id', $shopId)],
+            'target_roles' => ['nullable', 'array'],
+            'target_roles.*' => ['string', Rule::in(['all', ...array_keys(config('access.roles', []))])],
+            'items' => ['required', 'array', 'min:1', 'max:30'],
+            'items.*.id' => ['nullable', 'integer'],
+            'items.*.title' => ['required', 'string', 'max:150'],
+            'items.*.instructions' => ['nullable', 'string', 'max:400'],
+            'items.*.require_photo' => ['nullable', 'boolean'],
+            'items.*.action_route' => ['nullable', 'string', Rule::in($actionKeys)],
+        ]);
+    }
+
+    /** @param array<int, array<string, mixed>> $items */
+    private function syncTemplateItems(ChecklistTemplate $template, array $items): void
+    {
+        $actionOptions = ChecklistTemplateItem::actionOptions();
+        $keptIds = [];
+
+        foreach (array_values($items) as $idx => $item) {
+            $actionKey = ! empty($item['action_route']) && isset($actionOptions[$item['action_route']])
+                ? (string) $item['action_route']
+                : null;
+            $payload = [
+                'title' => trim((string) $item['title']),
+                'instructions' => isset($item['instructions']) && trim((string) $item['instructions']) !== '' ? trim((string) $item['instructions']) : null,
+                'require_photo' => array_key_exists('require_photo', $item) ? (bool) $item['require_photo'] : true,
+                'action_route' => $actionKey,
+                'action_label' => $actionKey ? $actionOptions[$actionKey]['label'] : null,
+                'sort_order' => $idx + 1,
+            ];
+
+            $existing = ! empty($item['id'])
+                ? $template->items()->whereKey((int) $item['id'])->first()
+                : null;
+
+            if ($existing) {
+                $existing->update($payload);
+                $keptIds[] = $existing->id;
+            } else {
+                $created = $template->items()->create($payload);
+                $keptIds[] = $created->id;
+            }
+        }
+
+        if ($keptIds !== []) {
+            $template->items()->whereNotIn('id', $keptIds)->delete();
+        }
     }
 
     public function toggleTemplate(Request $request, ChecklistTemplate $template): RedirectResponse

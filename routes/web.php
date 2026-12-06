@@ -158,6 +158,7 @@ $operatingRoutes = function (): void {
     // Checklist Tugas & Laporan Evidence
     Route::get('/admin/checklists', [ChecklistController::class, 'index'])->name('admin.checklists.index');
     Route::post('/admin/checklists/templates', [ChecklistController::class, 'storeTemplate'])->name('admin.checklists.templates.store');
+    Route::put('/admin/checklists/templates/{template}', [ChecklistController::class, 'updateTemplate'])->name('admin.checklists.templates.update');
     Route::patch('/admin/checklists/templates/{template}/toggle', [ChecklistController::class, 'toggleTemplate'])->name('admin.checklists.templates.toggle');
     Route::delete('/admin/checklists/templates/{template}', [ChecklistController::class, 'destroyTemplate'])->name('admin.checklists.templates.destroy');
     Route::post('/admin/checklists/items/{item}/submit', [ChecklistController::class, 'submitItem'])->name('admin.checklists.items.submit');

@@ -229,21 +229,29 @@
 
             {{-- TAB 2: OWNER TEMPLATE MANAGER --}}
             <div x-show="activeTab === 'templates'" x-cloak class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <form method="POST" action="{{ route('admin.checklists.templates.store') }}" class="lg:col-span-5 bg-white border border-[#e6e5e0] rounded-2xl p-5 space-y-4">
+                <form method="POST" :action="templateFormAction" class="lg:col-span-5 bg-white border border-[#e6e5e0] rounded-2xl p-5 space-y-4">
                     @csrf
-                    <h2 class="text-sm font-bold text-[#18181b]">Buat Template Checklist Baru</h2>
+                    <template x-if="editingTemplateId">
+                        <input type="hidden" name="_method" value="PUT">
+                    </template>
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-sm font-bold text-[#18181b]" x-text="editingTemplateId ? 'Edit Template Checklist' : 'Buat Template Checklist Baru'"></h2>
+                        <button type="button" x-show="editingTemplateId" @click="resetTemplateForm()" class="text-xs font-semibold text-[#71717a] hover:text-[#18181b] cursor-pointer">
+                            Batal Edit
+                        </button>
+                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-[#52525b] mb-1">Judul Checklist *</label>
-                        <input type="text" name="title" required placeholder="Contoh: SOP Opening Outlet" class="w-full rounded-xl border-[#e6e5e0] text-xs">
+                        <input type="text" name="title" x-model="draftTitle" required placeholder="Contoh: SOP Closing Outlet" class="w-full rounded-xl border-[#e6e5e0] text-xs">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-[#52525b] mb-1">Deskripsi (Opsional)</label>
-                        <textarea name="description" rows="2" placeholder="Catatan singkat untuk crew..." class="w-full rounded-xl border-[#e6e5e0] text-xs"></textarea>
+                        <textarea name="description" x-model="draftDescription" rows="2" placeholder="Catatan singkat untuk crew..." class="w-full rounded-xl border-[#e6e5e0] text-xs"></textarea>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-[#52525b] mb-1">Frekuensi</label>
-                            <select name="frequency" class="w-full rounded-xl border-[#e6e5e0] text-xs bg-white">
+                            <select name="frequency" x-model="draftFrequency" class="w-full rounded-xl border-[#e6e5e0] text-xs bg-white">
                                 <option value="DAILY">Harian (Reset Tiap Hari)</option>
                                 <option value="WEEKLY">Mingguan</option>
                                 <option value="ONCE">Sekali Pakai</option>
@@ -252,7 +260,7 @@
                         @if($allBranches->isNotEmpty())
                             <div>
                                 <label class="block text-xs font-semibold text-[#52525b] mb-1">Target Outlet</label>
-                                <select name="target_branch_id" class="w-full rounded-xl border-[#e6e5e0] text-xs bg-white">
+                                <select name="target_branch_id" x-model="draftBranchId" class="w-full rounded-xl border-[#e6e5e0] text-xs bg-white">
                                     <option value="">Semua Outlet</option>
                                     @foreach($allBranches as $b)
                                         <option value="{{ $b->id }}">{{ $b->name }}</option>
@@ -265,12 +273,12 @@
                         <label class="block text-xs font-semibold text-[#52525b] mb-1">Target Role</label>
                         <div class="flex flex-wrap gap-2 text-xs">
                             <label class="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e5e0] px-2.5 py-1.5 cursor-pointer">
-                                <input type="checkbox" name="target_roles[]" value="all" checked class="rounded text-[#df5826]">
+                                <input type="checkbox" name="target_roles[]" value="all" x-model="draftRoles" class="rounded text-[#df5826]">
                                 <span>Semua Role</span>
                             </label>
                             @foreach(['cashier' => 'Kasir', 'barista' => 'Barista', 'kitchen' => 'Dapur', 'warehouse' => 'Gudang', 'central_kitchen' => 'Central Kitchen'] as $rKey => $rLabel)
                                 <label class="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e5e0] px-2.5 py-1.5 cursor-pointer">
-                                    <input type="checkbox" name="target_roles[]" value="{{ $rKey }}" class="rounded text-[#df5826]">
+                                    <input type="checkbox" name="target_roles[]" value="{{ $rKey }}" x-model="draftRoles" class="rounded text-[#df5826]">
                                     <span>{{ $rLabel }}</span>
                                 </label>
                             @endforeach
@@ -283,25 +291,39 @@
                             <button type="button" @click="addDraftItem()" class="text-xs font-semibold text-[#df5826] hover:underline cursor-pointer">+ Tambah Item</button>
                         </div>
                         <template x-for="(it, idx) in draftItems" :key="idx">
-                            <div class="rounded-xl border border-[#e6e5e0] bg-[#fafaf9] p-3 space-y-2">
+                            <div class="rounded-xl border border-[#e6e5e0] bg-[#fafaf9] p-3 space-y-2.5">
+                                <input type="hidden" :name="'items[' + idx + '][id]'" :value="it.id || ''">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-[11px] font-bold text-[#71717a]" x-text="'Item #' + (idx + 1)"></span>
                                     <button type="button" x-show="draftItems.length > 1" @click="draftItems.splice(idx, 1)" class="text-[11px] text-red-600 hover:underline cursor-pointer">Hapus</button>
                                 </div>
-                                <input type="text" :name="'items[' + idx + '][title]'" x-model="it.title" required placeholder="Nama tugas (mis. Foto Area Kasir)" class="w-full rounded-lg border-[#e6e5e0] text-xs bg-white">
+                                <input type="text" :name="'items[' + idx + '][title]'" x-model="it.title" required placeholder="Nama tugas (mis. Sesuaikan uang masuk & Petty Cash)" class="w-full rounded-lg border-[#e6e5e0] text-xs bg-white">
                                 <input type="text" :name="'items[' + idx + '][instructions]'" x-model="it.instructions" placeholder="Instruksi singkat (opsional)" class="w-full rounded-lg border-[#e6e5e0] text-xs bg-white">
-                                <label class="inline-flex items-center gap-2 text-xs text-[#52525b] cursor-pointer">
-                                    <input type="hidden" :name="'items[' + idx + '][require_photo]'" value="0">
-                                    <input type="checkbox" :name="'items[' + idx + '][require_photo]'" value="1" x-model="it.require_photo" class="rounded text-[#df5826]">
-                                    <span>Wajib Foto Evidence</span>
-                                </label>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                                    <div>
+                                        <input type="hidden" :name="'items[' + idx + '][require_photo]'" :value="it.require_photo ? '1' : '0'">
+                                        <button type="button" @click="it.require_photo = !it.require_photo"
+                                                class="w-full py-1.5 px-2.5 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                                                :class="it.require_photo ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826]' : 'border-[#e6e5e0] bg-white text-[#52525b]'">
+                                            <i class="fas" :class="it.require_photo ? 'fa-camera' : 'fa-check-circle'"></i>
+                                            <span x-text="it.require_photo ? 'Wajib Foto' : 'Tanpa Foto'"></span>
+                                        </button>
+                                    </div>
+                                    <div>
+                                        <select :name="'items[' + idx + '][action_route]'" x-model="it.action_route" class="w-full rounded-lg border-[#e6e5e0] text-xs bg-white py-1.5">
+                                            <option value="">Tanpa Link Halaman</option>
+                                            @foreach(\App\Models\ChecklistTemplateItem::actionOptions() as $aKey => $aOpt)
+                                                <option value="{{ $aKey }}">Link: {{ $aOpt['label'] }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                         </template>
                     </div>
 
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#df5826] hover:bg-[#c84a1d] text-white text-xs font-bold transition cursor-pointer">
-                        Simpan Template Checklist
-                    </button>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-[#df5826] hover:bg-[#c84a1d] text-white text-xs font-bold transition cursor-pointer"
+                            x-text="editingTemplateId ? 'Simpan Perubahan Checklist' : 'Simpan Template Checklist'"></button>
                 </form>
 
                 <div class="lg:col-span-7 space-y-3">
@@ -322,11 +344,18 @@
                                 @endif
                                 <ul class="text-xs text-[#52525b] list-disc pl-4 pt-1 space-y-0.5">
                                     @foreach($tpl->items as $it)
-                                        <li>{{ $it->title }} @if($it->require_photo)<span class="text-[10px] text-[#df5826]">(Foto)</span>@endif</li>
+                                        <li>
+                                            {{ $it->title }}
+                                            @if($it->require_photo)<span class="text-[10px] text-[#df5826]">(Wajib Foto)</span>@else<span class="text-[10px] text-emerald-700">(Tanpa Foto)</span>@endif
+                                            @if($it->action_label)<span class="text-[10px] text-sky-700">· Link: {{ $it->action_label }}</span>@endif
+                                        </li>
                                     @endforeach
                                 </ul>
                             </div>
                             <div class="flex items-center gap-2">
+                                <button type="button" @click='editTemplate(@json($tpl))' class="px-3 py-1.5 rounded-lg border border-[#e6e5e0] text-xs font-semibold hover:bg-gray-50 cursor-pointer">
+                                    Edit
+                                </button>
                                 <form method="POST" action="{{ route('admin.checklists.templates.toggle', $tpl) }}">
                                     @csrf
                                     @method('PATCH')
@@ -402,17 +431,27 @@
                                                     <h3 class="text-sm font-bold text-[#18181b]">{{ $item->title }}</h3>
                                                     @if($item->require_photo)
                                                         <span class="px-2 py-0.5 rounded bg-orange-50 text-[#df5826] text-[10px] font-semibold">Wajib Foto</span>
+                                                    @else
+                                                        <span class="px-2 py-0.5 rounded bg-gray-100 text-[#52525b] text-[10px] font-semibold">Tanpa Foto</span>
                                                     @endif
                                                 </div>
                                                 @if($item->instructions)
                                                     <p class="text-xs text-[#71717a] pl-7 mt-0.5">{{ $item->instructions }}</p>
                                                 @endif
                                             </div>
-                                            @if($sub)
-                                                <button type="button" @click="editing = !editing" class="text-xs font-semibold text-[#df5826] hover:underline cursor-pointer">
-                                                    <span x-text="editing ? 'Batal' : 'Perbarui Evidence'"></span>
-                                                </button>
-                                            @endif
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                @if($item->actionUrl())
+                                                    <a href="{{ $item->actionUrl() }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#df5826] bg-[#fff6f0] hover:bg-[#ffedd5] text-xs font-bold text-[#df5826] transition">
+                                                        <span>Buka {{ $item->action_label }}</span>
+                                                        <i class="fas fa-arrow-right text-[10px]"></i>
+                                                    </a>
+                                                @endif
+                                                @if($sub)
+                                                    <button type="button" @click="editing = !editing" class="text-xs font-semibold text-[#df5826] hover:underline cursor-pointer">
+                                                        <span x-text="editing ? 'Batal' : 'Perbarui Evidence'"></span>
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </div>
 
                                         @if($sub)
@@ -521,11 +560,49 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('checklistPage', (initialTab) => ({
         activeTab: initialTab || 'report',
-        draftItems: [{ title: '', instructions: '', require_photo: true }],
+        editingTemplateId: null,
+        draftTitle: '',
+        draftDescription: '',
+        draftFrequency: 'DAILY',
+        draftBranchId: '',
+        draftRoles: ['all'],
+        draftItems: [{ id: null, title: '', instructions: '', require_photo: true, action_route: '' }],
         lightbox: { open: false, url: '', title: '' },
         historyModal: { open: false, loading: false, item: null, rows: [] },
+        get templateFormAction() {
+            const base = this.editingTemplateId
+                ? '/admin/checklists/templates/' + this.editingTemplateId
+                : '/admin/checklists/templates';
+            return window.oqariBranchUrl ? window.oqariBranchUrl(base) : base;
+        },
         addDraftItem() {
-            this.draftItems.push({ title: '', instructions: '', require_photo: true });
+            this.draftItems.push({ id: null, title: '', instructions: '', require_photo: true, action_route: '' });
+        },
+        editTemplate(tpl) {
+            this.editingTemplateId = tpl.id;
+            this.draftTitle = tpl.title || '';
+            this.draftDescription = tpl.description || '';
+            this.draftFrequency = tpl.frequency || 'DAILY';
+            this.draftBranchId = tpl.target_branch_id ? String(tpl.target_branch_id) : '';
+            this.draftRoles = Array.isArray(tpl.target_roles) && tpl.target_roles.length ? [...tpl.target_roles] : ['all'];
+            this.draftItems = (tpl.items || []).map(it => ({
+                id: it.id,
+                title: it.title || '',
+                instructions: it.instructions || '',
+                require_photo: Boolean(it.require_photo),
+                action_route: it.action_route || '',
+            }));
+            if (this.draftItems.length === 0) this.addDraftItem();
+            this.activeTab = 'templates';
+        },
+        resetTemplateForm() {
+            this.editingTemplateId = null;
+            this.draftTitle = '';
+            this.draftDescription = '';
+            this.draftFrequency = 'DAILY';
+            this.draftBranchId = '';
+            this.draftRoles = ['all'];
+            this.draftItems = [{ id: null, title: '', instructions: '', require_photo: true, action_route: '' }];
         },
         openLightbox(url, title) {
             this.lightbox = { open: true, url, title };

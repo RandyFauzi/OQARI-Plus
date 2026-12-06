@@ -110,4 +110,50 @@ class ChecklistTest extends TestCase
             ->assertJsonPath('history.0.crew_name', $crew->name)
             ->assertJsonPath('history.0.branch_name', 'Outlet Demo');
     }
+
+    public function test_owner_can_configure_optional_photo_and_register_action_link_and_edit_template(): void
+    {
+        $shop = Shop::factory()->create(['branches_enabled' => true, 'onboarding_status' => 'completed']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $branch = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Closing']);
+        $outlet = User::factory()->create(['shop_id' => $shop->id, 'role' => 'outlet', 'outlet_branch_id' => $branch->id]);
+        $crew = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier', 'crew_pin_hash' => Hash::make('123456')]);
+
+        $this->actingAs($owner)->post(route('admin.checklists.templates.store'), [
+            'title' => 'SOP Closing Outlet',
+            'frequency' => 'DAILY',
+            'target_roles' => ['cashier'],
+            'items' => [
+                ['title' => 'Sesuaikan uang masuk dan Petty Cash', 'require_photo' => '0', 'action_route' => 'register'],
+            ],
+        ])->assertRedirect();
+
+        $template = ChecklistTemplate::where('shop_id', $shop->id)->sole();
+        $item = $template->items()->sole();
+        $this->assertFalse($item->require_photo);
+        $this->assertSame('register', $item->action_route);
+
+        // Update template dynamically
+        $this->actingAs($owner)->put(route('admin.checklists.templates.update', $template), [
+            'title' => 'SOP Closing Kasir',
+            'frequency' => 'DAILY',
+            'target_roles' => ['cashier'],
+            'items' => [
+                ['id' => $item->id, 'title' => 'Sesuaikan uang masuk dan Petty Cash', 'require_photo' => '0', 'action_route' => 'register_petty'],
+            ],
+        ])->assertRedirect();
+        $this->assertSame('SOP Closing Kasir', $template->fresh()->title);
+        $this->assertSame('register_petty', $item->fresh()->action_route);
+
+        // Outlet sees action link to Hitung Uang Kas / Petty Cash and Crew can check off without photo
+        $this->actingAs($outlet)->post("/cabang/{$branch->slug}/admin/outlet/crew", ['crew_id' => $crew->id, 'password' => '123456'])->assertRedirect();
+        $this->get("/cabang/{$branch->slug}/admin/checklists")
+            ->assertOk()
+            ->assertSee('Buka Tab Petty Cash')
+            ->assertSee('tab=petty');
+
+        $this->postJson("/cabang/{$branch->slug}/admin/checklists/items/{$item->id}/submit", [
+            'notes' => 'Petty cash sudah sesuai',
+        ])->assertOk()->assertJsonPath('submission.submitter_name', $crew->name);
+    }
 }
