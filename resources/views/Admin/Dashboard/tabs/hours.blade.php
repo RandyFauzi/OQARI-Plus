@@ -46,15 +46,43 @@
             </div>
 
             <!-- 2. Card: Jadwal Mingguan -->
-            <div class="bg-white rounded-[20px] border border-[#e9ebf0] p-5 md:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.02)]">
-                <div class="flex items-center gap-3 mb-5">
-                    <div class="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center text-gray-700 shrink-0">
-                        <i class="far fa-calendar-alt text-base"></i>
+            <div class="bg-white rounded-[20px] border border-[#e9ebf0] p-5 md:p-6 shadow-[0_4px_20px_rgba(0,0,0,0.02)]"
+                 x-data="{
+                     get allDaysClosed() {
+                         return daysList.every(d => Boolean(operatingHours.weekly?.[d.key]?.is_closed));
+                     },
+                     toggleAllDays(closed) {
+                         if (!operatingHours.weekly || typeof operatingHours.weekly !== 'object') {
+                             operatingHours.weekly = {};
+                         }
+                         daysList.forEach(d => {
+                             if (!operatingHours.weekly[d.key]) {
+                                 operatingHours.weekly[d.key] = { open: '08:00', close: '22:00', is_closed: closed };
+                             } else {
+                                 operatingHours.weekly[d.key].is_closed = closed;
+                             }
+                         });
+                     }
+                 }">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center text-gray-700 shrink-0">
+                            <i class="far fa-calendar-alt text-base"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-sm md:text-base text-[#111827]">Jadwal Mingguan</h3>
+                            <p class="text-xs text-[#7f837e]">Atur jam buka dan tutup toko untuk setiap hari.</p>
+                        </div>
                     </div>
-                    <div>
-                        <h3 class="font-bold text-sm md:text-base text-[#111827]">Jadwal Mingguan</h3>
-                        <p class="text-xs text-[#7f837e]">Atur jam buka dan tutup toko untuk setiap hari.</p>
-                    </div>
+                    <button type="button"
+                            @click="toggleAllDays(!allDaysClosed)"
+                            :class="allDaysClosed
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'"
+                            class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors">
+                        <i class="fas" :class="allDaysClosed ? 'fa-store' : 'fa-store-slash'" aria-hidden="true"></i>
+                        <span x-text="allDaysClosed ? 'Buka Semua' : 'Tutup Semua'"></span>
+                    </button>
                 </div>
 
                 <!-- Table Container -->

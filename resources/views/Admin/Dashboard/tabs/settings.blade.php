@@ -739,13 +739,45 @@
                     </div>
                     
                     <!-- Jam Operasional -->
-                    <div class="p-6 border-b border-line">
-                        <div class="flex items-center justify-between mb-4">
+                    <div class="p-6 border-b border-line" x-data="{
+                        dayKeys: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
+                        get allDaysClosed() {
+                            const map = settings.operating_hours?.weekly ? settings.operating_hours.weekly : (settings.operating_hours || {});
+                            return this.dayKeys.every(k => Boolean(map[k]?.is_closed));
+                        },
+                        toggleAllDays(closed) {
+                            if (!settings.operating_hours || typeof settings.operating_hours !== 'object') {
+                                settings.operating_hours = {};
+                            }
+                            const target = settings.operating_hours.weekly && typeof settings.operating_hours.weekly === 'object'
+                                ? settings.operating_hours.weekly
+                                : settings.operating_hours;
+                            this.dayKeys.forEach(k => {
+                                if (!target[k] || typeof target[k] !== 'object') {
+                                    target[k] = { open: '08:00', close: '22:00', is_closed: closed };
+                                } else {
+                                    target[k].is_closed = closed;
+                                }
+                            });
+                        }
+                    }">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <h4 class="text-sm font-bold text-ink">Jadwal Operasional</h4>
-                            <a href="{{ route('admin.operating-hours.index') }}" class="text-xs font-bold text-primary hover:underline flex items-center gap-1.5">
-                                <span>Atur Jam Buka & Hari Libur</span>
-                                <i class="fas fa-arrow-right text-[10px]"></i>
-                            </a>
+                            <div class="flex items-center gap-3">
+                                <button type="button"
+                                        @click="toggleAllDays(!allDaysClosed)"
+                                        :class="allDaysClosed
+                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                            : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors">
+                                    <i class="fas" :class="allDaysClosed ? 'fa-store' : 'fa-store-slash'" aria-hidden="true"></i>
+                                    <span x-text="allDaysClosed ? 'Buka Semua' : 'Tutup Semua'"></span>
+                                </button>
+                                <a href="{{ route('admin.operating-hours.index') }}" class="text-xs font-bold text-primary hover:underline flex items-center gap-1.5">
+                                    <span>Atur Jam Buka & Hari Libur</span>
+                                    <i class="fas fa-arrow-right text-[10px]"></i>
+                                </a>
+                            </div>
                         </div>
                         <div class="space-y-3">
                             <template x-for="(dayStr, key) in {'monday':'Senin', 'tuesday':'Selasa', 'wednesday':'Rabu', 'thursday':'Kamis', 'friday':'Jumat', 'saturday':'Sabtu', 'sunday':'Minggu'}" :key="key">
