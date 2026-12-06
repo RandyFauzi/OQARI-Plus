@@ -34,9 +34,24 @@ class BuildFinancialReport
     private function query(User $user, array $filters): Builder
     {
         [, $period, $start, $end] = $this->range($filters);
+        $channel = strtoupper((string) ($filters['channel'] ?? 'all'));
+        $paymentMethod = strtoupper((string) ($filters['payment_method'] ?? 'all'));
 
-        return Order::where('shop_id', $user->shop_id)->where('payment_status', 'PAID')->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled'])
-            ->when($period !== 'all', fn (Builder $query) => $query->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$start, $end]));
+        return Order::where('shop_id', $user->shop_id)
+            ->where('payment_status', 'PAID')
+            ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled'])
+            ->when($period !== 'all', fn (Builder $query) => $query->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$start, $end]))
+            ->when($channel !== '' && $channel !== 'ALL', function (Builder $query) use ($channel): void {
+                if ($channel === 'WEB') {
+                    $query->where(fn (Builder $q) => $q->where('payment_channel', Order::StaticQrisChannel)->orWhereNotNull('qr_request_id'));
+                } elseif (in_array($channel, Order::MerchantChannels, true)) {
+                    $query->where('order_channel', $channel);
+                } else {
+                    $query->where(fn (Builder $q) => $q->where('order_channel', $channel)
+                        ->orWhere(fn (Builder $legacy) => $legacy->whereNull('order_channel')->where('fulfillment_type', $channel)));
+                }
+            })
+            ->when($paymentMethod !== '' && $paymentMethod !== 'ALL', fn (Builder $query) => $query->where('payment_method', $paymentMethod));
     }
 
     /** @param array<string, mixed> $filters
@@ -55,9 +70,11 @@ class BuildFinancialReport
         $grandTotal = (float) $totals->grand_total_sum;
         $aov = $transactionsCount > 0 ? $grandTotal / $transactionsCount : 0;
         $margin = $netSales > 0 ? round($grossProfit / $netSales * 100, 2) : 0;
+        $channel = $filters['channel'] ?? 'all';
+        $paymentMethod = $filters['payment_method'] ?? 'all';
         $payments = Payment::where('shop_id', $user->shop_id)->whereNull('cancelled_at')
-            ->whereHas('order', fn (Builder $order) => $order->where('shop_id', $user->shop_id)->where('payment_status', 'PAID')->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled']))
-            ->when($period !== 'all', fn (Builder $query) => $query->whereBetween('created_at', [$start, $end]))
+            ->whereIn('order_id', (clone $query)->select('id'))
+            ->when($period !== 'all', fn (Builder $q) => $q->whereBetween('created_at', [$start, $end]))
             ->select('payment_method', DB::raw('SUM(amount) AS total'))->groupBy('payment_method')->pluck('total', 'payment_method');
         $transactions = (clone $query)->with('table:id,name')->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')->paginate(25)->withQueryString();
         $bestSellers = DB::table('order_items')->joinSub((clone $query)->select('id'), 'paid_orders', 'paid_orders.id', '=', 'order_items.order_id')
@@ -86,7 +103,7 @@ class BuildFinancialReport
                 ->withQueryString();
         }
 
-        return compact('date', 'period', 'transactionsCount', 'grossSales', 'netSales', 'totalCogs', 'grossProfit', 'grandTotal', 'aov', 'margin', 'payments', 'transactions', 'bestSellers', 'timezone', 'totalCashOut', 'cashOutTransactions');
+        return compact('date', 'period', 'channel', 'paymentMethod', 'transactionsCount', 'grossSales', 'netSales', 'totalCogs', 'grossProfit', 'grandTotal', 'aov', 'margin', 'payments', 'transactions', 'bestSellers', 'timezone', 'totalCashOut', 'cashOutTransactions');
     }
 
     /** @param array<string, mixed> $filters */
@@ -99,7 +116,10 @@ class BuildFinancialReport
             }
             $net = (float) $order->subtotal - (float) $order->discount_amount;
 
-            return [$order->id, $order->created_at->timezone(config('attendance.timezone'))->format('Y-m-d H:i:s'), $name, $order->payment_method, $net, $order->total_cogs, $net - (float) $order->total_cogs, $order->grand_total];
+            $isWeb = $order->payment_channel === Order::StaticQrisChannel || ! empty($order->qr_request_id);
+            $source = ($isWeb ? 'Web · ' : (in_array($order->resolvedChannel(), Order::MerchantChannels, true) ? '' : 'Kasir · ')).$order->channelLabel();
+
+            return [$order->id, $order->created_at->timezone(config('attendance.timezone'))->format('Y-m-d H:i:s'), $name, $source, $order->payment_method, $net, $order->total_cogs, $net - (float) $order->total_cogs, $order->grand_total];
         });
     }
 

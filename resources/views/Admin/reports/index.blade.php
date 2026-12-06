@@ -15,6 +15,8 @@
         <input type="hidden" name="tab" :value="reportTab">
         <div><label for="report-date" class="mb-1.5 block text-xs text-[#53565a]">Tanggal acuan</label><input id="report-date" type="date" name="date" value="{{ $date }}" required class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500"></div>
         <div><label for="report-period" class="mb-1.5 block text-xs text-[#53565a]">Periode</label><select id="report-period" name="period" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['daily' => 'Harian', 'weekly' => 'Mingguan', 'monthly' => 'Bulanan', 'all' => 'Semua periode'] as $key => $label)<option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>@endforeach</select></div>
+        <div><label for="report-channel" class="mb-1.5 block text-xs text-[#53565a]">Sumber / Jenis</label><select id="report-channel" name="channel" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['all' => 'Semua sumber', 'TAKEAWAY' => 'Takeaway', 'DINE_IN' => 'Dine In', 'DELIVERY' => 'Delivery', 'WEB' => 'Web / QR Storefront', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab'] as $key => $label)<option value="{{ $key }}" @selected(($channel ?? 'all') === $key)>{{ $label }}</option>@endforeach</select></div>
+        <div><label for="report-payment" class="mb-1.5 block text-xs text-[#53565a]">Pembayaran</label><select id="report-payment" name="payment_method" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['all' => 'Semua metode', 'CASH' => 'Tunai (Cash)', 'QRIS' => 'QRIS', 'TRANSFER' => 'Transfer', 'OTHER' => 'Aplikasi / Lainnya'] as $key => $label)<option value="{{ $key }}" @selected(($paymentMethod ?? 'all') === $key)>{{ $label }}</option>@endforeach</select></div>
         <button type="submit" class="h-11 rounded-lg border border-[#e9ebf0] px-4 text-xs font-semibold text-[#53565a] hover:bg-gray-50">Tampilkan</button>
     </form>
     <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -95,7 +97,7 @@
                 </div>
 
                 {{-- Secondary Action Button: Ekspor XLS --}}
-                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'format' => 'xls']) }}' + (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders')" 
+                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'format' => 'xls']) }}' + (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders')" 
                    class="inline-flex items-center gap-1.5 rounded-lg border border-[#e9ebf0] bg-white px-3 py-1.5 text-xs font-semibold text-[#53565a] hover:bg-gray-50 hover:text-[#111827] hover:border-gray-300 shadow-2xs transition cursor-pointer"
                    title="Unduh laporan dalam format file spreadsheet Excel (XLS)">
                     <i class="fas fa-file-excel text-emerald-600" aria-hidden="true"></i>
@@ -113,6 +115,7 @@
                         <tr>
                             <th scope="col" class="px-5 py-4">Transaksi</th>
                             <th scope="col" class="px-5 py-4">Pelanggan</th>
+                            <th scope="col" class="px-5 py-4">Sumber / Jenis</th>
                             <th scope="col" class="px-5 py-4">Pembayaran</th>
                             <th scope="col" class="px-5 py-4 text-right">Penjualan bersih</th>
                             <th scope="col" class="px-5 py-4 text-right">HPP</th>
@@ -121,12 +124,36 @@
                     </thead>
                     <tbody class="divide-y divide-[#e9ebf0]">
                         @forelse($transactions as $transaction)
+                            @php
+                                $resolvedChannel = $transaction->resolvedChannel();
+                                $isMerchant = in_array($resolvedChannel, \App\Models\Order::MerchantChannels, true);
+                                $isWebOrder = $transaction->payment_channel === \App\Models\Order::StaticQrisChannel || ! empty($transaction->qr_request_id);
+                                $merchantIcons = ['GOJEK' => 'pos-merchant-gojek.svg', 'SHOPEE' => 'pos-merchant-shopee.svg', 'GRAB' => 'pos-merchant-grab.svg'];
+                            @endphp
                             <tr>
                                 <td class="px-5 py-4">
                                     <p class="font-semibold">#{{ $transaction->id }}</p>
-                                    <p class="mt-1 text-[11px] text-[#7f837e]">{{ $transaction->created_at->timezone($timezone)->format('d M Y H:i') }}</p>
+                                    <p class="mt-1 text-[11px] text-[#7f837e]">{{ ($transaction->paid_at ?? $transaction->created_at)->timezone($timezone)->format('d M Y H:i') }}</p>
                                 </td>
                                 <td class="px-5 py-4">{{ $transaction->customer_name ?: 'Pelanggan' }}</td>
+                                <td class="px-5 py-4">
+                                    @if($isMerchant)
+                                        <span class="inline-flex items-center gap-1.5 rounded-md border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-1 text-[11px] font-semibold text-[#111827]">
+                                            <img src="{{ asset('images/sparta/' . ($merchantIcons[$resolvedChannel] ?? 'pos-merchant-gojek.svg')) }}" class="h-3.5 w-3.5" alt="">
+                                            <span>{{ $transaction->channelLabel() }}</span>
+                                        </span>
+                                    @elseif($isWebOrder)
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-800">
+                                            <i class="fas fa-globe text-[10px]"></i>
+                                            <span>Web · {{ $transaction->channelLabel() }}</span>
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 rounded-md border border-[#e9ebf0] bg-[#f8f9fa] px-2 py-1 text-[11px] font-medium text-[#53565a]">
+                                            <i class="fas fa-cash-register text-[10px] text-[#7f837e]"></i>
+                                            <span>Kasir · {{ $transaction->channelLabel() }}</span>
+                                        </span>
+                                    @endif
+                                </td>
                                 <td class="px-5 py-4">{{ $transaction->payment_method ?: '—' }}</td>
                                 <td class="px-5 py-4 text-right">Rp {{ number_format($transaction->subtotal - $transaction->discount_amount, 0, ',', '.') }}</td>
                                 <td class="px-5 py-4 text-right">Rp {{ number_format($transaction->total_cogs, 0, ',', '.') }}</td>
@@ -134,7 +161,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-12 text-center text-[#7f837e]">
+                                <td colspan="7" class="px-5 py-12 text-center text-[#7f837e]">
                                     Belum ada transaksi dibayar pada periode ini.
                                 </td>
                             </tr>

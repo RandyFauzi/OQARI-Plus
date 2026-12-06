@@ -17,6 +17,8 @@ class ReportController extends Controller
         abort_unless($request->user()->shop_id, 403);
         $filters = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'], 'period' => ['nullable', 'in:daily,weekly,monthly,all'],
+            'channel' => ['nullable', 'in:all,DINE_IN,TAKEAWAY,DELIVERY,GOJEK,SHOPEE,GRAB,WEB'],
+            'payment_method' => ['nullable', 'in:all,CASH,QRIS,TRANSFER,OTHER'],
             'format' => ['nullable', 'in:csv,xls,xlsx'], 'page' => ['sometimes', 'integer', 'min:1'],
             'cash_out_page' => ['sometimes', 'integer', 'min:1'], 'type' => ['nullable', 'in:orders,cash_out'],
         ]);
@@ -28,7 +30,7 @@ class ReportController extends Controller
 
             $headers = $isCashOut
                 ? ['ID', 'Waktu', 'Keperluan / Keterangan', 'Dicatat Oleh', 'Sesi Shift', 'Nominal Kas Keluar']
-                : ['ID', 'Waktu', 'Pelanggan', 'Pembayaran', 'Penjualan Bersih', 'HPP Tersimpan', 'Laba Kotor', 'Total Tagihan'];
+                : ['ID', 'Waktu', 'Pelanggan', 'Sumber / Jenis', 'Pembayaran', 'Penjualan Bersih', 'HPP Tersimpan', 'Laba Kotor', 'Total Tagihan'];
 
             $dataRows = $isCashOut
                 ? $report->cashOutRows($request->user(), $filters)
