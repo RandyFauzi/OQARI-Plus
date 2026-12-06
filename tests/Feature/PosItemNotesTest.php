@@ -60,12 +60,16 @@ class PosItemNotesTest extends TestCase
         $note = '<img src=x onerror=alert(1)>';
         $response = $this->actingAs($cashier)->postJson(route('admin.pos.orders.submit'), $this->payment([['id' => $product->id, 'qty' => 1, 'notes' => $note]]))->assertOk();
         $id = $response->json('order_id');
+        $this->assertDatabaseHas('orders', ['id' => $id, 'order_status' => 'COMPLETED', 'payment_status' => 'PAID']);
         $this->assertDatabaseHas('order_items', ['order_id' => $id, 'notes' => $note]);
         $this->get('/admin/api/orders/'.$id.'/print')->assertOk()->assertSee($note)->assertDontSee($note, false);
         $this->getJson('/admin/api/orders/live')->assertOk()->assertJsonFragment(['notes' => $note]);
         $barista = User::factory()->create(['shop_id' => $cashier->shop_id, 'role' => 'barista']);
         $this->actingAs($barista)->get(route('admin.kitchen.index'))->assertOk()->assertDontSee($note, false);
-        $this->getJson(route('admin.kitchen.orders'))->assertOk()->assertJsonPath('0.items.0.notes', $note);
+        // Active kitchen queue excludes already-completed POS orders; verify kitchen notes via an active CONFIRMED order
+        $heldId = $this->actingAs($cashier)->postJson(route('admin.pos.orders.hold'), ['items' => [['id' => $product->id, 'qty' => 1, 'notes' => $note]]])->assertOk()->json('order_id');
+        Order::whereKey($heldId)->update(['order_status' => 'CONFIRMED']);
+        $this->actingAs($barista)->getJson(route('admin.kitchen.orders'))->assertOk()->assertJsonFragment(['id' => $heldId, 'notes' => $note]);
     }
 
     #[TestWith(['admin.pos.orders.hold'])]

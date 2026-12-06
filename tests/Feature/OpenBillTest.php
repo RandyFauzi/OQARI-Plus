@@ -443,7 +443,7 @@ class OpenBillTest extends TestCase
             ]);
 
         $order = Order::findOrFail($response->json('order_id'));
-        $this->assertSame('CONFIRMED', $order->order_status);
+        $this->assertSame('COMPLETED', $order->order_status);
         $this->assertSame('PAID', $order->payment_status);
         $this->assertSame('DELIVERY', $order->fulfillment_type);
         $this->assertSame('Budi Delivery', $order->customer_name);

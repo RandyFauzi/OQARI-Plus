@@ -520,7 +520,9 @@ export function posApp(customerScreen = null) {
                 this.addToast('Menu "' + product.name + '" sedang Sold Out (Habis).', 'error');
                 return;
             }
-            const effectiveServingType = (this.fulfillmentType === 'DELIVERY') ? 'DELIVERY' : (servingType || 'DINE_IN');
+            const defaultServing = this.allowsDineIn ? 'DINE_IN' : 'TAKEAWAY';
+            const requestedServing = (!this.allowsDineIn && servingType === 'DINE_IN') ? 'TAKEAWAY' : (servingType || defaultServing);
+            const effectiveServingType = (this.fulfillmentType === 'DELIVERY') ? 'DELIVERY' : requestedServing;
             const hasVariants = product.variants && product.variants.length > 0;
             const hasModifiers = product.modifier_groups && product.modifier_groups.length > 0;
 

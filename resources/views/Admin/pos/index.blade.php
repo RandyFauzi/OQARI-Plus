@@ -401,7 +401,7 @@
                                         <span>Sold Out (Habis)</span>
                                     </button>
                                 @else
-                                    <div x-show="fulfillmentType !== 'DELIVERY'" class="grid grid-cols-2 gap-1.5 w-full">
+                                    <div x-show="fulfillmentType !== 'DELIVERY' && allowsDineIn" class="grid grid-cols-2 gap-1.5 w-full">
                                         <button type="button"
                                             @click="handleProductClick({{ Illuminate\Support\Js::from($productPayload) }}, 'DINE_IN')"
                                             class="w-full py-2 px-2 rounded-[10px] bg-gradient-to-r from-[#f97316] to-[#ea580c] hover:opacity-95 text-white text-[11px] xl:text-[12px] font-bold flex items-center justify-center gap-1 whitespace-nowrap shadow-xs hover:shadow transition active:scale-[0.98] cursor-pointer">
@@ -413,6 +413,14 @@
                                             class="w-full py-2 px-2 rounded-[10px] bg-white hover:bg-[#fff9f6] border border-[#ea580c] text-[#ea580c] text-[11px] xl:text-[12px] font-bold flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition active:scale-[0.98] cursor-pointer">
                                             <i class="fas fa-shopping-bag text-[10px] shrink-0"></i>
                                             <span>Takeaway</span>
+                                        </button>
+                                    </div>
+                                    <div x-show="fulfillmentType !== 'DELIVERY' && !allowsDineIn" x-cloak class="w-full">
+                                        <button type="button"
+                                            @click="handleProductClick({{ Illuminate\Support\Js::from($productPayload) }}, 'TAKEAWAY')"
+                                            class="w-full py-2.5 px-3 rounded-[10px] bg-gradient-to-r from-[#f97316] to-[#ea580c] hover:opacity-95 text-white text-[12px] font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs hover:shadow transition active:scale-[0.98] cursor-pointer">
+                                            <i class="fas fa-shopping-bag text-[10px] shrink-0"></i>
+                                            <span>+ Takeaway</span>
                                         </button>
                                     </div>
                                     <div x-show="fulfillmentType === 'DELIVERY'" x-cloak class="w-full">
@@ -862,7 +870,7 @@
                     <span>Pesanan Delivery</span>
                 </div>
             </template>
-            <template x-if="fulfillmentType !== 'DELIVERY'">
+            <template x-if="fulfillmentType !== 'DELIVERY' && allowsDineIn">
                 <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#f3f4f6] rounded-[10px]">
                     <button type="button" @click="modifierModal.servingType = 'DINE_IN'"
                         :class="(modifierModal.servingType || 'DINE_IN') === 'DINE_IN' ? 'bg-white text-[#111827] font-bold shadow-xs' : 'text-gray-500 font-medium'"
@@ -876,6 +884,12 @@
                         <i class="fas fa-shopping-bag text-[10px]"></i>
                         <span>Takeaway</span>
                     </button>
+                </div>
+            </template>
+            <template x-if="fulfillmentType !== 'DELIVERY' && !allowsDineIn">
+                <div class="py-2 px-3 bg-orange-50 text-[#df5826] border border-orange-200 rounded-[10px] flex items-center justify-center gap-2 text-[12px] font-bold">
+                    <i class="fas fa-shopping-bag text-xs"></i>
+                    <span>Pesanan Takeaway</span>
                 </div>
             </template>
             {{-- Variants --}}

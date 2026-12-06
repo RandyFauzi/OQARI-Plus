@@ -103,7 +103,7 @@ class AuditRegressionTest extends TestCase
         $this->assertDatabaseHas('raw_materials', ['id' => $material->id, 'current_stock' => 960]);
         $this->assertDatabaseCount('stock_mutations', 1);
         $this->assertDatabaseHas('cash_register_sessions', ['id' => $ownSession->id, 'total_cash_sales' => 60000]);
-        $this->assertDatabaseHas('cash_register_sessions', ['user_id' => $other->id, 'total_cash_sales' => 0]);
+        $this->assertDatabaseCount('cash_register_sessions', 1);
         $this->assertDatabaseHas('orders', ['id' => $response->json('order_id'), 'amount_paid' => 100000, 'change_amount' => 40000]);
     }
 

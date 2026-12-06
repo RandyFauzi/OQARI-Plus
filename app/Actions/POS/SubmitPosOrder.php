@@ -128,6 +128,11 @@ class SubmitPosOrder
                 offlineCreatedAt: $offlineCreatedAt,
             );
             $order->refresh();
+            $order->order_status = 'COMPLETED';
+            $order->save();
+            if ($this->schema->hasColumn('order_items', 'status')) {
+                $order->items()->where('status', '!=', 'cancelled')->update(['status' => 'completed']);
+            }
 
             if (! empty($cart['voucher'])) {
                 $cart['voucher']->increment('used_count');
