@@ -149,20 +149,40 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
         }, 150);
     }
 
-    window.addEventListener('DOMContentLoaded', function() {
-        if (window.self === window.top) {
-            setTimeout(function() {
-                window.print();
-            }, 300);
-        } else {
-            setTimeout(function() {
-                window.print();
-            }, 100);
+    function triggerPrintWhenReady() {
+        var printed = false;
+        var runPrint = function() {
+            if (printed) return;
+            printed = true;
+            window.print();
+        };
+        var images = Array.prototype.slice.call(document.images || []);
+        var pending = images.filter(function(img) { return !img.complete; });
+        if (pending.length === 0) {
+            setTimeout(runPrint, window.self === window.top ? 200 : 80);
+            return;
         }
-    });
+        var remaining = pending.length;
+        var onImgDone = function() {
+            remaining--;
+            if (remaining <= 0) {
+                setTimeout(runPrint, 80);
+            }
+        };
+        pending.forEach(function(img) {
+            img.addEventListener('load', onImgDone, { once: true });
+            img.addEventListener('error', onImgDone, { once: true });
+        });
+        setTimeout(runPrint, 2500);
+    }
+
+    window.addEventListener('DOMContentLoaded', triggerPrintWhenReady);
 
     window.onafterprint = function() {
         if (window.self !== window.top) {
+            try {
+                window.parent.postMessage({ type: 'oqari-afterprint' }, window.location.origin);
+            } catch (e) {}
             return;
         }
         setTimeout(function() {
@@ -209,20 +229,33 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
     <div class="divider"></div>
 
     {{-- Order Metadata --}}
-    <div class="flex-between text-[11px] mb-1">
-        <span>No: {{ $receiptData->orderNumber }}</span>
-        <span>{{ $receiptData->date }}</span>
-    </div>
-    @if($receiptData->merchantLabel)
-        <div class="font-bold">{{ $receiptData->merchantLabel }}{{ $receiptData->merchantOrderCode ? ' · '.$receiptData->merchantOrderCode : '' }}</div>
-    @endif
-
-    <div class="flex-between text-[11px] mb-1">
-        <span>Plg: {{ $receiptData->customer['name'] ?? 'Walk-in Customer' }}</span>
-        @if(!empty($receiptData->cashierName))
-            <span>Kasir: {{ $receiptData->cashierName }}</span>
+    @if($is80mm)
+        <div class="flex-between text-[11px] mb-1">
+            <span>No: {{ $receiptData->orderNumber }}</span>
+            <span>{{ $receiptData->date }}</span>
+        </div>
+        @if($receiptData->merchantLabel)
+            <div class="font-bold mb-1">{{ $receiptData->merchantLabel }}{{ $receiptData->merchantOrderCode ? ' · '.$receiptData->merchantOrderCode : '' }}</div>
         @endif
-    </div>
+        <div class="flex-between text-[11px] mb-1">
+            <span>Plg: {{ $receiptData->customer['name'] ?? 'Walk-in Customer' }}</span>
+            @if(!empty($receiptData->cashierName))
+                <span>Kasir: {{ $receiptData->cashierName }}</span>
+            @endif
+        </div>
+    @else
+        <div class="text-[11px] mb-1" style="line-height: 1.35;">
+            <div>No: <span class="font-bold">{{ $receiptData->orderNumber }}</span></div>
+            <div>Tgl: {{ $receiptData->date }}</div>
+            @if($receiptData->merchantLabel)
+                <div class="font-bold">{{ $receiptData->merchantLabel }}{{ $receiptData->merchantOrderCode ? ' · '.$receiptData->merchantOrderCode : '' }}</div>
+            @endif
+            <div>Plg: {{ $receiptData->customer['name'] ?? 'Walk-in Customer' }}</div>
+            @if(!empty($receiptData->cashierName))
+                <div>Kasir: {{ $receiptData->cashierName }}</div>
+            @endif
+        </div>
+    @endif
 
     {{-- Items Table with Dine In / Takeaway Separation Check --}}
     @php
@@ -255,11 +288,15 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
                             @if(!empty($item['variant']))
                                 <br><small>({{ $item['variant'] }})</small>
                             @endif
-                            @if(!empty($item['modifiers']) && is_array($item['modifiers']))
-                                <br><small>+ {{ collect($item['modifiers'])->pluck('name')->join(', ') }}</small>
+                            @php
+                                $modifierText = (!empty($item['modifiers']) && is_array($item['modifiers'])) ? collect($item['modifiers'])->pluck('name')->filter()->join(', ') : '';
+                                $noteText = trim((string) ($item['notes'] ?? ''));
+                            @endphp
+                            @if($modifierText !== '')
+                                <br><small>+ {{ $modifierText }}</small>
                             @endif
-                            @if(!empty($item['notes']))
-                                <br><small style="font-style: italic;">* {{ $item['notes'] }}</small>
+                            @if($noteText !== '' && mb_strtolower($noteText) !== mb_strtolower($modifierText))
+                                <br><small style="font-style: italic;">* {{ $noteText }}</small>
                             @endif
                         </td>
                         <td class="price">{{ number_format($item['subtotal'], 0, ',', '.') }}</td>
@@ -281,11 +318,15 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
                             @if(!empty($item['variant']))
                                 <br><small>({{ $item['variant'] }})</small>
                             @endif
-                            @if(!empty($item['modifiers']) && is_array($item['modifiers']))
-                                <br><small>+ {{ collect($item['modifiers'])->pluck('name')->join(', ') }}</small>
+                            @php
+                                $modifierText = (!empty($item['modifiers']) && is_array($item['modifiers'])) ? collect($item['modifiers'])->pluck('name')->filter()->join(', ') : '';
+                                $noteText = trim((string) ($item['notes'] ?? ''));
+                            @endphp
+                            @if($modifierText !== '')
+                                <br><small>+ {{ $modifierText }}</small>
                             @endif
-                            @if(!empty($item['notes']))
-                                <br><small style="font-style: italic;">* {{ $item['notes'] }}</small>
+                            @if($noteText !== '' && mb_strtolower($noteText) !== mb_strtolower($modifierText))
+                                <br><small style="font-style: italic;">* {{ $noteText }}</small>
                             @endif
                         </td>
                         <td class="price">{{ number_format($item['subtotal'], 0, ',', '.') }}</td>
@@ -308,11 +349,15 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
                         @if(!empty($item['variant']))
                             <br><small>({{ $item['variant'] }})</small>
                         @endif
-                        @if(!empty($item['modifiers']) && is_array($item['modifiers']))
-                            <br><small>+ {{ collect($item['modifiers'])->pluck('name')->join(', ') }}</small>
+                        @php
+                            $modifierText = (!empty($item['modifiers']) && is_array($item['modifiers'])) ? collect($item['modifiers'])->pluck('name')->filter()->join(', ') : '';
+                            $noteText = trim((string) ($item['notes'] ?? ''));
+                        @endphp
+                        @if($modifierText !== '')
+                            <br><small>+ {{ $modifierText }}</small>
                         @endif
-                        @if(!empty($item['notes']))
-                            <br><small style="font-style: italic;">* {{ $item['notes'] }}</small>
+                        @if($noteText !== '' && mb_strtolower($noteText) !== mb_strtolower($modifierText))
+                            <br><small style="font-style: italic;">* {{ $noteText }}</small>
                         @endif
                     </td>
                     <td class="price">{{ number_format($item['subtotal'], 0, ',', '.') }}</td>

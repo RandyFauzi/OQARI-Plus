@@ -179,20 +179,40 @@ h1, h2, h3, h4, p { margin: 0; padding: 0; }
         }, 150);
     }
 
-    window.addEventListener('DOMContentLoaded', function() {
-        if (window.self === window.top) {
-            setTimeout(function() {
-                window.print();
-            }, 300);
-        } else {
-            setTimeout(function() {
-                window.print();
-            }, 100);
+    function triggerPrintWhenReady() {
+        var printed = false;
+        var runPrint = function() {
+            if (printed) return;
+            printed = true;
+            window.print();
+        };
+        var images = Array.prototype.slice.call(document.images || []);
+        var pending = images.filter(function(img) { return !img.complete; });
+        if (pending.length === 0) {
+            setTimeout(runPrint, window.self === window.top ? 200 : 80);
+            return;
         }
-    });
+        var remaining = pending.length;
+        var onImgDone = function() {
+            remaining--;
+            if (remaining <= 0) {
+                setTimeout(runPrint, 80);
+            }
+        };
+        pending.forEach(function(img) {
+            img.addEventListener('load', onImgDone, { once: true });
+            img.addEventListener('error', onImgDone, { once: true });
+        });
+        setTimeout(runPrint, 2500);
+    }
+
+    window.addEventListener('DOMContentLoaded', triggerPrintWhenReady);
 
     window.onafterprint = function() {
         if (window.self !== window.top) {
+            try {
+                window.parent.postMessage({ type: 'oqari-afterprint' }, window.location.origin);
+            } catch (e) {}
             return;
         }
         setTimeout(function() {

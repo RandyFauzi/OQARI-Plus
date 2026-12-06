@@ -1247,9 +1247,7 @@ export function posApp(customerScreen = null) {
             }
             if (!this.successScreen.orderId) return;
             this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=customer`);
-            setTimeout(() => {
-                this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen`);
-            }, 800);
+            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen`);
         },
         ensureReceiptIframe() {
             let iframe = document.getElementById('receipt-print-iframe');
@@ -1270,9 +1268,38 @@ export function posApp(customerScreen = null) {
             return iframe;
         },
         printReceiptSilently(url) {
+            const targetUrl = window.oqariBranchUrl(url);
+            if (!window.__oqariPrintQueue) {
+                window.__oqariPrintQueue = [];
+                window.__oqariPrintActive = false;
+                window.__oqariPrintTimer = null;
+                window.addEventListener('message', (event) => {
+                    if (event.origin === window.location.origin && event.data?.type === 'oqari-afterprint') {
+                        this.finishCurrentPrint();
+                    }
+                });
+            }
+            window.__oqariPrintQueue.push(targetUrl);
+            this.processPrintQueue();
+        },
+        processPrintQueue() {
+            if (window.__oqariPrintActive || !window.__oqariPrintQueue?.length) return;
+            window.__oqariPrintActive = true;
+            const nextUrl = window.__oqariPrintQueue.shift();
             const iframe = this.ensureReceiptIframe();
             iframe.removeAttribute('srcdoc');
-            iframe.src = window.oqariBranchUrl(url);
+            iframe.src = nextUrl;
+            clearTimeout(window.__oqariPrintTimer);
+            window.__oqariPrintTimer = setTimeout(() => {
+                this.finishCurrentPrint();
+            }, 15000);
+        },
+        finishCurrentPrint() {
+            clearTimeout(window.__oqariPrintTimer);
+            window.__oqariPrintActive = false;
+            if (window.__oqariPrintQueue?.length) {
+                setTimeout(() => this.processPrintQueue(), 250);
+            }
         },
         newOrder() {
             this.successScreen = { show: false, total: 0, change: 0, orderId: null, isOffline: false };
