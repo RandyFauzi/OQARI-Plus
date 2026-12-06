@@ -125,8 +125,16 @@ class OutletAccessController extends Controller
     public function dashboard(Request $request, BranchContext $context, OutletCrewSession $sessions): View
     {
         $outlet = $this->outlet($request);
+        $crewList = $this->crew($outlet->shop)
+            ->whereNotNull('crew_pin_hash')
+            ->orderBy('name')
+            ->get(['id', 'name', 'role']);
 
-        return view('Admin.Branches.outlet-dashboard', ['branch' => $context->branch(), 'crew' => $sessions->current($outlet)]);
+        return view('Admin.Branches.outlet-dashboard', [
+            'branch' => $context->branch(),
+            'crew' => $sessions->current($outlet),
+            'crewList' => $crewList,
+        ]);
     }
 
     public function loginCrew(Request $request, OutletCrewSession $sessions): RedirectResponse

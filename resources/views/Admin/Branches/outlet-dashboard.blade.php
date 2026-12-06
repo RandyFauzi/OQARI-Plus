@@ -23,21 +23,34 @@
                 </form>
             </div>
         @else
-            <h2 class="text-base font-semibold">Masuk Crew</h2>
-            <p class="mt-1 text-gray-600">Masukkan ID dan PIN pribadi untuk absen atau bertugas di outlet ini.</p>
-            <form method="POST" action="{{ route('admin.outlet.crew.login') }}" class="mt-4 grid gap-3 sm:grid-cols-2">
-                @csrf
-                <label class="grid gap-1 font-medium">ID Crew
-                    <input name="crew_id" inputmode="numeric" pattern="[0-9]+" required value="{{ old('crew_id') }}" autocomplete="off" class="rounded-lg border-gray-300">
-                </label>
-                <label class="grid gap-1 font-medium">PIN 6 digit
-                    <input type="password" name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off" class="rounded-lg border-gray-300">
-                </label>
-                @foreach($errors->all() as $error)
-                    <p role="alert" class="text-red-700 sm:col-span-2">{{ $error }}</p>
-                @endforeach
-                <button class="w-fit rounded-lg bg-orange-700 px-4 py-2 font-semibold text-white hover:bg-orange-800">Masuk Crew</button>
-            </form>
+            <h2 class="text-base font-semibold">Masuk Akun Crew / Absensi</h2>
+            <p class="mt-1 text-gray-600">Pilih nama Anda dan masukkan PIN 6 digit untuk absen atau bertugas di outlet <strong>{{ $branch->name }}</strong>.</p>
+            @if(($crewList ?? collect())->isEmpty())
+                <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Belum ada Crew yang memiliki PIN aktif. Minta Owner mengatur PIN Crew di menu <strong>Akses Outlet</strong>.
+                </p>
+            @else
+                <form method="POST" action="{{ route('admin.outlet.crew.login') }}" class="mt-4 grid gap-3 sm:grid-cols-2">
+                    @csrf
+                    <label class="grid gap-1 font-medium">Pilih Crew
+                        <select name="crew_id" required class="rounded-lg border-gray-300 bg-white">
+                            <option value="">-- Pilih Nama Crew --</option>
+                            @foreach($crewList as $member)
+                                <option value="{{ $member->id }}" @selected((string) old('crew_id') === (string) $member->id)>
+                                    {{ $member->name }} ({{ config('access.roles.'.$member->role, $member->role) }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="grid gap-1 font-medium">PIN 6 digit
+                        <input type="password" name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required autocomplete="off" class="rounded-lg border-gray-300">
+                    </label>
+                    @foreach($errors->all() as $error)
+                        <p role="alert" class="text-red-700 sm:col-span-2">{{ $error }}</p>
+                    @endforeach
+                    <button class="w-fit rounded-lg bg-orange-700 px-4 py-2 font-semibold text-white hover:bg-orange-800">Masuk Crew</button>
+                </form>
+            @endif
         @endif
     </section>
 

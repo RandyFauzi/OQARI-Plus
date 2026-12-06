@@ -165,6 +165,38 @@ class OutletCrewAccessTest extends TestCase
         $this->assertDatabaseHas('cash_register_sessions', ['id' => $shift->id, 'status' => 'CLOSED']);
     }
 
+    public function test_crew_cannot_use_main_login_and_follows_dynamic_outlet_placement(): void
+    {
+        $shop = $this->business();
+        $branchA = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet A']);
+        $branchB = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet B']);
+        $outletA = $this->outlet($shop, $branchA);
+        $outletB = $this->outlet($shop, $branchB);
+        $crew = $this->cashier($shop);
+        $warehouse = User::factory()->create(['shop_id' => $shop->id, 'role' => 'warehouse']);
+
+        // Crew cannot log in on main /login page even when outlet_login_enabled is false
+        $this->postJson(route('login'), ['email' => $crew->email, 'password' => 'password'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->assertGuest();
+
+        // Warehouse / non-crew back-office accounts can still log in on /login
+        $this->post(route('login'), ['email' => $warehouse->email, 'password' => 'password'])->assertRedirect();
+        $this->post(route('logout'))->assertRedirect();
+
+        // Crew logs into Outlet A -> session & placement detected at Branch A
+        $this->actingAs($outletA)->get(route('admin.outlet.dashboard'))->assertOk()->assertSee($crew->name);
+        $this->post('/cabang/'.$branchA->slug.'/admin/outlet/crew', ['crew_id' => $crew->id, 'password' => '123456'])
+            ->assertRedirect(route('admin.outlet.dashboard'));
+        $this->assertDatabaseHas('outlet_crew_sessions', ['outlet_user_id' => $outletA->id, 'crew_user_id' => $crew->id, 'branch_id' => $branchA->id]);
+        $this->delete('/cabang/'.$branchA->slug.'/admin/outlet/crew')->assertRedirect();
+
+        // Same Crew logs into Outlet B -> session & placement detected at Branch B
+        $this->actingAs($outletB)->post('/cabang/'.$branchB->slug.'/admin/outlet/crew', ['crew_id' => $crew->id, 'password' => '123456'])
+            ->assertRedirect(route('admin.outlet.dashboard'));
+        $this->assertDatabaseHas('outlet_crew_sessions', ['outlet_user_id' => $outletB->id, 'crew_user_id' => $crew->id, 'branch_id' => $branchB->id]);
+    }
+
     protected function tearDown(): void
     {
         $this->app?->make(BranchContext::class)->clear();

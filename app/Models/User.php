@@ -66,8 +66,7 @@ class User extends Authenticatable implements OAuthenticatable
                 && $this->shop->branches()->whereKey($this->outlet_branch_id)->where('is_active', true)->exists();
         }
 
-        return in_array($this->role, ['owner', 'warehouse', 'central_kitchen', 'superadmin'], true)
-            || ! $this->shop?->outlet_login_enabled;
+        return in_array($this->role, ['owner', 'warehouse', 'central_kitchen', 'superadmin'], true);
     }
 
     /** @return list<string> */

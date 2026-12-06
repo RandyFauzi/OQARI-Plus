@@ -54,7 +54,7 @@ $groups = [
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
-        'admin.users.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
+        'admin.users.index', 'admin.attendance.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
     if ($cafe->outlet_login_enabled) {
         $businessRoutes[] = 'admin.attendance.index';
@@ -93,16 +93,24 @@ if ($member?->role === 'superadmin') {
 
         <!-- Navigation Links -->
         <nav class="sidebar-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3" aria-label="Menu utama" x-data="sidebarScroll('{{ $member->id }}')" @scroll.passive="savePosition()" @resize.window="$nextTick(() => revealActive())">
-            @if($outletCrew)
-                <form method="POST" action="{{ route('admin.outlet.crew.logout') }}" data-clear-pos-cache class="mb-2 rounded-lg border border-gray-200 bg-white p-2">
-                    @csrf
-                    @method('DELETE')
-                    <p class="truncate text-xs font-medium text-gray-800" x-show="!isMinimized || mobileNavOpen">{{ $outletCrew->name }}</p>
-                    <button type="submit" class="mt-1 inline-flex items-center gap-2 text-xs font-semibold text-red-700 hover:underline" title="Keluar Crew" aria-label="Keluar Crew">
-                        <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                        <span x-show="!isMinimized || mobileNavOpen">Keluar Crew</span>
-                    </button>
-                </form>
+            @if($member->role === 'outlet')
+                @if($outletCrew)
+                    <form method="POST" action="{{ route('admin.outlet.crew.logout') }}" data-clear-pos-cache class="mb-2 rounded-lg border border-orange-200 bg-orange-50/70 p-2.5">
+                        @csrf
+                        @method('DELETE')
+                        <p class="truncate text-xs font-bold text-gray-900" x-show="!isMinimized || mobileNavOpen">{{ $outletCrew->name }}</p>
+                        <p class="truncate text-[10.5px] text-gray-600" x-show="!isMinimized || mobileNavOpen">{{ config('access.roles.'.$outletCrew->role, $outletCrew->role) }}</p>
+                        <button type="submit" class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 hover:underline" title="Keluar Crew" aria-label="Keluar Crew">
+                            <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                            <span x-show="!isMinimized || mobileNavOpen">Keluar Crew</span>
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('admin.outlet.dashboard') }}" class="mb-2 flex items-center gap-2 rounded-lg border border-[#f9731f] bg-[#fff6f0] px-3 py-2 text-xs font-bold text-[#c94d00] hover:bg-[#ffedd5] transition" title="Masuk Akun Crew / Absen">
+                        <i class="fas fa-user-check shrink-0" aria-hidden="true"></i>
+                        <span x-show="!isMinimized || mobileNavOpen" class="truncate">Masuk Crew / Absen</span>
+                    </a>
+                @endif
             @endif
             @if($ownerOutletBranches->isNotEmpty())
                 <div class="mb-3 border-b border-[#e9ebf0] pb-2">

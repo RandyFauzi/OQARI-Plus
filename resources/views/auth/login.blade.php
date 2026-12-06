@@ -2,6 +2,10 @@
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
+    <div class="mb-4 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900">
+        Login utama hanya untuk akun <strong>Outlet</strong>, <strong>Owner</strong>, <strong>Gudang</strong>, atau <strong>Central Kitchen</strong>. Crew absen &amp; masuk lewat perangkat Outlet.
+    </div>
+
     <form method="POST" action="{{ route('login') }}">
         @csrf
 
