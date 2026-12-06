@@ -45,18 +45,6 @@
                   x-text="orders.filter(o => isAwaitingPaymentOrder(o)).length">0</span>
         </button>
 
-        <!-- Tab: Open Bill -->
-        <button type="button" @click="setPrimaryOrderFilter('open_bill')"
-            :class="activeOrderFilter === 'open_bill' 
-                ? 'bg-[#fff4ed] text-[#df5826] font-bold border-b-2 border-[#df5826]' 
-                : 'text-[#71717a] hover:text-[#18181b] font-medium border-b-2 border-transparent'"
-            class="px-4 py-2.5 text-[13px] inline-flex items-center gap-2 transition whitespace-nowrap cursor-pointer rounded-t-[10px]">
-            <span>Open Bill</span>
-            <span class="px-2 py-0.5 rounded-[6px] text-[11px] font-bold"
-                  :class="activeOrderFilter === 'open_bill' ? 'bg-[#df5826] text-white' : 'bg-[#e4e4e7] text-[#71717a]'"
-                  x-text="orders.filter(o => isOpenBillOrder(o)).length">0</span>
-        </button>
-
         <!-- Tab: Paid -->
         <button type="button" @click="setPrimaryOrderFilter('paid')"
             :class="activeOrderFilter === 'paid' 
@@ -140,6 +128,76 @@
                     <i class="fas fa-search text-xs text-[#71717a]"></i>
                     <input type="search" x-model="searchQuery" aria-label="Cari pesanan" placeholder="Cari pelanggan, meja, atau kode..."
                         class="w-full bg-transparent border-none outline-none text-[12px] text-[#1e211f] placeholder-[#8b8e93] p-0 focus:ring-0">
+                </div>
+
+                <!-- Filter Metode Pembayaran Custom Dropdown -->
+                <div class="relative shrink-0"
+                     x-data="{
+                         openDropdown: false,
+                         options: [
+                             { value: 'all', label: 'Pembayaran', icon: 'fa-wallet' },
+                             { value: 'CASH', label: 'Tunai (Cash)', icon: 'fa-money-bill-wave' },
+                             { value: 'QRIS', label: 'QRIS', icon: 'fa-qrcode' },
+                             { value: 'AWAITING_QRIS', label: 'QRIS Belum ACC', icon: 'fa-clock' },
+                             { value: 'TRANSFER', label: 'Transfer', icon: 'fa-building-columns' },
+                             { value: 'OTHER', label: 'Aplikasi / Lainnya', icon: 'fa-mobile-screen-button' }
+                         ],
+                         get currentLabel() {
+                             const found = this.options.find(o => o.value === orderPaymentFilter);
+                             return found ? found.label : 'Pembayaran';
+                         },
+                         get currentIcon() {
+                             const found = this.options.find(o => o.value === orderPaymentFilter);
+                             return found ? found.icon : 'fa-wallet';
+                         },
+                         selectOption(val) {
+                             orderPaymentFilter = val;
+                             this.openDropdown = false;
+                         }
+                     }"
+                     @click.away="openDropdown = false"
+                     @keydown.escape.window="openDropdown = false">
+                    <button type="button"
+                            @click="openDropdown = !openDropdown"
+                            class="h-[34px] pl-3 pr-2.5 bg-white border rounded-[9px] text-[12px] font-medium flex items-center gap-2 cursor-pointer transition-all outline-none"
+                            :class="openDropdown
+                                ? 'border-[#df5826] ring-2 ring-[#df5826]/15 shadow-xs text-[#18181b]'
+                                : (orderPaymentFilter !== 'all'
+                                    ? 'border-[#df5826]/50 bg-[#fffbf9] text-[#df5826] font-semibold hover:border-[#df5826]'
+                                    : 'border-[#e4e4e7] hover:border-[#a1a1aa] hover:bg-[#fafbfc] text-[#18181b]')">
+                        <i :class="'fas ' + currentIcon + ' text-xs ' + (orderPaymentFilter !== 'all' || openDropdown ? 'text-[#df5826]' : 'text-[#71717a]')"></i>
+                        <span class="truncate" x-text="currentLabel"></span>
+                        <i class="fas fa-chevron-down text-[9px] transition-transform duration-200 ml-0.5"
+                           :class="openDropdown ? 'rotate-180 text-[#df5826]' : 'text-[#71717a]'"></i>
+                    </button>
+
+                    <div x-show="openDropdown"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         x-cloak
+                         class="absolute right-0 top-full mt-1.5 z-50 bg-white border border-[#e5e7eb] rounded-[14px] shadow-[0_16px_36px_rgba(15,23,42,0.14)] p-1.5 min-w-[185px]">
+                        <template x-for="opt in options" :key="opt.value">
+                            <button type="button"
+                                    @click="selectOption(opt.value)"
+                                    class="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] font-medium flex items-center justify-between transition cursor-pointer"
+                                    :class="orderPaymentFilter === opt.value
+                                        ? 'bg-[#fff6f0] text-[#df5826] font-semibold'
+                                        : 'text-[#374151] hover:bg-gray-50 hover:text-[#111827]'">
+                                <span class="flex items-center gap-2.5">
+                                    <span class="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
+                                          :class="orderPaymentFilter === opt.value ? 'bg-[#df5826]/10 text-[#df5826]' : 'text-[#71717a]'">
+                                        <i :class="'fas ' + opt.icon + ' text-[11px]'"></i>
+                                    </span>
+                                    <span x-text="opt.label"></span>
+                                </span>
+                                <i x-show="orderPaymentFilter === opt.value" class="fas fa-check text-[11px] text-[#df5826] ml-2"></i>
+                            </button>
+                        </template>
+                    </div>
                 </div>
 
                 <!-- Tipe Pesanan Custom Dropdown (Matching Figma & Sparta Design System) -->

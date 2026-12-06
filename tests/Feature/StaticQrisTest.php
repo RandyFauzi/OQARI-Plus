@@ -117,9 +117,10 @@ class StaticQrisTest extends TestCase
         $payment = ['reference' => 'QR-123', 'received_amount' => 47000];
         $this->postJson(route('branch.admin.pos.qris.confirm', ['operatingBranch' => $otherBranch->slug, 'order' => $orderId]), $payment)->assertNotFound();
         $this->postJson($confirm, [...$payment, 'received_amount' => 46000])->assertUnprocessable()->assertJsonValidationErrors('received_amount');
-        $cashier = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier']);
-        $branch->memberships()->create(['user_id' => $cashier->id, 'role' => 'cashier']);
-        $this->actingAs($cashier)->postJson($confirm, $payment)->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
+        $outlet = User::factory()->create(['shop_id' => $shop->id, 'role' => 'outlet', 'outlet_branch_id' => $branch->id]);
+        $cashier = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier', 'crew_pin_hash' => bcrypt('123456')]);
+        $this->actingAs($outlet)->post("/cabang/{$branch->slug}/admin/outlet/crew", ['crew_id' => $cashier->id, 'password' => '123456'])->assertRedirect();
+        $this->postJson($confirm, $payment)->assertUnprocessable()->assertJsonValidationErrors('amount_paid');
         $this->actingAs($owner);
         $this->postJson("/cabang/{$branch->slug}/admin/api/orders/{$orderId}/status", ['status' => 'PREPARING'])->assertUnprocessable();
         $this->postJson(route('branch.admin.pos.orders.recall', $branchRoutes))->assertNotFound();

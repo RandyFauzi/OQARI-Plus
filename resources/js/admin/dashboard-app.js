@@ -131,6 +131,7 @@ const getCsrfToken = () =>
                 activeOrderFilter: 'all',
                 subOrderStatusFilter: 'all',
                 orderFulfillmentFilter: 'all',
+                orderPaymentFilter: 'all',
                 orderChannelMeta,
                 searchQuery: '',
                 newMenu: { id: null, name: '', price: '', desc: '', categoryId: '', imagePreview: null, cogs: 0, recipes: [] },
@@ -1802,6 +1803,17 @@ const getCsrfToken = () =>
                         });
                     }
                     
+                    // 3b. Payment Method Filter
+                    if (this.orderPaymentFilter && this.orderPaymentFilter !== 'all') {
+                        const targetPayment = this.orderPaymentFilter.toUpperCase();
+                        filtered = filtered.filter(o => {
+                            if (targetPayment === 'AWAITING_QRIS') {
+                                return this.isAwaitingPaymentOrder(o);
+                            }
+                            return String(o.payment_method || '').toUpperCase() === targetPayment;
+                        });
+                    }
+
                     // 4. Search Query Filter
                     if (this.searchQuery) {
                         const q = this.searchQuery.toLowerCase();
