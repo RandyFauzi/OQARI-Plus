@@ -366,6 +366,36 @@ class RegisterReconciliationTest extends TestCase
             ->assertJson(['success' => false, 'message' => 'Anda sudah memiliki shift yang aktif!']);
     }
 
+    public function test_daily_petty_cash_is_shared_across_outlet_devices_and_owner_is_never_blocked(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $cashier1 = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier']);
+        $cashier2 = User::factory()->create(['shop_id' => $shop->id, 'role' => 'cashier']);
+
+        // Owner never sees blocking Petty Cash modal even before any shift is opened
+        $this->actingAs($owner)->get(route('admin.pos.index'))
+            ->assertOk()
+            ->assertDontSee('Simpan Petty Cash &amp; Mulai Kasir', false);
+
+        // Cashier1 fills daily Petty Cash once
+        $this->actingAs($cashier1)->get(route('admin.pos.index'))
+            ->assertOk()
+            ->assertSee('Simpan Petty Cash &amp; Mulai Kasir', false);
+        $this->actingAs($cashier1)->postJson(route('shift.open'), ['opening_cash' => 100000])
+            ->assertOk();
+
+        // Cashier2 on another device automatically shares the open daily session (not prompted again)
+        $this->actingAs($cashier2)->get(route('admin.pos.index'))
+            ->assertOk()
+            ->assertDontSee('Simpan Petty Cash &amp; Mulai Kasir', false);
+
+        // Concurrent shift.open from Cashier2 reuses the active session without throwing error
+        $this->actingAs($cashier2)->postJson(route('shift.open'), ['opening_cash' => 100000])
+            ->assertOk()
+            ->assertJsonPath('reused', true);
+    }
+
     /** @return array{User, CashRegisterSession} */
     private function scenario(): array
     {

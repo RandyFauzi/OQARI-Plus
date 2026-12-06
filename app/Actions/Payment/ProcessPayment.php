@@ -4,6 +4,7 @@ namespace App\Actions\Payment;
 
 use App\Actions\Register\ExpireRegisterShifts;
 use App\Jobs\SendOrderReceiptEmail;
+use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\Order;
 use App\Models\Payment;
@@ -107,8 +108,37 @@ class ProcessPayment
         }
 
         $cutoff = app(ExpireRegisterShifts::class)->cutoff();
-        $session = $scope->where('status', 'OPEN')
+        $session = (clone $scope)->where('status', 'OPEN')
             ->whereRaw('COALESCE(opened_at, created_at) >= ?', [$cutoff])->lockForUpdate()->first();
+
+        // Fallback to any active daily session in the outlet/shop (shared across devices & Owner)
+        if (! $session) {
+            $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $order->shop_id))
+                ->where('status', 'OPEN')
+                ->whereRaw('COALESCE(opened_at, created_at) >= ?', [$cutoff])
+                ->latest('opened_at')->latest('id')->lockForUpdate()->first();
+        }
+
+        // Owner never gets blocked by missing shift gate; auto-create today's 0-petty-cash register session
+        if (! $session && auth()->user()?->role === 'owner') {
+            $register = CashRegister::where('shop_id', $order->shop_id)->where('is_active', true)->orderBy('id')->first()
+                ?? CashRegister::create(['shop_id' => $order->shop_id, 'name' => 'Main Register', 'is_active' => true]);
+
+            $session = CashRegisterSession::create([
+                'cash_register_id' => $register->id,
+                'user_id' => auth()->id(),
+                'opened_at' => now(),
+                'opening_cash' => 0,
+                'expected_cash' => 0,
+                'actual_cash' => 0,
+                'difference' => 0,
+                'total_cash_sales' => 0,
+                'total_qris_sales' => 0,
+                'total_other_sales' => 0,
+                'status' => 'OPEN',
+            ]);
+        }
+
         if (! $session) {
             throw ValidationException::withMessages(['amount_paid' => 'Buka shift kasir Anda sebelum menerima pembayaran.']);
         }

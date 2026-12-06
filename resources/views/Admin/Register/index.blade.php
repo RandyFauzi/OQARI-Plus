@@ -188,31 +188,55 @@
                                            :class="showBreakdown ? 'rotate-90' : ''"></i>
                                     </button>
 
-                                    <div x-show="showBreakdown" x-collapse x-cloak class="px-4 pb-4 pt-1 space-y-2 text-xs border-t border-[#f0f0ee] bg-[#fafaf9]/60">
-                                        <div class="flex justify-between items-center py-1">
-                                            <span class="text-[#71717a]">Modal Awal</span>
-                                            <span class="font-semibold text-[#18181b]">Rp {{ number_format($breakdown['opening_cash'], 0, ',', '.') }}</span>
+                                    <div x-show="showBreakdown" x-collapse x-cloak class="px-4 pb-4 pt-2 space-y-2.5 text-xs border-t border-[#f0f0ee] bg-[#fafaf9]/60">
+                                        <div class="rounded-lg border border-[#e6e5e0] bg-white p-3 space-y-1.5">
+                                            <div class="text-[11px] font-bold uppercase tracking-wider text-[#df5826]">Petty Cash (Modal Kas Kecil)</div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Petty Cash Awal</span>
+                                                <span class="font-semibold text-[#18181b]">Rp {{ number_format($breakdown['opening_cash'], 0, ',', '.') }}</span>
+                                            </div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Kas Masuk Lainnya</span>
+                                                <span class="font-semibold text-emerald-600">
+                                                    {{ $breakdown['cash_in'] > 0 ? '+ Rp ' . number_format($breakdown['cash_in'], 0, ',', '.') : '-' }}
+                                                </span>
+                                            </div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Pengeluaran / Pembelian Kecil</span>
+                                                <span class="font-semibold text-red-600">
+                                                    {{ $breakdown['cash_out'] > 0 ? '- Rp ' . number_format($breakdown['cash_out'], 0, ',', '.') : '-' }}
+                                                </span>
+                                            </div>
+                                            <div class="border-t border-[#f0f0ee] pt-1.5 flex justify-between items-center font-bold text-[#18181b]">
+                                                <span>Sisa Petty Cash</span>
+                                                <span>Rp {{ number_format($breakdown['petty_cash_balance'] ?? ($breakdown['opening_cash'] + $breakdown['cash_in'] - $breakdown['cash_out']), 0, ',', '.') }}</span>
+                                            </div>
                                         </div>
-                                        <div class="flex justify-between items-center py-1">
-                                            <span class="text-[#71717a]">Penjualan tunai</span>
-                                            <span class="font-semibold text-emerald-600">
-                                                {{ $breakdown['cash_sales'] > 0 ? '+ Rp ' . number_format($breakdown['cash_sales'], 0, ',', '.') : '-' }}
-                                            </span>
+
+                                        <div class="rounded-lg border border-[#e6e5e0] bg-white p-3 space-y-1.5">
+                                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Uang Masuk Penjualan</div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Penjualan Tunai (Cash)</span>
+                                                <span class="font-semibold text-emerald-600">
+                                                    {{ $breakdown['cash_sales'] > 0 ? '+ Rp ' . number_format($breakdown['cash_sales'], 0, ',', '.') : '-' }}
+                                                </span>
+                                            </div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Penjualan QRIS (Non-Tunai)</span>
+                                                <span class="font-semibold text-[#18181b]">
+                                                    {{ ($activeSession->total_qris_sales ?? 0) > 0 ? 'Rp ' . number_format($activeSession->total_qris_sales, 0, ',', '.') : '-' }}
+                                                </span>
+                                            </div>
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-[#71717a]">Penjualan Lainnya / Merchant</span>
+                                                <span class="font-semibold text-[#18181b]">
+                                                    {{ ($activeSession->total_other_sales ?? 0) > 0 ? 'Rp ' . number_format($activeSession->total_other_sales, 0, ',', '.') : '-' }}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div class="flex justify-between items-center py-1">
-                                            <span class="text-[#71717a]">Kas Masuk Lainnya</span>
-                                            <span class="font-semibold text-emerald-600">
-                                                {{ $breakdown['cash_in'] > 0 ? '+ Rp ' . number_format($breakdown['cash_in'], 0, ',', '.') : '-' }}
-                                            </span>
-                                        </div>
-                                        <div class="flex justify-between items-center py-1">
-                                            <span class="text-[#71717a]">Pengeluaran</span>
-                                            <span class="font-semibold text-red-600">
-                                                {{ $breakdown['cash_out'] > 0 ? '- Rp ' . number_format($breakdown['cash_out'], 0, ',', '.') : '-' }}
-                                            </span>
-                                        </div>
+
                                         <div class="border-t border-[#e6e5e0] pt-2 flex justify-between items-center font-bold text-xs text-[#18181b]">
-                                            <span>Total Uang Seharusnya</span>
+                                            <span>Total Kas Fisik Seharusnya (Petty Cash + Tunai)</span>
                                             <span>Rp {{ number_format($breakdown['expected_cash'], 0, ',', '.') }}</span>
                                         </div>
 

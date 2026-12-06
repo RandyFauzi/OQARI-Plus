@@ -8,6 +8,7 @@ use App\Actions\POS\ApplyDiscount;
 use App\Actions\POS\CalculateCart;
 use App\Actions\POS\RelayCustomerDisplay;
 use App\Actions\POS\SubmitPosOrder;
+use App\Actions\Register\ExpireRegisterShifts;
 use App\Events\OrderCreated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HoldPosOrderRequest;
@@ -44,11 +45,23 @@ class PosController extends Controller
         $staticQrisUrl = $media->url($branches->branch()?->static_qris_path);
         $staticQrisReady = $branches->branch() !== null && $schema->missing(['static_qris']) === [];
 
+        $expire = app(ExpireRegisterShifts::class);
+        $expire->execute((int) $shop->id);
+        $cutoff = $expire->cutoff();
+
         $activeSession = CashRegisterSession::where('user_id', $user->id)
             ->whereHas('register', fn ($query) => $query->where('shop_id', $shop->id))
             ->where('status', 'OPEN')
+            ->whereRaw('COALESCE(opened_at, created_at) >= ?', [$cutoff])
             ->latest()
-            ->first();
+            ->first()
+            ?? CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $shop->id))
+                ->where('status', 'OPEN')
+                ->whereRaw('COALESCE(opened_at, created_at) >= ?', [$cutoff])
+                ->latest()
+                ->first();
+
+        $requiresShiftGate = ! $activeSession && $user->role !== 'owner';
 
         $soldCounts = OrderItem::query()
             ->select('order_items.product_id', DB::raw('SUM(order_items.quantity) as total_sold'))
@@ -153,7 +166,7 @@ class PosController extends Controller
         ];
 
         return view('Admin.pos.index', compact(
-            'products', 'categories', 'activeSession', 'heldOrders', 'heldOrderSummaries', 'activeQueueOrders', 'registers', 'shop', 'tables', 'customerScreen', 'staticQrisUrl', 'staticQrisReady'
+            'products', 'categories', 'activeSession', 'requiresShiftGate', 'heldOrders', 'heldOrderSummaries', 'activeQueueOrders', 'registers', 'shop', 'tables', 'customerScreen', 'staticQrisUrl', 'staticQrisReady'
         ));
     }
 

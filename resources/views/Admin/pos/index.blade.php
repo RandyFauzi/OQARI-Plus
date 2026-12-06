@@ -44,14 +44,14 @@
 {{-- ═══════════════════════════════════════════════════════════ --}}
 {{-- SHIFT GATE — Blur overlay if no active session             --}}
 {{-- ═══════════════════════════════════════════════════════════ --}}
-@if(!$activeSession)
+@if($requiresShiftGate ?? (! $activeSession && auth()->user()?->role !== 'owner'))
 <div class="fixed inset-0 z-50 bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-labelledby="open-shift-title">
     <div class="bg-white border border-[#e6e5e0] rounded-[20px] shadow-2xl p-7 w-full max-w-sm text-center">
         <div class="w-14 h-14 bg-[#fff6f0] border border-[#f5d5c6] rounded-[14px] flex items-center justify-center mx-auto mb-4">
             <i class="fas fa-cash-register text-xl text-[#df5826]"></i>
         </div>
-        <h2 id="open-shift-title" class="text-[20px] font-bold text-[#1e211f] mb-1">Buka Shift Kasir</h2>
-        <p class="text-[#8b8e93] text-[12px] mb-5">Masukkan modal kas awal sebelum mulai menerima pesanan</p>
+        <h2 id="open-shift-title" class="text-[20px] font-bold text-[#1e211f] mb-1">Petty Cash Harian</h2>
+        <p class="text-[#8b8e93] text-[12px] mb-5">Isi modal kas kecil (Petty Cash) cukup 1x sehari untuk kembalian &amp; pembelian kecil. Terpisah dari uang masuk penjualan.</p>
         <form action="{{ route('shift.open') }}" method="POST" x-data="{
             rawCash: 100000,
             formattedCash: '100.000',
@@ -101,7 +101,7 @@
                     class="w-full pl-10 pr-4 py-3 rounded-[10px] border border-[#d8dce2] bg-[#f8f9fa] focus:border-[#df5826] focus:bg-white outline-none text-[16px] font-bold text-[#111827] text-right transition" required>
             </div>
             <button type="submit" class="w-full py-3 px-4 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] border border-[#df5826] text-white font-semibold text-[13px] shadow-sm hover:opacity-95 transition">
-                Buka Shift &amp; Mulai Kasir
+                Simpan Petty Cash &amp; Mulai Kasir
             </button>
         </form>
         <a href="{{ route(auth()->user()->role === 'outlet' ? 'admin.outlet.dashboard' : 'admin.register.index') }}"

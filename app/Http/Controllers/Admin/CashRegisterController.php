@@ -75,12 +75,20 @@ class CashRegisterController extends Controller
                 );
             }
 
-            $occupied = $branch ? $register?->sessions()->where('status', 'OPEN')->with('user:id,name')->latest('id')->first() : null;
-            if (! $register || $occupied) {
-                $holder = $occupied?->user?->name;
-                throw ValidationException::withMessages(['register_id' => $holder
-                    ? "Shift {$holder} masih aktif di {$register->name}. Pilih terminal lain atau tutup shift lama."
-                    : 'Tidak ada terminal kosong. Periksa shift aktif di Hitung Uang Kas.']);
+            $occupied = $register?->sessions()->where('status', 'OPEN')->latest('id')->first();
+            if ($occupied) {
+                if ($request->wantsJson() || $request->ajax()) {
+                    return response()->json([
+                        'success' => true,
+                        'session' => $occupied,
+                        'reused' => true,
+                    ]);
+                }
+
+                return redirect()->back()->with('success', 'Petty Cash harian sudah aktif dan siap digunakan.');
+            }
+            if (! $register) {
+                throw ValidationException::withMessages(['register_id' => 'Tidak ada terminal kasir aktif yang tersedia.']);
             }
 
             $session = CashRegisterSession::create([

@@ -33,6 +33,7 @@ class CalculateExpectedCash
         return [
             'opening_cash' => $opening / 100, 'cash_sales' => $sales / 100,
             'cash_in' => $cashIn / 100, 'cash_out' => $cashOut / 100,
+            'petty_cash_balance' => ($opening + $cashIn - $cashOut) / 100,
             'expected_cash' => ($opening + $sales + $cashIn - $cashOut) / 100,
         ];
     }
