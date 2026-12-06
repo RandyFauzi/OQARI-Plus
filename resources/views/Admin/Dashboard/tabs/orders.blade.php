@@ -115,7 +115,7 @@
                         ? 'border-[#18181b] bg-white text-[#18181b] font-bold shadow-xs' 
                         : 'border-[#e4e4e7] bg-white text-[#52525b] hover:bg-gray-50 font-medium'"
                     class="border rounded-[8px] px-3 py-1.5 text-[12px] leading-none inline-flex items-center gap-2 transition whitespace-nowrap cursor-pointer">
-                    <span>Siap Disajikan</span>
+                    <span>Siap Diambil</span>
                     <span class="rounded-[5px] px-1.5 py-0.5 text-[10.5px]"
                           :class="subOrderStatusFilter === 'ready' ? 'bg-[#18181b] text-white font-bold' : 'bg-[#f4f4f5] text-[#71717a]'"
                           x-text="ordersByPrimaryTab.filter(o => getOrderSubStatus(o) === 'ready').length">0</span>
@@ -233,325 +233,187 @@
             <p class="text-[12px] text-[#8b8e93] max-w-sm mx-auto">Pesanan baru dari Kasir maupun QR Meja akan otomatis muncul di halaman ini secara real-time.</p>
         </div>
 
-        <!-- Order Card -->
+        <!-- Order Card (Figma Sparta Caffe Pesanan Aktif) -->
         <template x-for="order in filteredOrders" :key="order.id">
-            <div class="bg-white border border-[#e6e5e0] rounded-[16px] p-4 flex flex-col justify-between h-full shadow-[0px_3px_12px_rgba(38,39,35,0.04)] hover:border-[#df5826]/60 transition-all gap-3.5">
-                
-                <!-- TOP HEADER -->
-                <div class="flex items-start justify-between gap-3">
+            <div class="bg-white border border-[#e9ebf0] rounded-[16px] overflow-hidden flex flex-col justify-between h-full shadow-[0px_3px_12px_rgba(17,24,39,0.04)] hover:border-[#f9731f]/60 transition-all">
+
+                <!-- TOP HEADER: Channel/Merchant Badge + Customer/Meta + Status Pill -->
+                <div class="border-b border-[#e9ebf0] px-3.5 py-3 flex items-center justify-between gap-2.5 bg-white">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <!-- Channel / Order Type Indicator (DO vs DL) -->
-                        <div class="flex flex-col items-center justify-center shrink-0 w-8 select-none pt-0.5">
-                            <template x-if="order.fulfillment_type === 'DELIVERY' || order.type === 'Delivery'">
-                                <div class="flex flex-col items-center justify-center leading-none">
-                                    <i class="fas fa-motorcycle text-[14px] text-[#18181b]"></i>
-                                    <span class="text-[10px] font-bold text-[#18181b] tracking-wider mt-1">DL</span>
-                                </div>
-                            </template>
-                            <template x-if="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery'">
-                                <div class="flex flex-col items-center justify-center leading-none">
-                                    <i class="fas fa-store text-[13px] text-[#18181b]"></i>
-                                    <span class="text-[10px] font-bold text-[#18181b] tracking-wider mt-1">DO</span>
-                                </div>
-                            </template>
-                        </div>
+                        <!-- Channel / Merchant Icon Badge -->
+                        <template x-if="orderChannelMeta(order.order_channel || order.fulfillment_type).merchant">
+                            <div class="h-[38px] px-2 rounded-[8px] bg-[#f1f3f5] border border-[#d8dce2] flex items-center justify-center gap-1.5 shrink-0 select-none">
+                                <img :src="@js(asset('images/sparta')) + '/' + orderChannelMeta(order.order_channel || order.fulfillment_type).icon" class="w-4 h-4 shrink-0" alt="">
+                                <span class="text-[12px] font-semibold text-[#111827]" x-text="orderChannelMeta(order.order_channel || order.fulfillment_type).short"></span>
+                            </div>
+                        </template>
+                        <template x-if="!orderChannelMeta(order.order_channel || order.fulfillment_type).merchant">
+                            <div class="h-[38px] px-2.5 rounded-[8px] bg-[#f1f3f5] border border-[#d8dce2] flex items-center justify-center gap-1.5 shrink-0 select-none text-[#111827]">
+                                <i x-show="order.fulfillment_type === 'DELIVERY' || order.type === 'Delivery'" class="fas fa-motorcycle text-[12px]"></i>
+                                <i x-show="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery' && (!order.table || order.table === 'TA' || order.table === '-')" class="fas fa-shopping-bag text-[12px]"></i>
+                                <i x-show="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery' && order.table && order.table !== 'TA' && order.table !== '-'" class="fas fa-chair text-[12px]"></i>
+                                <span class="text-[12.5px] font-semibold"
+                                      x-text="(order.fulfillment_type === 'DELIVERY' || order.type === 'Delivery') ? 'DL' : ((!order.table || order.table === 'TA' || order.table === '-') ? 'TA' : formatTableBadge(order.table))"></span>
+                            </div>
+                        </template>
 
                         <div class="min-w-0">
-                            <!-- Customer Name & Batch Order (e.g. Nadya • #1 Order (2 item)) -->
-                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                <h3 class="text-[14.5px] font-bold text-[#18181b] leading-tight truncate"
-                                    x-text="order.raw_customer_name || (order.customer && !order.customer.startsWith('Meja ') ? order.customer : 'Walk-in Customer')"></h3>
-                                <template x-if="getOrderBatchSummary(order)">
-                                    <span class="text-[#d4d4d8] text-[12px]">•</span>
-                                </template>
-                                <template x-if="getOrderBatchSummary(order)">
-                                    <span class="text-[12px] font-semibold text-[#71717a] shrink-0"
-                                          x-text="getOrderBatchSummary(order)"></span>
-                                </template>
-                            </div>
-                            
-                            <!-- Subtitle: Location / Channel · Status · #ID -->
-                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-normal text-[#71717a]">
-                                <template x-if="order.fulfillment_type === 'DELIVERY' || order.type === 'Delivery'">
-                                    <span class="inline-flex items-center gap-1">
-                                        <i class="fas fa-location-dot text-[10px] text-[#71717a]"></i>
-                                        <span x-text="orderChannelMeta(order.order_channel).merchant ? orderChannelMeta(order.order_channel).label : 'Delivery'"></span>
-                                    </span>
-                                </template>
-                                <span x-show="order.merchant_order_code && orderChannelMeta(order.order_channel).merchant" class="max-w-full break-all font-semibold" x-text="order.merchant_order_code"></span>
-                                <template x-if="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery' && order.table && order.table !== 'TA' && order.table !== '-'">
-                                    <span class="inline-flex items-center gap-1">
-                                        <i class="fas fa-chair text-[10px] text-[#71717a]"></i>
-                                        <span x-text="formatTableDisplay(order.table)"></span>
-                                    </span>
-                                </template>
-                                <template x-if="order.fulfillment_type !== 'DELIVERY' && order.type !== 'Delivery' && (!order.table || order.table === 'TA' || order.table === '-')">
-                                    <span class="inline-flex items-center gap-1">
-                                        <i class="fas fa-shopping-bag text-[10px] text-[#71717a]"></i>
-                                        <span>Takeaway</span>
-                                    </span>
-                                </template>
-
+                            <h3 class="text-[14px] font-bold text-[#111827] leading-tight truncate"
+                                x-text="order.raw_customer_name || (order.customer && !order.customer.startsWith('Meja ') ? order.customer : 'Walk-in Customer')"></h3>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] font-medium text-[#7f837e] leading-tight">
+                                <span x-text="(Array.isArray(order.items) ? order.items.reduce((s, i) => s + Number(i.qty || 1), 0) : 0) + ' Items'"></span>
                                 <span class="text-[#d4d4d8]">•</span>
-
-                                <template x-if="isAwaitingPaymentOrder(order)">
-                                    <span class="inline-flex items-center gap-1 font-semibold text-amber-700">
-                                        <span>Menunggu Pembayaran</span>
-                                    </span>
-                                </template>
-                                <template x-if="isOpenBillOrder(order)">
-                                    <span class="inline-flex items-center gap-1">
-                                        <span>Open Bill</span>
-                                    </span>
-                                </template>
-                                <template x-if="isPaidOrder(order)">
-                                    <span class="inline-flex items-center gap-1">
-                                        <span>Paid</span>
-                                    </span>
-                                </template>
-                                
+                                <span x-text="order.merchant_order_code || ('#' + order.id)"></span>
                                 <span class="text-[#d4d4d8]">•</span>
-                                <span x-text="'#' + order.id"></span>
+                                <span x-text="order.payment_method === 'OTHER' && orderChannelMeta(order.order_channel || order.fulfillment_type).merchant ? 'Aplikasi' : (order.payment_method || (isOpenBillOrder(order) ? 'Open Bill' : 'Cash'))"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Right Link: "Lihat Detail ->" -->
-                    <button type="button" @click="viewOrderDetails(order)"
-                            class="text-[#df5826] hover:text-[#b84218] text-[12px] font-semibold flex items-center gap-1 shrink-0 transition cursor-pointer pt-0.5">
-                        <span>Lihat Detail</span>
-                        <i class="fas fa-arrow-right text-[10px]"></i>
-                    </button>
+                    <!-- Right Status Pill (Figma Colors) -->
+                    <span class="px-2.5 py-1 rounded-[6px] text-[10.5px] font-semibold shrink-0 border"
+                          :class="{
+                              'bg-[#fff0f4] border-[#f98eae] text-[#b91f50]': getOrderSubStatus(order) === 'new',
+                              'bg-[#f3e8ff] border-[#d8b4fe] text-[#7e22ce]': getOrderSubStatus(order) === 'cooking',
+                              'bg-[#dcfce7] border-[#86efac] text-[#15803d]': getOrderSubStatus(order) === 'ready',
+                              'bg-[#f1f3f5] border-[#d8dce2] text-[#53565a]': getOrderSubStatus(order) === 'completed',
+                              'bg-red-50 border-red-200 text-red-700': getOrderSubStatus(order) === 'cancelled'
+                          }"
+                          x-text="{
+                              new: 'Pesanan Baru',
+                              cooking: 'Sedang Diproses',
+                              ready: 'Siap Diambil',
+                              completed: 'Selesai',
+                              cancelled: 'Dibatalkan'
+                          }[getOrderSubStatus(order)] || 'Pesanan Baru'"></span>
                 </div>
 
-                <!-- SUB-ORDERS BATCHES CONTAINER (Figma Sub-Order Group Layout) -->
-                <div class="space-y-2.5">
-                    <!-- ACTIVE BATCHES (e.g. #3 [Pesanan Baru], #2 [Sedang Diproses]) -->
-                    <template x-for="batch in getActiveBatches(order)" :key="'batch-' + order.id + '-' + batch.batch_no">
-                        <div class="bg-[#fafafa] border border-[#f4f4f5] rounded-[12px] p-3 flex flex-col gap-2.5">
-                            <!-- Batch Header: #N Order (qty) + Status Badge -->
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#f0eee9]">
-                                <span class="text-[12px] font-bold text-[#18181b]">
-                                    <span x-text="'#' + batch.batch_no + ' Order (' + batch.total_qty + ')'"></span>
-                                </span>
-
-                                <!-- Status Badge Pill -->
-                                <span x-show="batch.status === 'new'"
-                                      class="px-2 py-0.5 rounded-[6px] bg-[#e0f2fe] border border-[#bae6fd] text-[#0284c7] text-[10.5px] font-bold inline-flex items-center gap-1">
-                                    <span>Pesanan Baru</span>
-                                </span>
-
-                                <span x-show="batch.status === 'cooking'"
-                                      class="px-2 py-0.5 rounded-[6px] bg-[#f3e8ff] border border-[#e9d5ff] text-[#7e22ce] text-[10.5px] font-bold">
-                                    Sedang Diproses
-                                </span>
-
-                                <span x-show="batch.status === 'ready'"
-                                      class="px-2 py-0.5 rounded-[6px] bg-[#dcfce7] border border-[#bbf7d0] text-[#15803d] text-[10.5px] font-bold">
-                                    Siap Disajikan
-                                </span>
-                            </div>
-
-                            <!-- Items List Grouped by Dine In, Takeaway, and Delivery -->
-                            <div class="space-y-2.5 max-h-48 overflow-y-auto hide-scroll">
-                                <!-- Dine In Section -->
-                                <div x-show="getItemsByFulfillment(batch.items, 'DINE_IN').length > 0" class="space-y-1">
-                                    <div class="flex items-center gap-1.5 text-[11px] font-medium text-[#71717a]">
-                                        <i class="fas fa-utensils text-[9px]"></i>
-                                        <span>Dine In</span>
-                                    </div>
-                                    <div class="space-y-1 pl-1">
-                                        <template x-for="(item, idx) in getItemsByFulfillment(batch.items, 'DINE_IN')" :key="'di-' + idx">
-                                            <div class="text-[12px] text-[#18181b] flex items-baseline justify-between gap-2">
-                                                <div class="truncate">
-                                                    <span class="font-bold text-[#18181b]" x-text="item.qty + '×'"></span>
-                                                    <span class="text-[#27272a] font-normal" x-text="' ' + item.name"></span>
-                                                    <span x-show="item.notes" class="text-[10px] text-[#df5826] ml-1" x-text="'(' + item.notes + ')'"></span>
-                                                </div>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-
-                                <!-- Takeaway Section -->
-                                <div x-show="getItemsByFulfillment(batch.items, 'TAKEAWAY').length > 0" class="space-y-1">
-                                    <div class="flex items-center gap-1.5 text-[11px] font-medium text-[#71717a]">
-                                        <i class="fas fa-shopping-bag text-[9px]"></i>
-                                        <span>Takeaway</span>
-                                    </div>
-                                    <div class="space-y-1 pl-1">
-                                        <template x-for="(item, idx) in getItemsByFulfillment(batch.items, 'TAKEAWAY')" :key="'ta-' + idx">
-                                            <div class="text-[12px] text-[#18181b] flex items-baseline justify-between gap-2">
-                                                <div class="truncate">
-                                                    <span class="font-bold text-[#18181b]" x-text="item.qty + '×'"></span>
-                                                    <span class="text-[#27272a] font-normal" x-text="' ' + item.name"></span>
-                                                    <span x-show="item.notes" class="text-[10px] text-[#df5826] ml-1" x-text="'(' + item.notes + ')'"></span>
-                                                </div>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-
-                                <!-- Delivery Section -->
-                                <div x-show="getItemsByFulfillment(batch.items, 'DELIVERY').length > 0" class="space-y-1">
-                                    <div class="flex items-center gap-1.5 text-[11px] font-medium text-[#71717a]">
-                                        <i class="fas fa-motorcycle text-[9px]"></i>
-                                        <span>Delivery</span>
-                                    </div>
-                                    <div class="space-y-1 pl-1">
-                                        <template x-for="(item, idx) in getItemsByFulfillment(batch.items, 'DELIVERY')" :key="'dlv-' + idx">
-                                            <div class="text-[12px] text-[#18181b] flex items-baseline justify-between gap-2">
-                                                <div class="truncate">
-                                                    <span class="font-bold text-[#18181b]" x-text="item.qty + '×'"></span>
-                                                    <span class="text-[#27272a] font-normal" x-text="' ' + item.name"></span>
-                                                    <span x-show="item.notes" class="text-[10px] text-[#df5826] ml-1" x-text="'(' + item.notes + ')'"></span>
-                                                </div>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Sub-order Status Action Button (Matching Figma) -->
-                            <template x-if="batch.status === 'new' && isAwaitingPaymentOrder(order)">
-                                <div class="mt-1">
-                                    <button type="button" x-show="canManagePayments" @click="acceptOrderPayment(order)"
-                                            class="w-full py-2 px-3 rounded-[8px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
-                                        <i class="fas fa-check-circle text-[11px]"></i>
-                                        <span>Terima Pembayaran (ACC)</span>
-                                    </button>
-                                    <div x-show="!canManagePayments"
-                                         class="w-full py-2 px-3 rounded-[8px] bg-amber-50 border border-amber-200 text-amber-800 text-[11.5px] font-semibold flex items-center justify-center gap-1.5">
-                                        <i class="fas fa-clock text-[11px]"></i>
-                                        <span>Menunggu Pembayaran Diterima</span>
-                                    </div>
+                <!-- MIDDLE BODY: Payment Status + Items + Total Harga -->
+                <div class="bg-[#f8f9fa] px-4 py-3 flex-1 flex flex-col justify-between gap-3">
+                    <div class="space-y-2.5">
+                        <!-- Payment Status Indicator -->
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-[#111827]">
+                            <template x-if="isAwaitingPaymentOrder(order)">
+                                <div class="flex items-center gap-1.5 text-[#b91f50]">
+                                    <img src="{{ asset('images/sparta/order-detail-qris.svg') }}" class="w-3.5 h-3.5" alt="">
+                                    <span>QRIS Menunggu Konfirmasi</span>
                                 </div>
                             </template>
-                            <template x-if="batch.status === 'new' && !isAwaitingPaymentOrder(order)">
-                                <button type="button" @click="updateBatchStatus(order.id, batch.batch_no, 'cooking')"
-                                        class="w-full py-2 px-3 rounded-[8px] bg-white hover:bg-gray-50 border border-[#e4e4e7] text-[#18181b] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-1">
-                                    <span>Konfirmasi Pesanan</span>
-                                    <i class="fas fa-arrow-right text-[10px] text-[#71717a]"></i>
+                            <template x-if="!isAwaitingPaymentOrder(order) && isPaidOrder(order)">
+                                <div class="flex items-center gap-1.5 text-[#111827]">
+                                    <img x-show="order.payment_method === 'QRIS'" src="{{ asset('images/sparta/order-detail-qris.svg') }}" class="w-3.5 h-3.5" alt="">
+                                    <i x-show="order.payment_method !== 'QRIS'" class="fas fa-check-circle text-[11px] text-emerald-600"></i>
+                                    <span x-text="(order.payment_method === 'QRIS' ? 'QRIS' : (order.payment_method === 'OTHER' && orderChannelMeta(order.order_channel || order.fulfillment_type).merchant ? 'Aplikasi' : (order.payment_method || 'Tunai'))) + ' Lunas'"></span>
+                                </div>
+                            </template>
+                            <template x-if="!isAwaitingPaymentOrder(order) && isOpenBillOrder(order)">
+                                <div class="flex items-center gap-1.5 text-amber-700">
+                                    <i class="fas fa-clock text-[11px]"></i>
+                                    <span>Open Bill · Belum Bayar</span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Items List -->
+                        <div class="space-y-1.5 max-h-40 overflow-y-auto hide-scroll">
+                            <template x-for="(item, idx) in (order.items || [])" :key="'ord-item-' + order.id + '-' + idx">
+                                <div class="flex items-start justify-between gap-2 text-[12px]">
+                                    <div class="flex items-start gap-1.5 min-w-0">
+                                        <span class="font-semibold text-[#111827] shrink-0" x-text="(item.qty || 1) + '×'"></span>
+                                        <div class="min-w-0">
+                                            <span class="font-medium text-[#53565a]" x-text="item.name"></span>
+                                            <span x-show="item.notes" class="text-[11px] text-[#c94d00] ml-1" x-text="'(' + item.notes + ')'"></span>
+                                        </div>
+                                    </div>
+                                    <span class="font-semibold text-[#111827] shrink-0" x-text="item.subtotal ? formatRp(item.subtotal) : ''"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Total Harga Row -->
+                    <div class="flex items-center justify-between pt-2 border-t border-[#e9ebf0]">
+                        <span class="text-[12px] font-semibold text-[#111827]">Total Harga</span>
+                        <span class="text-[15px] font-bold text-[#c94d00] tracking-tight" x-text="formatRp(order.total)"></span>
+                    </div>
+                </div>
+
+                <!-- BOTTOM FOOTER: Action Buttons (Exact Figma Style & Flow) -->
+                <div class="bg-white border-t border-[#e9ebf0] px-4 py-3">
+                    <!-- OPEN BILL -->
+                    <template x-if="isOpenBillOrder(order)">
+                        <div class="flex items-center gap-3">
+                            <button type="button" @click="openEditOpenBillModal(order)"
+                                    class="flex-1 py-2.5 px-3 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] text-[#111827] text-[12px] font-bold shadow-[0px_1px_2px_rgba(17,24,39,0.05)] transition cursor-pointer">
+                                Tambah Order
+                            </button>
+                            <a :href="window.oqariBranchUrl('/admin/pos?recall=' + order.id + '&pay=1')"
+                               class="flex-1 py-2.5 px-3 rounded-[9px] bg-[#f9731f] hover:bg-[#df5826] border border-[#f9731f] text-white text-[12px] font-bold shadow-xs transition flex items-center justify-center gap-1.5">
+                                <span>Bayar di Kasir</span>
+                                <i class="fas fa-arrow-right text-[11px]"></i>
+                            </a>
+                        </div>
+                    </template>
+
+                    <!-- AWAITING STATIC QRIS CONFIRMATION -->
+                    <template x-if="!isOpenBillOrder(order) && isAwaitingPaymentOrder(order)">
+                        <div class="flex items-center gap-3">
+                            <button type="button" @click="viewOrderDetails(order)"
+                                    class="flex-1 py-2.5 px-3 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] text-[#111827] text-[12px] font-bold shadow-[0px_1px_2px_rgba(17,24,39,0.05)] transition cursor-pointer">
+                                Lihat Detail
+                            </button>
+                            <button type="button" x-show="canManagePayments" @click="acceptOrderPayment(order)"
+                                    class="flex-1 py-2.5 px-3 rounded-[9px] bg-[#f9731f] hover:bg-[#df5826] border border-[#f9731f] text-white text-[12px] font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <span>Konfirmasi</span>
+                                <i class="fas fa-arrow-right text-[11px]"></i>
+                            </button>
+                        </div>
+                    </template>
+
+                    <!-- ACTIVE ORDER FLOW: Pesanan Baru -> Sedang Diproses -> Siap Diambil -> Selesai -->
+                    <template x-if="!isOpenBillOrder(order) && !isAwaitingPaymentOrder(order) && !['completed', 'cancelled'].includes(getOrderSubStatus(order))">
+                        <div class="flex items-center gap-3">
+                            <button type="button" @click="viewOrderDetails(order)"
+                                    class="flex-1 py-2.5 px-3 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] text-[#111827] text-[12px] font-bold shadow-[0px_1px_2px_rgba(17,24,39,0.05)] transition cursor-pointer">
+                                Lihat Detail
+                            </button>
+
+                            <template x-if="getOrderSubStatus(order) === 'new'">
+                                <button type="button"
+                                        @click="updateBatchStatus(order.id, (getActiveBatches(order).find(b => b.status === 'new')?.batch_no || 1), 'cooking')"
+                                        class="flex-1 py-2.5 px-3 rounded-[9px] bg-[#f9731f] hover:bg-[#df5826] border border-[#f9731f] text-white text-[12px] font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <span>Konfirmasi</span>
+                                    <i class="fas fa-arrow-right text-[11px]"></i>
                                 </button>
                             </template>
 
-                            <template x-if="batch.status === 'cooking'">
-                                <button type="button" @click="updateBatchStatus(order.id, batch.batch_no, 'ready')"
-                                        class="w-full py-2 px-3 rounded-[8px] bg-white hover:bg-gray-50 border border-[#e4e4e7] text-[#18181b] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-1">
-                                    <span>Siap Disajikan</span>
-                                    <i class="fas fa-arrow-right text-[10px] text-[#71717a]"></i>
+                            <template x-if="getOrderSubStatus(order) === 'cooking'">
+                                <button type="button"
+                                        @click="updateBatchStatus(order.id, (getActiveBatches(order).find(b => b.status === 'cooking')?.batch_no || 1), 'ready')"
+                                        class="flex-1 py-2.5 px-3 rounded-[9px] bg-[#f9731f] hover:bg-[#df5826] border border-[#f9731f] text-white text-[12px] font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <span>Siap Diambil</span>
+                                    <i class="fas fa-arrow-right text-[11px]"></i>
                                 </button>
                             </template>
 
-                            <template x-if="batch.status === 'ready'">
-                                <button type="button" @click="updateBatchStatus(order.id, batch.batch_no, 'completed')"
-                                        class="w-full py-2 px-3 rounded-[8px] bg-white hover:bg-gray-50 border border-[#e4e4e7] text-[#18181b] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer mt-1">
-                                    <span>Selesaikan</span>
-                                    <i class="fas fa-arrow-right text-[10px] text-[#71717a]"></i>
+                            <template x-if="getOrderSubStatus(order) === 'ready'">
+                                <button type="button"
+                                        @click="updateBatchStatus(order.id, (getActiveBatches(order).find(b => b.status === 'ready')?.batch_no || 1), 'completed')"
+                                        class="flex-1 py-2.5 px-3 rounded-[9px] bg-[#f9731f] hover:bg-[#df5826] border border-[#f9731f] text-white text-[12px] font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <span>Selesai</span>
+                                    <i class="fas fa-arrow-right text-[11px]"></i>
                                 </button>
                             </template>
                         </div>
                     </template>
 
-                    <!-- COMPLETED BATCHES (Collapsible when active batches exist, or direct when all completed) -->
-                    <template x-if="getCompletedBatches(order).length > 0">
-                        <div class="space-y-2">
-                            <!-- Collapsible toggle button matching Figma 'Lihat N Order Selesai >' -->
-                            <div x-show="getActiveBatches(order).length > 0" class="text-center py-1">
-                                <button type="button" @click="toggleCompletedBatches(order.id)"
-                                        class="text-[12px] font-semibold text-[#df5826] hover:text-[#b84218] inline-flex items-center gap-1.5 cursor-pointer transition">
-                                    <span x-text="isCompletedBatchesExpanded(order.id) ? 'Sembunyikan Order Selesai' : 'Lihat ' + getCompletedBatches(order).length + ' Order Selesai'"></span>
-                                    <i class="fas" :class="isCompletedBatchesExpanded(order.id) ? 'fa-chevron-up text-[10px]' : 'fa-chevron-right text-[10px]'"></i>
-                                </button>
-                            </div>
-
-                            <!-- Completed batches cards -->
-                            <div x-show="getActiveBatches(order).length === 0 || isCompletedBatchesExpanded(order.id)" class="space-y-2.5">
-                                <template x-for="batch in getCompletedBatches(order)" :key="'batch-done-' + order.id + '-' + batch.batch_no">
-                                    <div class="bg-[#fafafa] border border-[#f4f4f5] rounded-[12px] p-3 flex flex-col gap-2.5 opacity-85 hover:opacity-100 transition">
-                                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#f0eee9]">
-                                            <span class="text-[12px] font-bold text-[#71717a]">
-                                                <span x-text="'#' + batch.batch_no + ' Order (' + batch.total_qty + ')'"></span>
-                                            </span>
-                                            <span class="px-2 py-0.5 rounded-[6px] bg-[#f4f4f5] border border-[#e4e4e7] text-[#71717a] text-[10.5px] font-bold">
-                                                Selesai
-                                            </span>
-                                        </div>
-                                        <div class="space-y-1.5 max-h-36 overflow-y-auto hide-scroll text-[11.5px] text-[#71717a]">
-                                            <template x-for="(item, idx) in batch.items" :key="'done-item-' + idx">
-                                                <div class="flex items-baseline justify-between gap-2">
-                                                    <div class="truncate">
-                                                        <span class="font-semibold text-[#52525b]" x-text="item.qty + '×'"></span>
-                                                        <span x-text="' ' + item.name"></span>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
+                    <!-- COMPLETED / CANCELLED -->
+                    <template x-if="['completed', 'cancelled'].includes(getOrderSubStatus(order))">
+                        <button type="button" @click="viewOrderDetails(order)"
+                                class="w-full py-2.5 px-3 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] text-[#111827] text-[12px] font-bold shadow-[0px_1px_2px_rgba(17,24,39,0.05)] transition cursor-pointer">
+                            Lihat Detail
+                        </button>
                     </template>
-                </div>
-                <!-- CARD FOOTER: Total Pembayaran & Action Buttons (Pinned to bottom with mt-auto) -->
-                <div class="mt-auto pt-3 border-t border-[#f0eee9] space-y-2.5">
-                    <!-- Total Row -->
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-1.5 text-[11.5px] text-[#71717a]">
-                            <img src="{{ asset('images/sparta/bill-check.svg') }}" alt="" class="w-4 h-4 opacity-70">
-                            <span>Total Pembayaran</span>
-                        </div>
-                        <span class="text-[15px] font-bold text-[#18181b] tracking-tight" x-text="formatRp(order.total)"></span>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div>
-                        <!-- OPEN BILL CARDS (HOLD / UNPAID): Two buttons matching Figma! -->
-                        <template x-if="isOpenBillOrder(order)">
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button"
-                                   @click="openEditOpenBillModal(order)"
-                                   class="py-2 px-2.5 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] hover:border-[#8b8e93] text-[#1e211f] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
-                                    <i class="fas fa-plus text-[10px] text-[#df5826]"></i>
-                                    <span>Tambah Order</span>
-                                </button>
-                                <a :href="window.oqariBranchUrl('/admin/pos?recall=' + order.id + '&pay=1')"
-                                   class="py-2 px-2.5 rounded-[9px] bg-gradient-to-b from-[#f06428] to-[#df5826] hover:opacity-95 text-white text-[11.5px] font-bold shadow-sm transition flex items-center justify-center gap-1.5 text-center">
-                                    <i class="fas fa-cash-register text-[10px]"></i>
-                                    <span>Bayar di Kasir</span>
-                                </a>
-                            </div>
-                        </template>
-
-                        <!-- REGULAR ACTIVE CARDS (Non-Open Bill) -->
-                        <template x-if="!['completed', 'cancelled'].includes(getOrderSubStatus(order)) && !isOpenBillOrder(order)">
-                            <div class="grid grid-cols-2 gap-2">
-                                <button type="button"
-                                   @click="openEditOpenBillModal(order)"
-                                   class="py-2 px-2.5 rounded-[9px] bg-white hover:bg-[#f8f9fa] border border-[#d8dce2] hover:border-[#8b8e93] text-[#1e211f] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
-                                    <i class="fas fa-plus text-[10px] text-[#df5826]"></i>
-                                    <span>Tambah Menu</span>
-                                </button>
-                                <button type="button" @click="viewOrderDetails(order)"
-                                        class="py-2 px-2.5 rounded-[9px] bg-[#f8f9fa] hover:bg-gray-100 border border-[#d8dce2] text-[#1e211f] text-[11.5px] font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
-                                    <span>Lihat Detail</span>
-                                </button>
-                            </div>
-                        </template>
-
-                        <!-- REGULAR COMPLETED OR CANCELLED CARDS -->
-                        <template x-if="['completed', 'cancelled'].includes(getOrderSubStatus(order))">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] text-[#8b8e93]">
-                                    <span x-text="formatOrderTime(order.time)"></span>
-                                </span>
-                                <button type="button" @click="viewOrderDetails(order)"
-                                        class="py-1.5 px-3 rounded-[8px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#53565a] text-[11px] font-semibold transition">
-                                    Lihat Struk
-                                </button>
-                            </div>
-                        </template>
-                    </div>
                 </div>
 
             </div>
