@@ -210,18 +210,19 @@ class InventoryService
             }
         }
 
-        $modifierIds = collect($item->modifiers ?? [])->pluck('id')->filter()->values();
+        $modifierIds = collect($item->modifiers ?? [])->pluck('id')->filter()->unique()->values();
         if ($modifierIds->isNotEmpty()) {
-            $modifiers = Modifier::where('shop_id', $order->shop_id)
-                ->whereIn('id', $modifierIds)
-                ->with('recipes')
-                ->get();
+            $modifiers = Modifier::whereIn('id', $modifierIds)
+                ->whereHas('group', fn ($query) => $query->where('shop_id', $order->shop_id))
+                ->with('ingredients')
+                ->get()
+                ->keyBy('id');
 
-            foreach ($modifiers as $modifier) {
-                foreach ($modifier->recipes as $recipe) {
-                    $used = round((float) $recipe->amount * $quantityVoided, 6);
+            foreach ($modifierIds as $modifierId) {
+                foreach ($modifiers->get($modifierId)?->ingredients ?? [] as $material) {
+                    $used = round((float) $material->pivot->amount * $quantityVoided, 6);
                     if ($used > 0) {
-                        $requirements[$recipe->raw_material_id] = ($requirements[$recipe->raw_material_id] ?? 0.0) + $used;
+                        $requirements[$material->id] = ($requirements[$material->id] ?? 0.0) + $used;
                     }
                 }
             }

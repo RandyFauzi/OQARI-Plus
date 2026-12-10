@@ -10,6 +10,8 @@ use App\Models\CashDrawerTransaction;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\InventoryLocation;
+use App\Models\Modifier;
+use App\Models\ModifierGroup;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -216,6 +218,18 @@ class OrderVoidTest extends TestCase
         ]);
         $order->forceFill(['branch_id' => $branch->id])->save();
 
+        $modifierGroup = ModifierGroup::create([
+            'shop_id' => $shop->id,
+            'name' => 'Topping',
+            'selection_type' => 'MULTIPLE',
+        ]);
+        $modifier = Modifier::create([
+            'modifier_group_id' => $modifierGroup->id,
+            'name' => 'Keju Saos',
+            'price' => 3000,
+        ]);
+        $modifier->ingredients()->attach($material->id, ['amount' => 1]);
+
         OrderItem::create([
             'order_id' => $order->id,
             'product_id' => $product->id,
@@ -223,6 +237,7 @@ class OrderVoidTest extends TestCase
             'quantity' => 1,
             'unit_price' => 21000,
             'subtotal' => 21000,
+            'modifiers' => [['id' => $modifier->id, 'name' => 'Keju Saos']],
             'status' => 'completed',
             'stock_posted_at' => now(),
         ]);
