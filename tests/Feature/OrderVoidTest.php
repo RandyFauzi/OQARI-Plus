@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Events\OrderItemVoided;
 use App\Events\OrderVoided;
 use App\Models\ActivityLog;
+use App\Models\Branch;
 use App\Models\CashDrawerTransaction;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
@@ -173,6 +174,79 @@ class OrderVoidTest extends TestCase
                 'reason_code' => 'CUSTOMER_CANCEL',
             ])
             ->assertNotFound();
+    }
+
+    public function test_branch_scoped_completed_qris_order_can_be_voided_via_branch_route(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $shop->forceFill(['branches_enabled' => true])->save();
+        $branch = Branch::create([
+            'shop_id' => $shop->id,
+            'name' => 'Outlet Demo',
+            'slug' => 'outlet-demo',
+            'is_primary' => true,
+            'is_active' => true,
+        ]);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $product = Product::factory()->create(['shop_id' => $shop->id, 'price' => 21000]);
+        $material = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'Patty Ayam',
+            'unit' => 'pcs',
+            'current_stock' => 50,
+            'min_stock' => 5,
+            'cost_per_unit' => 5000,
+        ]);
+        ProductRecipe::create([
+            'product_id' => $product->id,
+            'raw_material_id' => $material->id,
+            'amount' => 1,
+        ]);
+
+        $order = Order::create([
+            'shop_id' => $shop->id,
+            'order_number' => 'ORD-BR001',
+            'order_status' => 'COMPLETED',
+            'payment_status' => 'PAID',
+            'payment_method' => 'QRIS',
+            'subtotal' => 21000,
+            'grand_total' => 21000,
+            'paid_at' => now(),
+            'user_id' => $owner->id,
+        ]);
+        $order->forceFill(['branch_id' => $branch->id])->save();
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 1,
+            'unit_price' => 21000,
+            'subtotal' => 21000,
+            'status' => 'completed',
+            'stock_posted_at' => now(),
+        ]);
+
+        Payment::create([
+            'order_id' => $order->id,
+            'shop_id' => $shop->id,
+            'payment_method' => 'QRIS',
+            'amount' => 21000,
+            'reference_number' => 'QRIS-001',
+            'paid_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson(route('branch.admin.orders.void', ['operatingBranch' => 'outlet-demo', 'order' => $order->id]), [
+                'reason_code' => 'CUSTOMER_CANCEL',
+                'reason_note' => 'Kada jadi ae',
+                'stock_disposition' => 'restock',
+                'supervisor_pin' => null,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('order.order_status', 'VOIDED');
     }
 
     /**
