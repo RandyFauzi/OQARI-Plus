@@ -65,6 +65,13 @@ class OrderVoidTest extends TestCase
         $this->assertTrue(ActivityLog::where('shop_id', $shop->id)->where('action', 'order.voided')->exists());
         Event::assertDispatched(OrderVoided::class);
 
+        // Cash register closing page displays Void & Refund summary for the active shift
+        $this->actingAs($manager)
+            ->get(route('admin.register.index'))
+            ->assertOk()
+            ->assertSee('Ringkasan Void &amp; Refund', false)
+            ->assertSee($response->json('void_transaction.void_number'));
+
         // Idempotency retry returns same VoidTransaction without duplicating stock/cash
         $retry = $this->actingAs($manager)
             ->withHeader('Idempotency-Key', 'void-full-001')

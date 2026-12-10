@@ -13,6 +13,7 @@ use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\VoidTransaction;
 use App\Services\BranchContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -208,7 +209,33 @@ class CashRegisterController extends Controller
                 ->get(['id', 'customer_name', 'payment_method', 'order_channel', 'fulfillment_type', 'grand_total', 'paid_at', 'created_at'])
             : collect();
 
-        return view('Admin.Register.index', compact('activeSession', 'openSessions', 'breakdown', 'sessions', 'filters', 'shop', 'statusCounts', 'shiftOrders'));
+        $shiftVoids = ($activeSession && Schema::hasTable('void_transactions'))
+            ? VoidTransaction::where('shop_id', $user->shop_id)
+                ->where('cash_register_session_id', $activeSession->id)
+                ->with(['order:id,order_number', 'requester:id,name', 'approver:id,name', 'reason:id,label'])
+                ->latest('id')
+                ->get()
+            : collect();
+
+        $voidSummary = [
+            'count' => $shiftVoids->count(),
+            'total_void_amount' => round((float) $shiftVoids->sum('total_void_amount'), 2),
+            'cash_refund_amount' => round((float) $shiftVoids->sum('cash_refund_amount'), 2),
+            'non_cash_refund_amount' => round((float) $shiftVoids->sum('non_cash_refund_amount'), 2),
+        ];
+
+        return view('Admin.Register.index', compact(
+            'activeSession',
+            'openSessions',
+            'breakdown',
+            'sessions',
+            'filters',
+            'shop',
+            'statusCounts',
+            'shiftOrders',
+            'shiftVoids',
+            'voidSummary',
+        ));
     }
 
     public function closeShift(CloseRegisterRequest $request, CloseRegister $closeRegister): JsonResponse|RedirectResponse

@@ -208,6 +208,63 @@
                                             </span>
                                         </button>
                                     </div>
+
+                                    @if(($voidSummary['count'] ?? 0) > 0)
+                                        <div class="mt-3 rounded-xl border border-rose-200 bg-rose-50/60 p-3.5 text-xs" x-data="{ showVoidList: false }">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div>
+                                                    <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700 block">
+                                                        Ringkasan Void &amp; Refund ({{ $voidSummary['count'] }} transaksi)
+                                                    </span>
+                                                    <span class="text-[11px] text-[#53565a]">
+                                                        Refund tunai otomatis mengurangi uang seharusnya di laci.
+                                                    </span>
+                                                </div>
+                                                <button type="button" @click="showVoidList = !showVoidList"
+                                                        class="cursor-pointer rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 shrink-0">
+                                                    <span x-text="showVoidList ? 'Tutup Detail' : 'Lihat Detail'">Lihat Detail</span>
+                                                </button>
+                                            </div>
+
+                                            <div class="mt-2.5 grid grid-cols-3 gap-2">
+                                                <div class="rounded-lg bg-white/90 border border-rose-100 px-2.5 py-2">
+                                                    <span class="text-[10.5px] text-[#71717a] block">Total Void</span>
+                                                    <span class="text-[12.5px] font-bold text-[#18181b]">Rp {{ number_format($voidSummary['total_void_amount'], 0, ',', '.') }}</span>
+                                                </div>
+                                                <div class="rounded-lg bg-white/90 border border-rose-100 px-2.5 py-2">
+                                                    <span class="text-[10.5px] text-[#71717a] block">Refund Tunai</span>
+                                                    <span class="text-[12.5px] font-bold text-rose-700">- Rp {{ number_format($voidSummary['cash_refund_amount'], 0, ',', '.') }}</span>
+                                                </div>
+                                                <div class="rounded-lg bg-white/90 border border-rose-100 px-2.5 py-2">
+                                                    <span class="text-[10.5px] text-[#71717a] block">Refund Non-Tunai</span>
+                                                    <span class="text-[12.5px] font-bold text-[#18181b]">Rp {{ number_format($voidSummary['non_cash_refund_amount'], 0, ',', '.') }}</span>
+                                                </div>
+                                            </div>
+
+                                            <div x-show="showVoidList" x-cloak class="mt-2.5 space-y-1.5 border-t border-rose-200/70 pt-2.5">
+                                                @foreach($shiftVoids as $v)
+                                                    <div class="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 border border-rose-100 text-[11px]">
+                                                        <div class="min-w-0">
+                                                            <span class="font-bold text-[#18181b]">{{ $v->void_number }}</span>
+                                                            <span class="text-[#71717a]">· #{{ $v->order_id }} · {{ $v->reason?->label ?? $v->reason_code }}</span>
+                                                            <div class="text-[10px] text-[#71717a]">
+                                                                Oleh: {{ $v->requester?->name ?? '-' }}
+                                                                @if($v->approver && $v->approver->id !== $v->requested_by)
+                                                                    · Disetujui: {{ $v->approver->name }}
+                                                                @endif
+                                                            </div>
+                                                        </div>
+                                                        <div class="text-right shrink-0">
+                                                            <span class="font-bold text-rose-700 block">Rp {{ number_format($v->total_void_amount, 0, ',', '.') }}</span>
+                                                            @if($v->cash_refund_amount > 0)
+                                                                <span class="text-[10px] text-rose-600">Tunai: -Rp {{ number_format($v->cash_refund_amount, 0, ',', '.') }}</span>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
 
                                 {{-- Collapsible Accordion: Rincian Perhitungan (Figma 220:2216) --}}
