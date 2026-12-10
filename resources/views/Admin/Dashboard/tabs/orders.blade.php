@@ -56,6 +56,18 @@
                   :class="activeOrderFilter === 'paid' ? 'bg-[#df5826] text-white' : 'bg-[#e4e4e7] text-[#71717a]'"
                   x-text="orders.filter(o => isPaidOrder(o)).length">0</span>
         </button>
+
+        <!-- Tab: Void -->
+        <button type="button" @click="setPrimaryOrderFilter('void')"
+            :class="activeOrderFilter === 'void'
+                ? 'bg-red-50 text-red-700 font-bold border-b-2 border-red-600'
+                : 'text-[#71717a] hover:text-[#18181b] font-medium border-b-2 border-transparent'"
+            class="px-4 py-2.5 text-[13px] inline-flex items-center gap-2 transition whitespace-nowrap cursor-pointer rounded-t-[10px]">
+            <span>Void</span>
+            <span class="px-2 py-0.5 rounded-[6px] text-[11px] font-bold"
+                  :class="activeOrderFilter === 'void' ? 'bg-red-600 text-white' : 'bg-red-100 text-red-700'"
+                  x-text="orders.filter(o => isVoidOrder(o)).length">0</span>
+        </button>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════ -->
@@ -124,10 +136,74 @@
             <!-- Search & Tipe Pesanan Filter on Far Right (Figma Frame 1597884473) -->
             <div class="flex items-center gap-2.5 shrink-0">
                 <!-- Search Input -->
-                <div class="w-full sm:w-64 bg-white border border-[#e4e4e7] rounded-[9px] px-3 py-1.5 flex items-center gap-2 focus-within:border-[#df5826] transition">
+                <div class="w-full sm:w-56 bg-white border border-[#e4e4e7] rounded-[9px] px-3 py-1.5 flex items-center gap-2 focus-within:border-[#df5826] transition">
                     <i class="fas fa-search text-xs text-[#71717a]"></i>
                     <input type="search" x-model="searchQuery" aria-label="Cari pesanan" placeholder="Cari pelanggan, meja, atau kode..."
                         class="w-full bg-transparent border-none outline-none text-[12px] text-[#1e211f] placeholder-[#8b8e93] p-0 focus:ring-0">
+                </div>
+
+                <!-- Filter Tanggal Custom Dropdown -->
+                <div class="relative shrink-0"
+                     x-data="{
+                         openDropdown: false,
+                         options: [
+                             { value: 'all', label: 'Semua Waktu', icon: 'fa-calendar' },
+                             { value: 'today', label: 'Hari Ini', icon: 'fa-calendar-day' },
+                             { value: 'yesterday', label: 'Kemarin', icon: 'fa-clock-rotate-left' },
+                             { value: '7days', label: '7 Hari Terakhir', icon: 'fa-calendar-week' },
+                             { value: 'this_month', label: 'Bulan Ini', icon: 'fa-calendar-alt' }
+                         ],
+                         get currentLabel() {
+                             const found = this.options.find(o => o.value === orderDateFilter);
+                             return found ? found.label : 'Semua Waktu';
+                         },
+                         get currentIcon() {
+                             const found = this.options.find(o => o.value === orderDateFilter);
+                             return found ? found.icon : 'fa-calendar';
+                         },
+                         selectOption(val) {
+                             orderDateFilter = val;
+                             this.openDropdown = false;
+                         }
+                     }"
+                     @click.away="openDropdown = false"
+                     @keydown.escape.window="openDropdown = false">
+                    <button type="button"
+                            @click="openDropdown = !openDropdown"
+                            class="h-[34px] pl-3 pr-2.5 bg-white border rounded-[9px] text-[12px] font-medium flex items-center gap-2 cursor-pointer transition-all outline-none"
+                            :class="openDropdown
+                                ? 'border-[#df5826] ring-2 ring-[#df5826]/15 shadow-xs text-[#18181b]'
+                                : (orderDateFilter !== 'all'
+                                    ? 'border-[#df5826]/50 bg-[#fffbf9] text-[#df5826] font-semibold hover:border-[#df5826]'
+                                    : 'border-[#e4e4e7] hover:border-[#a1a1aa] hover:bg-[#fafbfc] text-[#18181b]')">
+                        <i :class="'fas ' + currentIcon + ' text-xs ' + (orderDateFilter !== 'all' || openDropdown ? 'text-[#df5826]' : 'text-[#71717a]')"></i>
+                        <span class="truncate" x-text="currentLabel"></span>
+                        <i class="fas fa-chevron-down text-[9px] transition-transform duration-200 ml-0.5"
+                           :class="openDropdown ? 'rotate-180 text-[#df5826]' : 'text-[#71717a]'"></i>
+                    </button>
+
+                    <div x-show="openDropdown"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         x-cloak
+                         class="absolute right-0 top-full mt-1.5 z-50 bg-white border border-[#e5e7eb] rounded-[14px] shadow-[0_16px_36px_rgba(15,23,42,0.14)] p-1.5 min-w-[175px]">
+                        <template x-for="opt in options" :key="opt.value">
+                            <button type="button"
+                                    @click="selectOption(opt.value)"
+                                    class="w-full px-2.5 py-2 rounded-[9px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition text-left"
+                                    :class="orderDateFilter === opt.value ? 'bg-[#fff6f0] text-[#df5826] font-bold' : 'text-[#18181b] hover:bg-[#f4f4f5]'">
+                                <span class="flex items-center gap-2">
+                                    <i :class="'fas ' + opt.icon + ' text-[11px] w-3.5 text-center'"></i>
+                                    <span x-text="opt.label"></span>
+                                </span>
+                                <i x-show="orderDateFilter === opt.value" class="fas fa-check text-[10px]"></i>
+                            </button>
+                        </template>
+                    </div>
                 </div>
 
                 <!-- Filter Metode Pembayaran Custom Dropdown -->
@@ -334,16 +410,21 @@
                               'bg-[#fff0f4] border-[#f98eae] text-[#b91f50]': getOrderSubStatus(order) === 'new',
                               'bg-[#f3e8ff] border-[#d8b4fe] text-[#7e22ce]': getOrderSubStatus(order) === 'cooking',
                               'bg-[#dcfce7] border-[#86efac] text-[#15803d]': getOrderSubStatus(order) === 'ready',
-                              'bg-[#f1f3f5] border-[#d8dce2] text-[#53565a]': getOrderSubStatus(order) === 'completed',
-                              'bg-red-50 border-red-200 text-red-700': getOrderSubStatus(order) === 'cancelled'
+                              'bg-[#f1f3f5] border-[#d8dce2] text-[#53565a]': getOrderSubStatus(order) === 'completed' && order.order_status !== 'PARTIALLY_VOIDED',
+                              'bg-amber-50 border-amber-200 text-amber-800': order.order_status === 'PARTIALLY_VOIDED',
+                              'bg-red-50 border-red-200 text-red-700': getOrderSubStatus(order) === 'cancelled' || order.order_status === 'VOIDED'
                           }"
-                          x-text="{
-                              new: 'Pesanan Baru',
-                              cooking: 'Sedang Diproses',
-                              ready: 'Siap Diambil',
-                              completed: 'Selesai',
-                              cancelled: 'Dibatalkan'
-                          }[getOrderSubStatus(order)] || 'Pesanan Baru'"></span>
+                          x-text="order.order_status === 'VOIDED'
+                              ? 'Void'
+                              : (order.order_status === 'PARTIALLY_VOIDED'
+                                  ? 'Sebagian Void'
+                                  : ({
+                                      new: 'Pesanan Baru',
+                                      cooking: 'Sedang Diproses',
+                                      ready: 'Siap Diambil',
+                                      completed: 'Selesai',
+                                      cancelled: 'Dibatalkan'
+                                  }[getOrderSubStatus(order)] || 'Pesanan Baru'))"></span>
                 </div>
 
                 <!-- MIDDLE BODY: Payment Status + Items + Total Harga -->

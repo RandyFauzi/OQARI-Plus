@@ -132,6 +132,7 @@ const getCsrfToken = () =>
                 subOrderStatusFilter: 'all',
                 orderFulfillmentFilter: 'all',
                 orderPaymentFilter: 'all',
+                orderDateFilter: 'all',
                 orderChannelMeta,
                 searchQuery: '',
                 newMenu: { id: null, name: '', price: '', desc: '', categoryId: '', imagePreview: null, cogs: 0, recipes: [] },
@@ -1600,9 +1601,44 @@ const getCsrfToken = () =>
                     if (o.is_open_bill) return true;
                     return (o.payment_status === 'UNPAID' && !['Completed', 'COMPLETED', 'Dibatalkan', 'CANCELLED'].includes(o.status || o.order_status));
                 },
+                isVoidOrder(o) {
+                    if (!o) return false;
+                    const s = String(o.order_status || o.status || '').toUpperCase();
+                    return ['VOIDED', 'PARTIALLY_VOIDED'].includes(s);
+                },
                 isPaidOrder(o) {
                     if (!o) return false;
+                    const s = String(o.order_status || o.status || '').toUpperCase();
+                    if (['VOIDED', 'CANCELLED', 'DIBATALKAN'].includes(s)) return false;
                     return !this.isOpenBillOrder(o) && !this.isAwaitingPaymentOrder(o);
+                },
+                matchesOrderDateFilter(o) {
+                    const f = this.orderDateFilter || 'all';
+                    if (f === 'all') return true;
+                    const raw = o?.created_at || o?.paid_at;
+                    if (!raw) return false;
+                    const dt = new Date(raw);
+                    if (Number.isNaN(dt.getTime())) return false;
+                    const now = new Date();
+                    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    if (f === 'today') {
+                        return dt >= startOfToday;
+                    }
+                    if (f === 'yesterday') {
+                        const startOfYesterday = new Date(startOfToday);
+                        startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+                        return dt >= startOfYesterday && dt < startOfToday;
+                    }
+                    if (f === '7days') {
+                        const sevenDaysAgo = new Date(startOfToday);
+                        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+                        return dt >= sevenDaysAgo;
+                    }
+                    if (f === 'this_month') {
+                        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                        return dt >= startOfMonth;
+                    }
+                    return true;
                 },
                 canManagePayments: Boolean(window.INITIAL_DATA.canManagePayments),
                 acceptOrderPayment(order) {
@@ -1809,10 +1845,18 @@ const getCsrfToken = () =>
                     if (this.activeOrderFilter === 'paid' || this.activeOrderFilter === 'completed') {
                         return this.orders.filter(o => this.isPaidOrder(o));
                     }
+                    if (this.activeOrderFilter === 'void') {
+                        return this.orders.filter(o => this.isVoidOrder(o));
+                    }
                     return this.orders;
                 },
                 get filteredOrders() {
                     let filtered = this.ordersByPrimaryTab;
+
+                    // 1b. Date Filter: 'all', 'today', 'yesterday', '7days', 'this_month'
+                    if (this.orderDateFilter && this.orderDateFilter !== 'all') {
+                        filtered = filtered.filter(o => this.matchesOrderDateFilter(o));
+                    }
 
                     // 2. Secondary Sub-Status Filter: 'all', 'new', 'cooking', 'ready', 'completed'
                     if (this.subOrderStatusFilter && this.subOrderStatusFilter !== 'all') {

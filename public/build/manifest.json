@@ -4,7 +4,7 @@
     "name": "order-channels"
   },
   "resources/css/app.css": {
-    "file": "assets/app-C07vX53i.css",
+    "file": "assets/app-DGdVLCIz.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/js/admin/dashboard-app.js": {
-    "file": "assets/dashboard-app-BJgwZ2br.js",
+    "file": "assets/dashboard-app-2glwEASI.js",
     "name": "dashboard-app",
     "src": "resources/js/admin/dashboard-app.js",
     "isEntry": true,
@@ -37,7 +37,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BHRtnTSP.js",
+    "file": "assets/app-DfmmF3uw.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

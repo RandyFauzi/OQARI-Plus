@@ -291,7 +291,7 @@ class VoidTransactionService
                     'shop_id' => $shopId,
                     'user_id' => $actor->id,
                     'cash_register_session_id' => $openSession->id,
-                    'type' => 'OUT',
+                    'type' => 'VOID_REFUND',
                     'amount' => $cashRefund,
                     'description' => "Refund Void {$voidNumber} (Pesanan #{$order->id})",
                 ]);

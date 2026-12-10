@@ -55,11 +55,11 @@ class OrderVoidTest extends TestCase
 
         // Stock restored back from 60 to 100
         $this->assertEquals(100.0, (float) $material->fresh()->current_stock);
-        $this->assertTrue(StockMutation::where('shop_id', $shop->id)->where('type', 'void_restock')->exists());
+        $this->assertTrue(StockMutation::where('shop_id', $shop->id)->where('type', 'in')->where('reference_type', 'VoidTransaction')->exists());
 
         // Cash drawer adjusted
         $this->assertEquals(0.0, (float) $session->expected_cash);
-        $this->assertTrue(CashDrawerTransaction::where('cash_register_session_id', $session->id)->where('type', 'OUT')->exists());
+        $this->assertTrue(CashDrawerTransaction::where('cash_register_session_id', $session->id)->where('type', 'VOID_REFUND')->exists());
 
         // Audit log recorded
         $this->assertTrue(ActivityLog::where('shop_id', $shop->id)->where('action', 'order.voided')->exists());
@@ -119,9 +119,9 @@ class OrderVoidTest extends TestCase
         $this->assertEquals(1.0, (float) $item1->voided_quantity);
         $this->assertEquals(1.0, $item1->remainingQuantity());
 
-        // Waste keeps stock deducted (60) and creates append-only void_waste mutation
+        // Waste keeps stock deducted (60) and creates append-only waste mutation
         $this->assertEquals(60.0, (float) $material->fresh()->current_stock);
-        $this->assertTrue(StockMutation::where('shop_id', $shop->id)->where('type', 'void_waste')->exists());
+        $this->assertTrue(StockMutation::where('shop_id', $shop->id)->where('type', 'waste')->where('reference_type', 'VoidTransaction')->exists());
         Event::assertDispatched(OrderItemVoided::class);
     }
 

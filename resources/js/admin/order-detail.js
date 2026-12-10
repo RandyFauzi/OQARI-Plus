@@ -118,7 +118,8 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             const response = await window.oqariFetch(path, options);
             const result = await response.json().catch(() => null);
             if (!response.ok || response.redirected || !result) {
-                throw new Error(result?.message || 'Detail pesanan belum bisa dimuat. Coba lagi.');
+                const firstFieldError = result?.errors ? Object.values(result.errors).flat()[0] : null;
+                throw new Error(firstFieldError || result?.message || 'Permintaan gagal diproses. Coba lagi.');
             }
             return result;
         },
