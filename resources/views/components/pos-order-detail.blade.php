@@ -116,12 +116,14 @@
                             <button type="button" @click="closeVoidPanel()" :disabled="pending" class="cursor-pointer text-xs font-semibold text-red-700 hover:underline">Batal</button>
                         </div>
 
-                        <div x-show="voidPanel.mode === 'item'" class="grid gap-1">
-                            <label class="text-xs font-semibold text-[#111827]">Jumlah di-void</label>
-                            <input type="number" step="0.001" min="0.001" :max="remainingItemQty(voidPanel.targetItem)"
-                                   x-model="voidPanel.quantity" required
-                                   class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
-                        </div>
+                        <template x-if="voidPanel.mode === 'item'">
+                            <div class="grid gap-1">
+                                <label class="text-xs font-semibold text-[#111827]">Jumlah di-void</label>
+                                <input type="number" step="0.001" min="0.001" :max="remainingItemQty(voidPanel.targetItem)"
+                                       x-model="voidPanel.quantity" required
+                                       class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                            </div>
+                        </template>
 
                         <div class="grid gap-1">
                             <label class="text-xs font-semibold text-[#111827]">Alasan Void</label>
@@ -158,13 +160,17 @@
                             </div>
                         </div>
 
-                        <div x-show="needsSupervisorPin" class="grid gap-1">
-                            <label class="text-xs font-semibold text-[#111827]">PIN Supervisor <span class="text-red-600">*</span></label>
-                            <input type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off"
-                                   x-model="voidPanel.supervisorPin" :required="needsSupervisorPin"
-                                   placeholder="Masukkan PIN Manager / Admin"
-                                   class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
-                        </div>
+                        <template x-if="needsSupervisorPin">
+                            <div class="grid gap-1">
+                                <label class="text-xs font-semibold text-[#111827]">PIN Supervisor <span class="text-red-600">*</span></label>
+                                <input type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off"
+                                       x-model="voidPanel.supervisorPin" required
+                                       placeholder="Masukkan PIN Manager / Admin"
+                                       class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                            </div>
+                        </template>
+
+                        <p x-show="error" role="alert" class="rounded-lg bg-red-100 px-3 py-2 text-xs font-semibold text-red-800" x-text="error"></p>
 
                         <button type="submit" :disabled="pending"
                                 class="w-full cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-50">

@@ -1655,14 +1655,14 @@ const getCsrfToken = () =>
                         if (statuses.includes('new')) return 'new';
                         if (statuses.includes('cooking')) return 'cooking';
                         if (statuses.includes('ready')) return 'ready';
-                        if (statuses.every(s => s === 'cancelled')) return 'cancelled';
+                        if (statuses.every(s => s === 'cancelled' || s === 'voided')) return 'cancelled';
                         if (statuses.every(s => s === 'completed')) return 'completed';
                     }
                     const s = o.status || o.order_status || '';
                     if (['Completed', 'COMPLETED'].includes(s)) return 'completed';
                     if (['Ready', 'READY'].includes(s)) return 'ready';
                     if (['In Progress', 'PREPARING', 'MEMASAK'].includes(s)) return 'cooking';
-                    if (['Dibatalkan', 'CANCELLED'].includes(s)) return 'cancelled';
+                    if (['Dibatalkan', 'CANCELLED', 'VOIDED'].includes(s)) return 'cancelled';
                     return 'new';
                 },
                 getOrderBatches(order) {
