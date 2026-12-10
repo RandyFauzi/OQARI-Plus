@@ -14,6 +14,8 @@ class Payment extends Model
         'shop_id',
         'payment_method',
         'amount',
+        'refunded_amount',
+        'refund_status',
         'reference_number',
 
         'cancelled_at',
@@ -22,6 +24,7 @@ class Payment extends Model
 
     protected $casts = [
         'paid_at' => 'datetime',
+        'refunded_amount' => 'decimal:2',
     ];
 
     public function order()

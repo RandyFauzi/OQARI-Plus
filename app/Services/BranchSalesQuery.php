@@ -15,7 +15,7 @@ class BranchSalesQuery
         return Order::withoutGlobalScope('branch')->where('shop_id', $shopId)
             ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
             ->where('payment_status', 'PAID')
-            ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled']);
+            ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled', 'VOIDED']);
     }
 
     public function topProducts(Builder $orders, int $limit): Collection

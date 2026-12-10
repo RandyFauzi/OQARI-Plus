@@ -17,7 +17,7 @@ class ReportingService
         // 1. Get aggregated stats for today and yesterday in a single query
         $stats = Order::where('shop_id', $shopId)
             ->whereBetween('created_at', [$yesterday->copy()->startOfDay(), $today->copy()->endOfDay()])
-            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
             ->select(
                 DB::raw('DATE(created_at) as date'),
                 DB::raw('COUNT(id) as total_orders'),
@@ -76,7 +76,7 @@ class ReportingService
 
         // Busy Hours (All non-cancelled orders today by hour, 09:00 - 20:00)
         $hourlyAllData = Order::where('shop_id', $shopId)
-            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
             ->whereDate('created_at', $today)
             ->select(
                 DB::raw($hourExpression.' as hour'),
@@ -188,7 +188,7 @@ class ReportingService
         // 4. Customer Retention (Today & Monthly Comparison)
         $todayCustomers = Order::query()->toBase()
             ->where('shop_id', $shopId)
-            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
             ->whereDate('created_at', $today)
             ->select(DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"))
             ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IS NOT NULL")
@@ -201,7 +201,7 @@ class ReportingService
             $placeholders = implode(',', array_fill(0, count($todayCustomers), '?'));
             $todayLifetimeCounts = Order::query()->toBase()
                 ->where('shop_id', $shopId)
-                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
                 ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IN ($placeholders)", $todayCustomers)
                 ->select(
                     DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"),
@@ -220,7 +220,7 @@ class ReportingService
 
         $monthlyCustomerIds = Order::query()->toBase()
             ->where('shop_id', $shopId)
-            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->select(DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"))
             ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IS NOT NULL")
@@ -235,7 +235,7 @@ class ReportingService
             $placeholders = implode(',', array_fill(0, count($monthlyCustomerIds), '?'));
             $monthlyLifetimeCounts = Order::query()->toBase()
                 ->where('shop_id', $shopId)
-                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
                 ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IN ($placeholders)", $monthlyCustomerIds)
                 ->select(
                     DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"),
@@ -250,7 +250,7 @@ class ReportingService
 
         $anonymousMonthlyOrders = Order::query()->toBase()
             ->where('shop_id', $shopId)
-            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled'])
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IS NULL")
             ->count();

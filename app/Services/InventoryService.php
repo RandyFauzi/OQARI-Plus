@@ -7,6 +7,7 @@ use App\Models\InventoryBalance;
 use App\Models\InventoryLocation;
 use App\Models\Modifier;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\StockMutation;
@@ -175,6 +176,99 @@ class InventoryService
                 ->whereKey($mutation->inventory_location_id)->firstOrFail();
             $this->move($material, $location, -(float) $mutation->amount, 'in', 'OrderCancellation', $order->id,
                 "Pembatalan pesanan #{$order->id}", $userId, $mutation->unit_cost);
+        }
+    }
+
+    /**
+     * Record stock restock or waste for a voided order item inside the caller's DB transaction.
+     */
+    public function reverseStockForVoidItem(
+        Order $order,
+        OrderItem $item,
+        float $quantityVoided,
+        string $disposition,
+        int $voidTransactionId,
+        int $userId,
+    ): void {
+        if ($disposition === 'none' || $quantityVoided <= 0 || ! $item->product_id) {
+            return;
+        }
+
+        $product = Product::where('shop_id', $order->shop_id)
+            ->with('recipes')
+            ->find($item->product_id);
+
+        if (! $product) {
+            return;
+        }
+
+        $requirements = [];
+        foreach ($product->recipes as $recipe) {
+            $used = round((float) $recipe->amount * $quantityVoided, 6);
+            if ($used > 0) {
+                $requirements[$recipe->raw_material_id] = ($requirements[$recipe->raw_material_id] ?? 0.0) + $used;
+            }
+        }
+
+        $modifierIds = collect($item->modifiers ?? [])->pluck('id')->filter()->values();
+        if ($modifierIds->isNotEmpty()) {
+            $modifiers = Modifier::where('shop_id', $order->shop_id)
+                ->whereIn('id', $modifierIds)
+                ->with('recipes')
+                ->get();
+
+            foreach ($modifiers as $modifier) {
+                foreach ($modifier->recipes as $recipe) {
+                    $used = round((float) $recipe->amount * $quantityVoided, 6);
+                    if ($used > 0) {
+                        $requirements[$recipe->raw_material_id] = ($requirements[$recipe->raw_material_id] ?? 0.0) + $used;
+                    }
+                }
+            }
+        }
+
+        if ($requirements === []) {
+            return;
+        }
+
+        ksort($requirements);
+        $location = $this->location($order->shop_id, InventoryLocation::Outlet, $order->branch_id);
+
+        foreach ($requirements as $materialId => $used) {
+            $material = RawMaterial::withTrashed()
+                ->where('shop_id', $order->shop_id)
+                ->whereKey($materialId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $material) {
+                continue;
+            }
+
+            if ($disposition === 'restock') {
+                $this->move(
+                    $material,
+                    $location,
+                    $used,
+                    'void_restock',
+                    'VoidTransaction',
+                    $voidTransactionId,
+                    "Void Restock Pesanan #{$order->id} ({$item->product_name})",
+                    $userId,
+                );
+            } elseif ($disposition === 'waste') {
+                // Raw material was already deducted on order submission; record append-only waste audit mutation without double-deducting.
+                $this->move(
+                    $material,
+                    $location,
+                    0,
+                    'void_waste',
+                    'VoidTransaction',
+                    $voidTransactionId,
+                    "Void Waste ({$used} {$material->unit}) Pesanan #{$order->id} ({$item->product_name})",
+                    $userId,
+                );
+            }
         }
     }
 

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
@@ -151,6 +152,23 @@ class User extends Authenticatable implements OAuthenticatable
     public function crewShifts(): HasMany
     {
         return $this->hasMany(CrewShift::class);
+    }
+
+    protected $hidden = ['password', 'remember_token', 'supervisor_pin_hash'];
+
+    public function setSupervisorPin(string $pin): void
+    {
+        $this->supervisor_pin_hash = Hash::make($pin);
+        $this->save();
+    }
+
+    public function verifySupervisorPin(string $pin): bool
+    {
+        if (! is_string($this->supervisor_pin_hash) || $this->supervisor_pin_hash === '') {
+            return false;
+        }
+
+        return Hash::check($pin, $this->supervisor_pin_hash);
     }
 
     public function shop()

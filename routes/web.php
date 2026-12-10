@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\McpConnectionController;
 use App\Http\Controllers\Admin\MenuCatalogController;
 use App\Http\Controllers\Admin\ModifierController;
 use App\Http\Controllers\Admin\OnboardingController;
+use App\Http\Controllers\Admin\OrderVoidController;
 use App\Http\Controllers\Admin\OutletAccessController;
 use App\Http\Controllers\Admin\OwnerDashboardController;
 use App\Http\Controllers\Admin\OwnerSalesImportController;
@@ -227,6 +228,9 @@ $operatingRoutes = function (): void {
     Route::post('/admin/api/orders/{order}/batch-status', [LiveOrderManagementController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::get('/admin/api/orders/sample/test-print', [LiveOrderManagementController::class, 'testPrint'])->middleware(['can:manage-settings']);
     Route::get('/admin/api/orders/{order}/print', [LiveOrderManagementController::class, 'printOrder'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::get('/admin/api/void-reasons', [OrderVoidController::class, 'reasons'])->middleware(['can:view-orders', 'schema:pos'])->name('admin.void.reasons');
+    Route::post('/admin/api/orders/{order}/void', [OrderVoidController::class, 'voidOrder'])->whereNumber('order')->middleware(['can:view-orders', 'schema:pos'])->name('admin.orders.void');
+    Route::post('/admin/api/order-items/{item}/void', [OrderVoidController::class, 'voidItem'])->whereNumber('item')->middleware(['can:view-orders', 'schema:pos'])->name('admin.order-items.void');
 
     // Cash Register / Shift Session
     Route::get('/admin/cash-reconciliation', [CashRegisterController::class, 'index'])->middleware(['can:manage-register', 'schema:register'])->name('admin.register.index');

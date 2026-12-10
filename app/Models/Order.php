@@ -62,6 +62,11 @@ class Order extends Model
         'local_receipt_no',
 
         'total_cogs',
+        'voided_amount',
+        'refund_due_amount',
+        'voided_at',
+        'voided_by',
+        'void_approved_by',
         'cancelled_at',
         'cancelled_by',
         'cancellation_reason', ];
@@ -72,13 +77,26 @@ class Order extends Model
         'paid_at' => 'datetime',
         'offline_created_at' => 'datetime',
         'synced_at' => 'datetime',
+        'voided_at' => 'datetime',
+        'voided_amount' => 'decimal:2',
+        'refund_due_amount' => 'decimal:2',
     ];
+
+    public function isVoided(): bool
+    {
+        return strtoupper((string) $this->order_status) === 'VOIDED';
+    }
+
+    public function isPartiallyVoided(): bool
+    {
+        return strtoupper((string) $this->order_status) === 'PARTIALLY_VOIDED';
+    }
 
     public function isAwaitingStaticQrisPayment(): bool
     {
         return $this->payment_channel === self::StaticQrisChannel
             && $this->payment_status === 'UNPAID'
-            && $this->order_status !== 'CANCELLED';
+            && ! in_array($this->order_status, ['CANCELLED', 'VOIDED'], true);
     }
 
     public function resolvedChannel(): string
@@ -154,5 +172,10 @@ class Order extends Model
     public function payments()
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function voidTransactions()
+    {
+        return $this->hasMany(VoidTransaction::class);
     }
 }

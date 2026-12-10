@@ -39,7 +39,7 @@ class BuildFinancialReport
 
         return Order::where('shop_id', $user->shop_id)
             ->where('payment_status', 'PAID')
-            ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled'])
+            ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled', 'VOIDED'])
             ->when($period !== 'all', fn (Builder $query) => $query->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$start, $end]))
             ->when($channel !== '' && $channel !== 'ALL', function (Builder $query) use ($channel): void {
                 if ($channel === 'WEB') {
@@ -78,6 +78,7 @@ class BuildFinancialReport
             ->select('payment_method', DB::raw('SUM(amount) AS total'))->groupBy('payment_method')->pluck('total', 'payment_method');
         $transactions = (clone $query)->with('table:id,name')->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')->paginate(25)->withQueryString();
         $bestSellers = DB::table('order_items')->joinSub((clone $query)->select('id'), 'paid_orders', 'paid_orders.id', '=', 'order_items.order_id')
+            ->where('order_items.status', '!=', 'voided')
             ->select('product_name', DB::raw('SUM(quantity) AS total_qty'), DB::raw('SUM(subtotal) AS total_revenue'))
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();
         $timezone = config('attendance.timezone');

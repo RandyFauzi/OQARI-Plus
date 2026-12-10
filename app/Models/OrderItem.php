@@ -14,11 +14,15 @@ class OrderItem extends Model
         'status',
         'product_id',
         'quantity',
+        'voided_quantity',
         'unit_price',
         'product_name',
         'discount_amount',
         'tax_amount',
         'subtotal',
+        'voided_amount',
+        'voided_at',
+        'voided_by',
         'notes',
         'variant_id',
         'variant_name',
@@ -45,7 +49,15 @@ class OrderItem extends Model
     protected $casts = [
         'batch_no' => 'integer',
         'modifiers' => 'array',
+        'voided_quantity' => 'decimal:3',
+        'voided_amount' => 'decimal:2',
+        'voided_at' => 'datetime',
     ];
+
+    public function remainingQuantity(): float
+    {
+        return max(0.0, round((float) $this->quantity - (float) ($this->voided_quantity ?? 0), 3));
+    }
 
     public function order()
     {
