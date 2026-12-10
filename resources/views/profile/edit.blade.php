@@ -38,6 +38,44 @@
                     <div class="min-w-0 space-y-5">
                         @include('profile.partials.update-profile-information-form')
                         @include('profile.partials.update-password-form')
+                        @can('void-orders')
+                            <section class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm sm:p-6">
+                                <header>
+                                    <h2 class="text-base font-semibold text-[#111827]">PIN Otorisasi Supervisor (Void)</h2>
+                                    <p class="mt-1 text-xs text-[#7f837e]">
+                                        Digunakan untuk menyetujui pembatalan/void pesanan atau item oleh kasir.
+                                        Status: <span class="font-semibold {{ $user->supervisor_pin_hash ? 'text-emerald-700' : 'text-amber-700' }}">{{ $user->supervisor_pin_hash ? 'Sudah diatur' : 'Belum diatur' }}</span>
+                                    </p>
+                                </header>
+                                <form method="POST" action="{{ route('profile.supervisor-pin.update') }}" class="mt-4 space-y-4">
+                                    @csrf
+                                    @method('PUT')
+                                    <div class="grid gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label for="supervisor_pin" class="block text-xs font-semibold text-[#111827]">PIN Baru (4–12 angka)</label>
+                                            <input id="supervisor_pin" name="supervisor_pin" type="password" inputmode="numeric" minlength="4" maxlength="12" required autocomplete="new-password"
+                                                   class="mt-1.5 block w-full rounded-lg border border-[#e9ebf0] px-3 py-2 text-sm focus:border-[#df5826] focus:outline-none">
+                                            @error('supervisor_pin')
+                                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                        <div>
+                                            <label for="supervisor_pin_confirmation" class="block text-xs font-semibold text-[#111827]">Konfirmasi PIN</label>
+                                            <input id="supervisor_pin_confirmation" name="supervisor_pin_confirmation" type="password" inputmode="numeric" minlength="4" maxlength="12" required autocomplete="new-password"
+                                                   class="mt-1.5 block w-full rounded-lg border border-[#e9ebf0] px-3 py-2 text-sm focus:border-[#df5826] focus:outline-none">
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <button type="submit" class="rounded-lg bg-[#df5826] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c94d00]">
+                                            Simpan PIN Supervisor
+                                        </button>
+                                        @if (session('status') === 'supervisor-pin-updated')
+                                            <p class="text-xs font-semibold text-emerald-700">PIN supervisor berhasil disimpan.</p>
+                                        @endif
+                                    </div>
+                                </form>
+                            </section>
+                        @endcan
                         @include('profile.partials.delete-user-form')
                     </div>
                 </div>

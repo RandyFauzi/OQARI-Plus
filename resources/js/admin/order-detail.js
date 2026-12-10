@@ -3,9 +3,10 @@ import { isAwaitingStaticQris, orderChannelMeta } from './order-channels.js';
 const statusLabels = {
     HOLD: 'Menunggu konfirmasi', PENDING: 'Pesanan Baru', CONFIRMED: 'Pesanan Baru',
     PREPARING: 'Diproses', READY: 'Siap Diambil', COMPLETED: 'Selesai', CANCELLED: 'Dibatalkan',
+    VOIDED: 'Void', PARTIALLY_VOIDED: 'Sebagian Void',
 };
 
-export function orderDetailDialog({ canManagePayments, canManageOrders }) {
+export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidOrders = false }) {
     return {
         order: null,
         pending: false,
@@ -14,6 +15,18 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
         amount: '',
         reference: '',
         request: null,
+        voidReasons: [],
+        voidPanel: {
+            open: false,
+            mode: 'order',
+            targetItem: null,
+            quantity: 1,
+            reasonCode: 'CUSTOMER_CANCEL',
+            reasonNote: '',
+            stockDisposition: 'restock',
+            supervisorPin: '',
+            idempotencyKey: '',
+        },
 
         get channel() {
             return orderChannelMeta(this.order?.order_channel);
@@ -27,13 +40,24 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
         get paid() {
             return this.order?.payment_status === 'PAID';
         },
+        get canVoidOrder() {
+            return Boolean(this.order)
+                && !['VOIDED', 'CANCELLED'].includes(String(this.order.order_status || '').toUpperCase());
+        },
+        get selectedVoidReason() {
+            return this.voidReasons.find(r => r.code === this.voidPanel.reasonCode) || null;
+        },
+        get needsSupervisorPin() {
+            if (!canVoidOrders) return true;
+            return false;
+        },
         get canConfirmPayment() {
             return canManagePayments && this.awaitingPayment && !this.pending
                 && this.amount !== '' && Number(this.amount) === this.order.total;
         },
         get readyBatches() {
             if (!canManageOrders || !this.order || this.awaitingPayment
-                || ['HOLD', 'COMPLETED', 'CANCELLED'].includes(this.order.order_status)) {
+                || ['HOLD', 'COMPLETED', 'CANCELLED', 'VOIDED'].includes(this.order.order_status)) {
                 return [];
             }
             const batches = [...new Set(this.order.items.map(item => item.batch_no))];
@@ -52,6 +76,7 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
             this.error = '';
             this.amount = '';
             this.reference = '';
+            this.voidPanel.open = false;
             if (!this.$refs.dialog.open) this.$refs.dialog.showModal();
             await this.load(order.id);
         },
@@ -136,6 +161,106 @@ export function orderDetailDialog({ canManagePayments, canManageOrders }) {
                 this.$dispatch('order-detail-updated');
             } catch (error) {
                 await this.load(id);
+                this.error = error.message;
+            } finally {
+                this.pending = false;
+            }
+        },
+
+        remainingItemQty(item) {
+            if (!item) return 0;
+            return Math.max(0, Number(item.quantity || 0) - Number(item.voided_quantity || 0));
+        },
+
+        async loadVoidReasons() {
+            if (this.voidReasons.length > 0) return;
+            try {
+                const res = await this.send('/admin/api/void-reasons');
+                this.voidReasons = Array.isArray(res.reasons) ? res.reasons : [];
+                if (this.voidReasons.length > 0 && !this.voidReasons.some(r => r.code === this.voidPanel.reasonCode)) {
+                    this.voidPanel.reasonCode = this.voidReasons[0].code;
+                    this.voidPanel.stockDisposition = this.voidReasons[0].default_stock_action || 'restock';
+                }
+            } catch (error) {
+                this.error = error.message;
+            }
+        },
+
+        async openVoidOrder() {
+            if (!this.canVoidOrder || this.pending) return;
+            this.error = '';
+            this.voidPanel = {
+                open: true,
+                mode: 'order',
+                targetItem: null,
+                quantity: 1,
+                reasonCode: this.voidReasons[0]?.code || 'CUSTOMER_CANCEL',
+                reasonNote: '',
+                stockDisposition: this.voidReasons[0]?.default_stock_action || 'restock',
+                supervisorPin: '',
+                idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('void-' + Date.now()),
+            };
+            await this.loadVoidReasons();
+        },
+
+        async openVoidItem(item) {
+            const rem = this.remainingItemQty(item);
+            if (!this.canVoidOrder || rem <= 0 || this.pending) return;
+            this.error = '';
+            this.voidPanel = {
+                open: true,
+                mode: 'item',
+                targetItem: item,
+                quantity: rem,
+                reasonCode: this.voidReasons[0]?.code || 'CUSTOMER_CANCEL',
+                reasonNote: '',
+                stockDisposition: this.voidReasons[0]?.default_stock_action || 'restock',
+                supervisorPin: '',
+                idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('void-' + Date.now()),
+            };
+            await this.loadVoidReasons();
+        },
+
+        closeVoidPanel() {
+            if (!this.pending) {
+                this.voidPanel.open = false;
+            }
+        },
+
+        onVoidReasonChange() {
+            const reason = this.selectedVoidReason;
+            if (reason?.default_stock_action && reason.default_stock_action !== 'none') {
+                this.voidPanel.stockDisposition = reason.default_stock_action;
+            }
+        },
+
+        async submitVoid() {
+            if (this.pending || !this.order) return;
+            const id = this.order.id;
+            this.pending = true;
+            this.error = '';
+
+            try {
+                const isItem = this.voidPanel.mode === 'item' && this.voidPanel.targetItem;
+                const path = isItem
+                    ? `/admin/api/order-items/${this.voidPanel.targetItem.id}/void`
+                    : `/admin/api/orders/${id}/void`;
+                const payload = {
+                    reason_code: this.voidPanel.reasonCode,
+                    reason_note: this.voidPanel.reasonNote.trim() || null,
+                    stock_disposition: this.voidPanel.stockDisposition,
+                    supervisor_pin: this.voidPanel.supervisorPin.trim() || null,
+                    idempotency_key: this.voidPanel.idempotencyKey,
+                };
+                if (isItem) {
+                    payload.quantity = Number(this.voidPanel.quantity);
+                }
+
+                await this.send(path, payload);
+                this.voidPanel.open = false;
+                this.$dispatch('order-detail-updated');
+                await this.load(id);
+            } catch (error) {
                 this.error = error.message;
             } finally {
                 this.pending = false;

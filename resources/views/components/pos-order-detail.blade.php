@@ -1,4 +1,4 @@
-<dialog x-data="orderDetailDialog({ canManagePayments: @js(auth()->user()->can('manage-payments')), canManageOrders: @js(auth()->user()->can('manage-orders')) })"
+<dialog x-data="orderDetailDialog({ canManagePayments: @js(auth()->user()->can('manage-payments')), canManageOrders: @js(auth()->user()->can('manage-orders')), canVoidOrders: @js(auth()->user()->can('void-orders')) })"
     x-ref="dialog" @open-order-detail.window="open($event.detail)" @cancel.prevent="close()" @close="cancelLoad()"
     aria-labelledby="pos-order-detail-title" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[500px] overflow-hidden rounded-[24px] border border-[#e9ebf0] bg-white text-[#111827] shadow-xl backdrop:bg-[#111827]/60">
     <div class="flex max-h-[calc(100dvh-2rem)] flex-col">
@@ -27,7 +27,9 @@
                             <p class="break-words text-sm font-bold" x-text="order.customer_name || 'Pelanggan umum'"></p>
                             <p class="break-words text-xs text-[#53565a]" x-text="[channel.label, order.table, order.merchant_order_code].filter(Boolean).join(' · ')"></p>
                         </div>
-                        <span class="rounded-md border border-[#e9ebf0] bg-white px-2 py-1 text-[11px] font-semibold" x-text="statusLabel"></span>
+                        <span class="rounded-md border border-[#e9ebf0] bg-white px-2 py-1 text-[11px] font-semibold"
+                              :class="order.order_status === 'VOIDED' ? 'border-red-200 bg-red-50 text-red-700' : ''"
+                              x-text="statusLabel"></span>
                     </div>
 
                     <section>
@@ -37,17 +39,31 @@
                         </div>
                         <ul class="divide-y divide-[#e9ebf0]">
                             <template x-for="item in order.items" :key="item.id">
-                                <li class="flex items-start gap-3 py-2.5">
+                                <li class="flex items-start gap-3 py-2.5" :class="item.status === 'voided' ? 'opacity-50' : ''">
                                     <div x-show="item.image" class="h-9 w-9 shrink-0 overflow-hidden rounded-lg">
                                         <img :src="item.image" class="h-full w-full object-cover" alt="">
                                     </div>
                                     <div class="min-w-0 flex-1">
-                                        <p class="break-words text-sm font-bold" x-text="item.name || 'Menu'"></p>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <p class="break-words text-sm font-bold" :class="item.status === 'voided' ? 'line-through' : ''" x-text="item.name || 'Menu'"></p>
+                                            <span x-show="item.status === 'voided'" class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">Void</span>
+                                            <span x-show="item.status === 'partially_voided'" class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                                                  x-text="'Void ' + Number(item.voided_quantity || 0)"></span>
+                                        </div>
                                         <p x-show="itemOptions(item)" class="break-words text-xs text-[#53565a]" x-text="itemOptions(item)"></p>
                                         <p x-show="item.notes" class="break-words text-xs text-[#c94d00]" x-text="item.notes"></p>
                                     </div>
                                     <span class="rounded-md bg-[#f1f3f5] px-1.5 text-xs" x-text="item.quantity + '×'"></span>
-                                    <span class="shrink-0 text-sm font-bold" x-text="money(item.subtotal)"></span>
+                                    <div class="text-right shrink-0">
+                                        <span class="block text-sm font-bold" x-text="money(item.subtotal)"></span>
+                                        <button type="button"
+                                                x-show="canVoidOrder && remainingItemQty(item) > 0"
+                                                @click="openVoidItem(item)"
+                                                :disabled="pending"
+                                                class="mt-1 cursor-pointer text-[11px] font-semibold text-red-600 hover:underline">
+                                            Void Item
+                                        </button>
+                                    </div>
                                 </li>
                             </template>
                         </ul>
@@ -56,18 +72,22 @@
                     <section class="space-y-3 border-t border-[#d8dce2] pt-4">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="text-[13px] font-semibold">Pembayaran</h3>
-                            <span :class="paid ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-[#f98eae] bg-[#fff0f4] text-[#b91f50]'" class="rounded-md border px-2 py-1 text-[11px] font-semibold"
-                                x-text="paid ? 'Pembayaran Lunas' : (awaitingPayment ? 'Menunggu Konfirmasi' : 'Belum Lunas')"></span>
+                            <span :class="paid ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : (order.payment_status === 'REFUNDED' ? 'border-red-200 bg-red-50 text-red-700' : 'border-[#f98eae] bg-[#fff0f4] text-[#b91f50]')" class="rounded-md border px-2 py-1 text-[11px] font-semibold"
+                                x-text="paid ? 'Pembayaran Lunas' : (order.payment_status === 'REFUNDED' ? 'Refund / Void' : (awaitingPayment ? 'Menunggu Konfirmasi' : 'Belum Lunas'))"></span>
                         </div>
                         <dl class="space-y-2 text-[13px]">
                             <div class="flex items-center justify-between gap-4"><dt class="text-[#53565a]">Total tagihan</dt><dd class="font-bold" x-text="money(order.total)"></dd></div>
+                            <div x-show="Number(order.voided_amount || 0) > 0" class="flex items-center justify-between gap-4 text-red-700">
+                                <dt>Total Void</dt>
+                                <dd class="font-bold" x-text="'- ' + money(order.voided_amount)"></dd>
+                            </div>
                             <div class="flex items-center justify-between gap-4"><dt class="text-[#53565a]">Metode pembayaran</dt><dd class="flex items-center gap-1.5 font-semibold">
                                 <img x-show="order.payment_method === 'QRIS'" src="{{ asset('images/sparta/order-detail-qris.svg') }}" class="h-4 w-4" alt="">
                                 <span x-text="methodLabel"></span>
                             </dd></div>
-                            <div class="flex items-center justify-between gap-4"><dt class="text-[#53565a]">Dana diterima</dt><dd class="text-right font-semibold" x-text="paid ? money(order.amount_paid) : 'Belum dikonfirmasi'"></dd></div>
+                            <div class="flex items-center justify-between gap-4"><dt class="text-[#53565a]">Dana diterima</dt><dd class="text-right font-semibold" x-text="paid || order.payment_status === 'REFUNDED' ? money(order.amount_paid) : 'Belum dikonfirmasi'"></dd></div>
                         </dl>
-                        <p x-show="paid && order.paid_at" class="text-xs text-[#53565a]" x-text="'Dibayar ' + dateTime(order.paid_at)"></p>
+                        <p x-show="(paid || order.payment_status === 'REFUNDED') && order.paid_at" class="text-xs text-[#53565a]" x-text="'Dibayar ' + dateTime(order.paid_at)"></p>
 
                         @can('manage-payments')
                             <form x-show="awaitingPayment" @submit.prevent="confirmPayment()" class="grid gap-3 border-t border-[#d8dce2] pt-4">
@@ -84,6 +104,73 @@
                             </form>
                         @endcan
                     </section>
+
+                    {{-- Inline Confirmation Panel: Void Pesanan / Void Item --}}
+                    <form x-show="voidPanel.open" x-cloak @submit.prevent="submitVoid()" class="space-y-3 rounded-2xl border border-red-200 bg-red-50/60 p-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="text-sm font-bold text-red-800"
+                                    x-text="voidPanel.mode === 'item' ? ('Void Item: ' + (voidPanel.targetItem?.name || 'Menu')) : ('Void Pesanan #' + order.id)"></h4>
+                                <p class="text-[11px] text-red-700">Transaksi yang di-void tetap tercatat di audit log &amp; laporan tutup shift.</p>
+                            </div>
+                            <button type="button" @click="closeVoidPanel()" :disabled="pending" class="cursor-pointer text-xs font-semibold text-red-700 hover:underline">Batal</button>
+                        </div>
+
+                        <div x-show="voidPanel.mode === 'item'" class="grid gap-1">
+                            <label class="text-xs font-semibold text-[#111827]">Jumlah di-void</label>
+                            <input type="number" step="0.001" min="0.001" :max="remainingItemQty(voidPanel.targetItem)"
+                                   x-model="voidPanel.quantity" required
+                                   class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                        </div>
+
+                        <div class="grid gap-1">
+                            <label class="text-xs font-semibold text-[#111827]">Alasan Void</label>
+                            <select x-model="voidPanel.reasonCode" @change="onVoidReasonChange()" required
+                                    class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                                <template x-for="r in voidReasons" :key="r.code">
+                                    <option :value="r.code" x-text="r.label"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div class="grid gap-1">
+                            <label class="text-xs font-semibold text-[#111827]">
+                                Catatan Alasan <span x-show="selectedVoidReason?.requires_note" class="text-red-600">*</span>
+                            </label>
+                            <input type="text" x-model="voidPanel.reasonNote" :required="Boolean(selectedVoidReason?.requires_note)"
+                                   maxlength="500" placeholder="Keterangan tambahan..."
+                                   class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                        </div>
+
+                        <div class="grid gap-1">
+                            <label class="text-xs font-semibold text-[#111827]">Status Bahan Baku / Stok</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" @click="voidPanel.stockDisposition = 'restock'"
+                                        :class="voidPanel.stockDisposition === 'restock' ? 'border-emerald-600 bg-emerald-50 text-emerald-800 font-bold' : 'border-[#d8dce2] bg-white text-[#53565a]'"
+                                        class="cursor-pointer rounded-xl border px-3 py-2 text-xs">
+                                    Kembalikan Stok (Restock)
+                                </button>
+                                <button type="button" @click="voidPanel.stockDisposition = 'waste'"
+                                        :class="voidPanel.stockDisposition === 'waste' ? 'border-red-600 bg-red-100 text-red-800 font-bold' : 'border-[#d8dce2] bg-white text-[#53565a]'"
+                                        class="cursor-pointer rounded-xl border px-3 py-2 text-xs">
+                                    Sudah Dimasak (Waste)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div x-show="needsSupervisorPin" class="grid gap-1">
+                            <label class="text-xs font-semibold text-[#111827]">PIN Supervisor <span class="text-red-600">*</span></label>
+                            <input type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off"
+                                   x-model="voidPanel.supervisorPin" :required="needsSupervisorPin"
+                                   placeholder="Masukkan PIN Manager / Admin"
+                                   class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
+                        </div>
+
+                        <button type="submit" :disabled="pending"
+                                class="w-full cursor-pointer rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-50">
+                            <span x-text="pending ? 'Memproses Void...' : 'Konfirmasi Void'"></span>
+                        </button>
+                    </form>
                 </div>
             </template>
         </div>
@@ -92,6 +179,10 @@
             <button type="button" :disabled="pending" @click="printReceiptSilently('/admin/api/orders/' + order.id + '/print?type=customer')"
                 class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0]">
                 <img src="{{ asset('images/sparta/order-detail-print.svg') }}" class="h-4 w-4" alt=""> Cetak Struk
+            </button>
+            <button type="button" x-show="canVoidOrder && !voidPanel.open" :disabled="pending" @click="openVoidOrder()"
+                class="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
+                <i class="fas fa-ban text-xs" aria-hidden="true"></i> Void Pesanan
             </button>
             <template x-for="batch in readyBatches" :key="batch">
                 <button type="button" @click="confirmBatch(batch)" :disabled="pending || loading" class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl bg-[#c94d00] px-3 text-sm font-semibold text-white hover:bg-[#b84218] disabled:opacity-50">

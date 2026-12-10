@@ -411,6 +411,7 @@ $operatingRoutes = function (): void {
     Route::middleware('can:manage-own-profile')->group(function () {
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::put('/profile/supervisor-pin', [ProfileController::class, 'updateSupervisorPin'])->middleware('can:void-orders')->name('profile.supervisor-pin.update');
         Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     });
 };
