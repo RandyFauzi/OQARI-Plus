@@ -75,24 +75,8 @@
                 <div><h2 id="staff-access-title" class="text-sm font-semibold">Role &amp; Hak Akses</h2><p class="mt-1 text-xs text-[#7f837e]">{{ $target ? 'Tentukan peran dan status akun staf.' : 'Tentukan peran dan hak akses staf.' }}</p></div>
             </div>
             <div class="space-y-5 p-5 md:p-6">
-                @if($shop?->branches_enabled && !empty($activeBranch))
-                    <div class="rounded-lg border border-[#ffe0cb] bg-[#fff6f0] px-4 py-3 text-xs text-[#53565a] flex items-center gap-2">
-                        <i class="fas fa-store text-[#ea580c]" aria-hidden="true"></i>
-                        <span>Akun pekerja ini terikat pada outlet <strong class="text-[#111827]">{{ $activeBranch->name }}</strong>.</span>
-                    </div>
-                @elseif($shop?->branches_enabled && auth()->user()->role === 'owner' && $branches->isNotEmpty())
+                @if($shop?->branches_enabled && auth()->user()->role === 'owner' && empty($activeBranch))
                     <input type="hidden" name="branch_assignment_submitted" value="1">
-                    <div x-show="isStaffIdRole" x-cloak class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
-                        <i class="fas fa-circle-check text-emerald-600 mt-0.5" aria-hidden="true"></i>
-                        <span>
-                            <strong>Berlaku di Semua Outlet (Fleksibel):</strong> Akun staf/crew tidak terikat ke satu outlet. Staf dapat masuk menggunakan <strong>ID Staff &amp; PIN</strong> di akun Outlet mana saja, dan absensi otomatis tercatat sesuai outlet tempat login.
-                        </span>
-                    </div>
-                    <div x-show="!isStaffIdRole" x-cloak>
-                        <p class="rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3.5 py-2.5 text-[11.5px] font-medium text-[#df5826]">
-                            Role tingkat bisnis (<strong>Gudang Pusat / Central Kitchen</strong>) beroperasi di tingkat pusat — tidak terikat ke outlet cabang.
-                        </p>
-                    </div>
                 @endif
                 <div class="grid gap-5 md:grid-cols-2">
                     <div>
