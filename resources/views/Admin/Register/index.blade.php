@@ -62,10 +62,10 @@
                     <i class="fas fa-cash-register text-[#71717a]"></i>
                     <span>Buka Layar Kasir</span>
                 </a>
-                <button type="button" @click="$dispatch('open-cash-out-modal')" 
+                <button type="button" @click="$dispatch('open-cash-out-modal', { type: activeTab === 'petty' ? 'CASH_IN' : 'CASH_OUT' })" 
                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[12px] bg-[#df5826] hover:bg-[#c84a1d] text-white text-xs font-bold shadow-2xs transition cursor-pointer">
-                    <i class="fas fa-file-invoice-dollar"></i>
-                    <span>Catat Pengeluaran</span>
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Catat Mutasi Kas</span>
                 </button>
             </div>
         </div>
@@ -742,23 +742,9 @@
                 </div>
 
                 <div class="bg-white border border-[#e6e5e0] rounded-2xl overflow-hidden">
-                    <div class="px-5 py-4 border-b border-[#f0f0ee] flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 class="text-sm font-bold text-[#18181b]">Mutasi Petty Cash</h2>
-                            <p class="text-xs text-[#71717a]">Catatan keluar-masuk kas kecil (terpisah dari omzet penjualan).</p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" @click="$dispatch('open-cash-out-modal', { type: 'CASH_IN' })"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">
-                                <i class="fas fa-plus"></i>
-                                <span>Top Up Petty Cash</span>
-                            </button>
-                            <button type="button" @click="$dispatch('open-cash-out-modal', { type: 'CASH_OUT' })"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#df5826] hover:bg-[#c84a1d] text-white text-xs font-bold transition cursor-pointer">
-                                <i class="fas fa-minus"></i>
-                                <span>Catat Pengeluaran</span>
-                            </button>
-                        </div>
+                    <div class="px-5 py-4 border-b border-[#f0f0ee]">
+                        <h2 class="text-sm font-bold text-[#18181b]">Mutasi Petty Cash</h2>
+                        <p class="text-xs text-[#71717a]">Catatan keluar-masuk kas kecil (terpisah dari omzet penjualan). Gunakan tombol <strong>Catat Mutasi Kas</strong> di kanan atas untuk menambah top up atau pengeluaran.</p>
                     </div>
                     @if($activeSession->transactions->isEmpty())
                         <div class="p-8 text-center text-xs text-[#71717a]">

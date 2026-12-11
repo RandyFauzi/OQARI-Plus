@@ -6,8 +6,8 @@
         </div>
         <div>
             <button type="button" @click="$dispatch('open-cash-out-modal')" class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#df5826] hover:bg-[#c94d00] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer">
-                <i class="fas fa-arrow-up-from-bracket text-xs" aria-hidden="true"></i>
-                <span>Catat Pengeluaran</span>
+                <i class="fas fa-plus-circle text-xs" aria-hidden="true"></i>
+                <span>Catat Mutasi Kas</span>
             </button>
         </div>
     </div>
@@ -229,7 +229,7 @@
                                             <i class="fas fa-arrow-up-from-bracket"></i>
                                         </div>
                                         <p class="font-semibold text-xs text-[#111827]">Belum ada kas keluar tercatat pada periode ini.</p>
-                                        <p class="text-[11px] text-[#7f837e]">Gunakan tombol "Catat Pengeluaran" di atas untuk mencatat pengeluaran operasional.</p>
+                                        <p class="text-[11px] text-[#7f837e]">Gunakan tombol "Catat Mutasi Kas" di atas untuk mencatat kas masuk atau pengeluaran operasional.</p>
                                     </div>
                                 </td>
                             </tr>
