@@ -61,10 +61,13 @@ class BuildFinancialReport
     {
         [$date, $period, $start, $end] = $this->range($filters);
         $query = $this->query($user, $filters);
-        $totals = (clone $query)->selectRaw('COUNT(*) AS transactions_count, COALESCE(SUM(subtotal), 0) AS gross_sales, COALESCE(SUM(discount_amount), 0) AS discount_total, COALESCE(SUM(grand_total), 0) AS grand_total_sum, COALESCE(SUM(total_cogs), 0) AS cogs_total')->first();
+        $hasMerchantFee = Schema::hasColumn('orders', 'merchant_fee_amount');
+        $merchantFeeSelect = $hasMerchantFee ? ', COALESCE(SUM(merchant_fee_amount), 0) AS merchant_fee_total' : '';
+        $totals = (clone $query)->selectRaw('COUNT(*) AS transactions_count, COALESCE(SUM(subtotal), 0) AS gross_sales, COALESCE(SUM(discount_amount), 0) AS discount_total, COALESCE(SUM(grand_total), 0) AS grand_total_sum, COALESCE(SUM(total_cogs), 0) AS cogs_total'.$merchantFeeSelect)->first();
         $transactionsCount = (int) $totals->transactions_count;
         $grossSales = (float) $totals->gross_sales;
-        $netSales = $grossSales - (float) $totals->discount_total;
+        $merchantFeeTotal = (float) ($totals->merchant_fee_total ?? 0);
+        $netSales = $grossSales - (float) $totals->discount_total - $merchantFeeTotal;
         $totalCogs = (float) $totals->cogs_total;
         $grossProfit = $netSales - $totalCogs;
         $grandTotal = (float) $totals->grand_total_sum;
@@ -104,7 +107,7 @@ class BuildFinancialReport
                 ->withQueryString();
         }
 
-        return compact('date', 'period', 'channel', 'paymentMethod', 'transactionsCount', 'grossSales', 'netSales', 'totalCogs', 'grossProfit', 'grandTotal', 'aov', 'margin', 'payments', 'transactions', 'bestSellers', 'timezone', 'totalCashOut', 'cashOutTransactions');
+        return compact('date', 'period', 'channel', 'paymentMethod', 'transactionsCount', 'grossSales', 'merchantFeeTotal', 'netSales', 'totalCogs', 'grossProfit', 'grandTotal', 'aov', 'margin', 'payments', 'transactions', 'bestSellers', 'timezone', 'totalCashOut', 'cashOutTransactions');
     }
 
     /** @param array<string, mixed> $filters */

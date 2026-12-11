@@ -71,6 +71,9 @@ class CreateOrder
             if ($schema->hasColumn('orders', 'merchant_order_code') && ! empty($data['merchant_order_code'])) {
                 $orderAttributes['merchant_order_code'] = trim((string) $data['merchant_order_code']);
             }
+            if ($schema->hasColumn('orders', 'merchant_fee_amount')) {
+                $orderAttributes['merchant_fee_amount'] = (float) ($cart['merchant_fee_amount'] ?? 0);
+            }
 
             $order = Order::create($orderAttributes);
 
@@ -80,7 +83,8 @@ class CreateOrder
             $hasServingTypeColumn = $schema->hasColumn('order_items', 'serving_type');
             $hasBatchNoColumn = $schema->hasColumn('order_items', 'batch_no');
             $hasStatusColumn = $schema->hasColumn('order_items', 'status');
-            $rows = array_map(function ($item) use ($order, $now, $hasPriceColumn, $hasServingTypeColumn, $hasBatchNoColumn, $hasStatusColumn) {
+            $hasItemMerchantFeeColumn = $schema->hasColumn('order_items', 'merchant_fee_amount');
+            $rows = array_map(function ($item) use ($order, $now, $hasPriceColumn, $hasServingTypeColumn, $hasBatchNoColumn, $hasStatusColumn, $hasItemMerchantFeeColumn) {
                 $row = array_merge($item, [
                     'order_id' => $order->id,
                     'modifiers' => $item['modifiers'] ? json_encode($item['modifiers']) : null,
@@ -94,6 +98,10 @@ class CreateOrder
 
                 if (! $hasServingTypeColumn) {
                     unset($row['serving_type']);
+                }
+
+                if (! $hasItemMerchantFeeColumn) {
+                    unset($row['merchant_fee_amount']);
                 }
 
                 if ($hasBatchNoColumn && ! isset($row['batch_no'])) {

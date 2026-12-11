@@ -4,7 +4,7 @@
     "name": "order-channels"
   },
   "resources/css/app.css": {
-    "file": "assets/app-NqBJy7rk.css",
+    "file": "assets/app-C2cfGWRu.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/js/admin/dashboard-app.js": {
-    "file": "assets/dashboard-app-DO64XlsM.js",
+    "file": "assets/dashboard-app-BUXcY7OH.js",
     "name": "dashboard-app",
     "src": "resources/js/admin/dashboard-app.js",
     "isEntry": true,

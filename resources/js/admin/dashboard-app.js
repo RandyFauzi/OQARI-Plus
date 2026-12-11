@@ -625,7 +625,9 @@ const getCsrfToken = () =>
                         const entry = src[code] && typeof src[code] === 'object' ? src[code] : {};
                         out[code] = {
                             type: entry.type === 'percent' ? 'percent' : 'nominal',
-                            value: entry.value !== undefined && entry.value !== null ? entry.value : ''
+                            value: entry.value !== undefined && entry.value !== null ? entry.value : '',
+                            fee_type: entry.fee_type === 'nominal' ? 'nominal' : 'percent',
+                            fee_value: entry.fee_value !== undefined && entry.fee_value !== null ? entry.fee_value : ''
                         };
                     });
                     return out;
@@ -639,6 +641,27 @@ const getCsrfToken = () =>
                         return base > 0 ? Math.round(base * (1 + (val / 100))) : null;
                     }
                     return val;
+                },
+                merchantEffectivePosPrice(draft, code) {
+                    const custom = this.merchantPreviewPrice(draft, code);
+                    if (custom !== null) return custom;
+                    const base = Number(draft?.price || 0);
+                    return base > 0 ? base : 0;
+                },
+                merchantFeeAmount(draft, code) {
+                    const cfg = draft?.merchant_prices?.[code];
+                    const feeVal = Number(cfg?.fee_value || 0);
+                    const posPrice = this.merchantEffectivePosPrice(draft, code);
+                    if (!feeVal || feeVal <= 0 || posPrice <= 0) return 0;
+                    if (cfg?.fee_type === 'nominal') {
+                        return Math.min(posPrice, feeVal);
+                    }
+                    return Math.round(posPrice * (feeVal / 100));
+                },
+                merchantNetPrice(draft, code) {
+                    const posPrice = this.merchantEffectivePosPrice(draft, code);
+                    if (posPrice <= 0) return 0;
+                    return Math.max(0, posPrice - this.merchantFeeAmount(draft, code));
                 },
                 setDiscountType(draft, type) {
                     draft.discount_type = type;

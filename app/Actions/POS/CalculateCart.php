@@ -25,6 +25,7 @@ class CalculateCart
     {
         $subtotal = 0;
         $totalCogs = 0;
+        $totalMerchantFee = 0.0;
         $resolved = [];
 
         $branch = app(BranchContext::class)->branch();
@@ -83,9 +84,11 @@ class CalculateCart
             $qty = (int) $item['qty'];
             $lineSale = $price * $qty;
             $lineCogs = $cogs * $qty;
+            $lineMerchantFee = round($product->merchantFeeForChannel($orderChannel, $price) * $qty, 2);
 
             $subtotal += $lineSale;
             $totalCogs += $lineCogs;
+            $totalMerchantFee = round($totalMerchantFee + $lineMerchantFee, 2);
 
             $rawServingType = strtoupper((string) ($item['serving_type'] ?? 'DINE_IN'));
             $servingType = in_array($rawServingType, ['DINE_IN', 'TAKEAWAY', 'DELIVERY'], true) ? $rawServingType : 'DINE_IN';
@@ -99,6 +102,7 @@ class CalculateCart
                 'quantity' => $qty,
                 'unit_price' => $price,
                 'subtotal' => $lineSale,
+                'merchant_fee_amount' => $lineMerchantFee,
                 'cogs_total' => $lineCogs,
                 'notes' => isset($item['notes']) && trim($item['notes']) !== '' ? trim($item['notes']) : null,
                 'serving_type' => $servingType,
@@ -113,6 +117,7 @@ class CalculateCart
             'items' => $resolved,
             'subtotal' => $subtotal,
             'total_cogs' => $totalCogs,
+            'merchant_fee_amount' => $totalMerchantFee,
         ];
     }
 }

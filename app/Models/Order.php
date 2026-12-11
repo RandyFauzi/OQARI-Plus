@@ -42,6 +42,7 @@ class Order extends Model
         'payment_qr_path',
         'subtotal',
         'discount_amount',
+        'merchant_fee_amount',
         'voucher_code',
         'discount_reason',
         'tax_amount',
@@ -78,6 +79,7 @@ class Order extends Model
         'offline_created_at' => 'datetime',
         'synced_at' => 'datetime',
         'voided_at' => 'datetime',
+        'merchant_fee_amount' => 'decimal:2',
         'voided_amount' => 'decimal:2',
         'refund_due_amount' => 'decimal:2',
     ];

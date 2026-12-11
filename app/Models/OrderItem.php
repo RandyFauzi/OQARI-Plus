@@ -20,6 +20,7 @@ class OrderItem extends Model
         'discount_amount',
         'tax_amount',
         'subtotal',
+        'merchant_fee_amount',
         'voided_amount',
         'voided_at',
         'voided_by',

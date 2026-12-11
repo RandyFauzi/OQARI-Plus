@@ -15,6 +15,7 @@ use App\Models\VoidReason;
 use App\Models\VoidTransaction;
 use App\Models\VoidTransactionItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -208,13 +209,24 @@ class VoidTransactionService
                 $newVoidedAmount = round((float) ($item->voided_amount ?? 0) + $amountVoided, 2);
                 $isItemFullyVoided = $newVoidedQty >= round((float) $item->quantity, 3) - 0.0001;
 
-                $item->update([
+                $itemUpdate = [
                     'voided_quantity' => $newVoidedQty,
                     'voided_amount' => $newVoidedAmount,
                     'status' => $isItemFullyVoided ? 'voided' : 'partially_voided',
                     'voided_at' => $now,
                     'voided_by' => $actor->id,
-                ]);
+                ];
+
+                if ((float) ($item->merchant_fee_amount ?? 0) > 0 && Schema::hasColumn('order_items', 'merchant_fee_amount')) {
+                    if ($isItemFullyVoided) {
+                        $itemUpdate['merchant_fee_amount'] = 0.0;
+                    } else {
+                        $remainingRatio = max(0.0, 1 - ($newVoidedQty / max(0.001, (float) $item->quantity)));
+                        $itemUpdate['merchant_fee_amount'] = round((float) $item->merchant_fee_amount * ($remainingRatio / max(0.001, ($item->remainingQuantity() / max(0.001, (float) $item->quantity)))), 2);
+                    }
+                }
+
+                $item->update($itemUpdate);
 
                 $stockWasDeducted = $item->stock_posted_at !== null
                     || (! in_array(strtoupper((string) $order->order_status), ['HOLD', 'DRAFT'], true) && $order->payment_status === 'PAID');
@@ -245,6 +257,9 @@ class VoidTransactionService
             $newGrandTotal = $hasRemainingActiveItems
                 ? max(0.0, round((float) $order->grand_total - $totalVoidThisTx, 2))
                 : 0.0;
+            $newMerchantFee = Schema::hasColumn('order_items', 'merchant_fee_amount')
+                ? ($hasRemainingActiveItems ? round((float) $freshItems->sum('merchant_fee_amount'), 2) : 0.0)
+                : (float) ($order->merchant_fee_amount ?? 0);
 
             $payments = Payment::where('order_id', $order->id)
                 ->whereNull('cancelled_at')
@@ -328,7 +343,7 @@ class VoidTransactionService
                 ? 'REFUNDED'
                 : $order->payment_status;
 
-            $order->update([
+            $orderUpdate = [
                 'order_status' => $newOrderStatus,
                 'payment_status' => $newPaymentStatus,
                 'subtotal' => $newSubtotal,
@@ -338,7 +353,11 @@ class VoidTransactionService
                 'voided_at' => $hasRemainingActiveItems ? $order->voided_at : $now,
                 'voided_by' => $actor->id,
                 'void_approved_by' => $approver->id,
-            ]);
+            ];
+            if (Schema::hasColumn('orders', 'merchant_fee_amount')) {
+                $orderUpdate['merchant_fee_amount'] = $newMerchantFee;
+            }
+            $order->update($orderUpdate);
 
             ActivityLog::create([
                 'shop_id' => $shopId,

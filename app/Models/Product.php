@@ -160,6 +160,32 @@ class Product extends Model
         return max(0.0, $value);
     }
 
+    public function merchantFeeForChannel(?string $channel = null, ?float $unitPrice = null): float
+    {
+        $channelKey = strtoupper(trim((string) $channel));
+        if (! $this->is_merchant_price_active || ! in_array($channelKey, Order::MerchantChannels, true)) {
+            return 0.0;
+        }
+
+        $prices = is_array($this->merchant_prices) ? $this->merchant_prices : [];
+        $config = $prices[$channelKey] ?? null;
+        if (! is_array($config)) {
+            return 0.0;
+        }
+
+        $feeValue = isset($config['fee_value']) ? (float) $config['fee_value'] : 0.0;
+        if ($feeValue <= 0) {
+            return 0.0;
+        }
+
+        $resolvedPrice = max(0.0, $unitPrice ?? $this->priceForChannel($channelKey));
+        if (($config['fee_type'] ?? 'percent') === 'nominal') {
+            return round(min($resolvedPrice, $feeValue), 2);
+        }
+
+        return round($resolvedPrice * ($feeValue / 100), 2);
+    }
+
     /** @return array<string, float> */
     public function resolvedMerchantPrices(): array
     {
@@ -179,7 +205,7 @@ class Product extends Model
         return $resolved;
     }
 
-    /** @return array<string, array{type: string, value: float}>|null */
+    /** @return array<string, array{type: string, value: float, fee_type?: string, fee_value?: float}>|null */
     public static function sanitizeMerchantPrices(mixed $raw): ?array
     {
         if (is_string($raw)) {
@@ -196,14 +222,26 @@ class Product extends Model
                 continue;
             }
             $value = isset($entry['value']) && $entry['value'] !== '' ? (float) $entry['value'] : 0.0;
-            if ($value <= 0) {
+            $feeValue = isset($entry['fee_value']) && $entry['fee_value'] !== '' ? (float) $entry['fee_value'] : 0.0;
+            if ($value <= 0 && $feeValue <= 0) {
                 continue;
             }
             $type = ($entry['type'] ?? 'nominal') === 'percent' ? 'percent' : 'nominal';
-            $clean[$channel] = [
+            $feeType = ($entry['fee_type'] ?? 'percent') === 'nominal' ? 'nominal' : 'percent';
+
+            $item = [
                 'type' => $type,
-                'value' => $type === 'percent' ? min(500.0, max(0.0, $value)) : min(999999999.99, $value),
+                'value' => $type === 'percent' ? min(500.0, max(0.0, $value)) : min(999999999.99, max(0.0, $value)),
             ];
+
+            if ($feeValue > 0) {
+                $item['fee_type'] = $feeType;
+                $item['fee_value'] = $feeType === 'percent'
+                    ? round(min(100.0, max(0.0, $feeValue)), 2)
+                    : round(min(999999999.99, max(0.0, $feeValue)), 2);
+            }
+
+            $clean[$channel] = $item;
         }
 
         return $clean === [] ? null : $clean;

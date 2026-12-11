@@ -23,6 +23,9 @@
         <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
             <p class="text-xs text-[#7f837e]">Penjualan bersih</p>
             <p class="mt-3 text-xl font-semibold">Rp {{ number_format($netSales, 0, ',', '.') }}</p>
+            @if(($merchantFeeTotal ?? 0) > 0)
+                <p class="mt-1 text-[11px] text-[#7f837e]">Sudah dipotong fee merchant Rp {{ number_format($merchantFeeTotal, 0, ',', '.') }}</p>
+            @endif
         </div>
         <div class="rounded-xl border border-[#e9ebf0] bg-white p-5 shadow-sm">
             <p class="text-xs text-[#7f837e]">HPP tersimpan</p>
@@ -52,6 +55,10 @@
             <h2 class="text-sm font-semibold">Ringkasan periode</h2>
             <dl class="mt-4 space-y-3 text-xs">
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Transaksi dibayar</dt><dd class="font-medium">{{ $transactionsCount }}</dd></div>
+                <div class="flex justify-between"><dt class="text-[#7f837e]">Omzet kotor (harga POS)</dt><dd class="font-medium">Rp {{ number_format($grossSales, 0, ',', '.') }}</dd></div>
+                @if(($merchantFeeTotal ?? 0) > 0)
+                    <div class="flex justify-between"><dt class="text-[#7f837e]">Potongan fee merchant</dt><dd class="font-medium text-red-600">- Rp {{ number_format($merchantFeeTotal, 0, ',', '.') }}</dd></div>
+                @endif
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Rata-rata transaksi</dt><dd class="font-medium">Rp {{ number_format($aov, 0, ',', '.') }}</dd></div>
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Margin laba kotor</dt><dd class="font-medium">{{ $margin }}%</dd></div>
                 <div class="flex justify-between items-center border-t border-[#f0f0ee] pt-2">

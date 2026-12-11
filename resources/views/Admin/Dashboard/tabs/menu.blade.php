@@ -933,55 +933,105 @@
                                         <div class="flex flex-col">
                                             <span class="text-[12.5px] font-bold text-[#111827] flex items-center gap-1.5">
                                                 <i class="fas fa-store text-[#df5826] text-[11px]"></i>
-                                                <span>Aktifkan Harga Merchant</span>
+                                                <span>Aktifkan Harga &amp; Fee Merchant</span>
                                             </span>
-                                            <span class="text-[10.5px] text-[#7f837e]">Atur harga khusus Gojek, Shopee, dan Grab (nominal atau % markup dari harga outlet).</span>
+                                            <span class="text-[10.5px] text-[#7f837e]">Harga jual tampil di POS, sedangkan potongan fee dihitung ke laporan laba kotor.</span>
                                         </div>
                                     </label>
                                 </div>
 
                                 <div x-show="draft.is_merchant_price_active" x-transition class="mt-3 pt-3 border-t border-[#e9ebf0] space-y-2.5">
                                     <template x-for="merchant in [{ code: 'GOJEK', label: 'Gojek', icon: 'pos-merchant-gojek.svg' }, { code: 'SHOPEE', label: 'Shopee', icon: 'pos-merchant-shopee.svg' }, { code: 'GRAB', label: 'Grab', icon: 'pos-merchant-grab.svg' }]" :key="merchant.code">
-                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[10px] bg-white border border-[#e9ebf0] p-2.5">
-                                            <div class="flex items-center gap-2 min-w-[100px]">
-                                                <img :src="@js(asset('images/sparta')) + '/' + merchant.icon" class="w-5 h-5 shrink-0" alt="">
-                                                <span class="text-[12px] font-bold text-[#111827]" x-text="merchant.label"></span>
+                                        <div class="rounded-[10px] bg-white border border-[#e9ebf0] p-2.5 space-y-2">
+                                            {{-- Baris 1: Harga Jual POS --}}
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                                <div class="flex items-center gap-2 min-w-[100px]">
+                                                    <img :src="@js(asset('images/sparta')) + '/' + merchant.icon" class="w-5 h-5 shrink-0" alt="">
+                                                    <span class="text-[12px] font-bold text-[#111827]" x-text="merchant.label"></span>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1 justify-end">
+                                                    <div class="inline-flex p-0.5 rounded-[8px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
+                                                        <button type="button"
+                                                                @click="draft.merchant_prices[merchant.code].type = 'nominal'"
+                                                                :class="draft.merchant_prices[merchant.code].type === 'nominal' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                            Rp Nominal
+                                                        </button>
+                                                        <button type="button"
+                                                                @click="draft.merchant_prices[merchant.code].type = 'percent'"
+                                                                :class="draft.merchant_prices[merchant.code].type === 'percent' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                            % Markup
+                                                        </button>
+                                                    </div>
+
+                                                    <div x-show="draft.merchant_prices[merchant.code].type === 'nominal'" class="relative w-32">
+                                                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#7f837e] pointer-events-none">Rp</span>
+                                                        <input type="number" min="0" step="100"
+                                                               x-model="draft.merchant_prices[merchant.code].value"
+                                                               placeholder="Harga POS"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-8 pr-2.5 py-1.5 text-[12px] font-bold text-[#111827] outline-none">
+                                                    </div>
+
+                                                    <div x-show="draft.merchant_prices[merchant.code].type === 'percent'" class="relative w-24">
+                                                        <input type="number" min="0" max="500" step="0.01"
+                                                               x-model="draft.merchant_prices[merchant.code].value"
+                                                               placeholder="20"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-2.5 pr-6 py-1.5 text-[12px] font-bold text-[#df5826] outline-none">
+                                                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#df5826] pointer-events-none">%</span>
+                                                    </div>
+
+                                                    <span class="text-[11px] font-semibold text-[#df5826] min-w-[95px] text-right"
+                                                          x-text="merchantPreviewPrice(draft, merchant.code) ? ('POS: ' + formatRp(merchantPreviewPrice(draft, merchant.code))) : 'Ikut harga normal'"></span>
+                                                </div>
                                             </div>
 
-                                            <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1 justify-end">
-                                                <div class="inline-flex p-0.5 rounded-[8px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
-                                                    <button type="button"
-                                                            @click="draft.merchant_prices[merchant.code].type = 'nominal'"
-                                                            :class="draft.merchant_prices[merchant.code].type === 'nominal' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
-                                                            class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
-                                                        Rp Nominal
-                                                    </button>
-                                                    <button type="button"
-                                                            @click="draft.merchant_prices[merchant.code].type = 'percent'"
-                                                            :class="draft.merchant_prices[merchant.code].type === 'percent' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
-                                                            class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
-                                                        % Markup
-                                                    </button>
-                                                </div>
+                                            {{-- Baris 2: Potongan Fee / Komisi Merchant (Opsional) --}}
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-dashed border-[#eef0f3]">
+                                                <span class="text-[11px] font-medium text-[#7f837e]">Fee / Komisi Merchant</span>
 
-                                                <div x-show="draft.merchant_prices[merchant.code].type === 'nominal'" class="relative w-32">
-                                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#7f837e] pointer-events-none">Rp</span>
-                                                    <input type="number" min="0" step="100"
-                                                           x-model="draft.merchant_prices[merchant.code].value"
-                                                           placeholder="Harga"
-                                                           class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-8 pr-2.5 py-1.5 text-[12px] font-bold text-[#111827] outline-none">
-                                                </div>
+                                                <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1 justify-end">
+                                                    <div class="inline-flex p-0.5 rounded-[8px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
+                                                        <button type="button"
+                                                                @click="draft.merchant_prices[merchant.code].fee_type = 'percent'"
+                                                                :class="draft.merchant_prices[merchant.code].fee_type === 'percent' ? 'bg-[#111827] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                            % Komisi
+                                                        </button>
+                                                        <button type="button"
+                                                                @click="draft.merchant_prices[merchant.code].fee_type = 'nominal'"
+                                                                :class="draft.merchant_prices[merchant.code].fee_type === 'nominal' ? 'bg-[#111827] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-1 text-[10.5px] rounded-[6px] transition cursor-pointer">
+                                                            Rp Fix
+                                                        </button>
+                                                    </div>
 
-                                                <div x-show="draft.merchant_prices[merchant.code].type === 'percent'" class="relative w-24">
-                                                    <input type="number" min="0" max="500" step="1"
-                                                           x-model="draft.merchant_prices[merchant.code].value"
-                                                           placeholder="20"
-                                                           class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[8px] pl-2.5 pr-6 py-1.5 text-[12px] font-bold text-[#df5826] outline-none">
-                                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#df5826] pointer-events-none">%</span>
-                                                </div>
+                                                    <div x-show="draft.merchant_prices[merchant.code].fee_type !== 'nominal'" class="relative w-24">
+                                                        <input type="number" min="0" max="100" step="0.01"
+                                                               x-model="draft.merchant_prices[merchant.code].fee_value"
+                                                               placeholder="0"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#111827] rounded-[8px] pl-2.5 pr-6 py-1.5 text-[12px] font-bold text-[#111827] outline-none">
+                                                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#7f837e] pointer-events-none">%</span>
+                                                    </div>
 
-                                                <span class="text-[11px] font-semibold text-[#df5826] min-w-[90px] text-right"
-                                                      x-text="merchantPreviewPrice(draft, merchant.code) ? ('→ ' + formatRp(merchantPreviewPrice(draft, merchant.code))) : 'Ikut harga normal'"></span>
+                                                    <div x-show="draft.merchant_prices[merchant.code].fee_type === 'nominal'" class="relative w-32">
+                                                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-[#7f837e] pointer-events-none">Rp</span>
+                                                        <input type="number" min="0" step="100"
+                                                               x-model="draft.merchant_prices[merchant.code].fee_value"
+                                                               placeholder="0"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#111827] rounded-[8px] pl-8 pr-2.5 py-1.5 text-[12px] font-bold text-[#111827] outline-none">
+                                                    </div>
+
+                                                    <div class="text-[11px] min-w-[95px] text-right">
+                                                        <template x-if="merchantFeeAmount(draft, merchant.code) > 0">
+                                                            <span class="font-semibold text-emerald-700" x-text="'Bersih: ' + formatRp(merchantNetPrice(draft, merchant.code))"></span>
+                                                        </template>
+                                                        <template x-if="merchantFeeAmount(draft, merchant.code) <= 0">
+                                                            <span class="text-[#9ca3af]">Tanpa potongan</span>
+                                                        </template>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </template>

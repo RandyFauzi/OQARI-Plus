@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Branch\ManageBranches;
+use App\Actions\BuildFinancialReport;
 use App\Models\BranchProduct;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
@@ -104,5 +105,99 @@ class MerchantPricingTest extends TestCase
             'items' => [['id' => $product->id, 'qty' => 1]],
         ])->assertOk();
         $this->assertSame(20000.0, (float) $taRes->json('total'));
+    }
+
+    public function test_merchant_fee_percent_and_fixed_rate_keep_pos_price_and_deduct_financial_report_gross_profit(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $branch = app(ManageBranches::class)->enable($shop, 'Outlet Utama');
+        $category = Category::create(['shop_id' => $shop->id, 'name' => 'Burger']);
+        $product = Product::factory()->create([
+            'shop_id' => $shop->id,
+            'category_id' => $category->id,
+            'category_name' => $category->name,
+            'name' => 'Jawara',
+            'price' => 17000,
+            'cogs' => 8000,
+            'is_sold_out' => false,
+        ]);
+
+        // Gojek: harga POS Rp 35.000, komisi 46.62% -> potongan Rp 16.317, bersih Rp 18.683
+        // Shopee: harga POS Rp 25.000, fee fix Rp 5.000 -> potongan Rp 5.000, bersih Rp 20.000
+        $this->actingAs($owner)->postJson('/admin/api/menu/bulk', [
+            'items' => [[
+                'id' => $product->id,
+                'name' => 'Jawara',
+                'price' => 17000,
+                'category_id' => $category->id,
+                'is_merchant_price_active' => '1',
+                'merchant_prices' => json_encode([
+                    'GOJEK' => ['type' => 'nominal', 'value' => 35000, 'fee_type' => 'percent', 'fee_value' => 46.62],
+                    'SHOPEE' => ['type' => 'nominal', 'value' => 25000, 'fee_type' => 'nominal', 'fee_value' => 5000],
+                ]),
+            ]],
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $product->refresh();
+        $this->assertSame(35000.0, $product->priceForChannel('GOJEK'));
+        $this->assertSame(16317.0, $product->merchantFeeForChannel('GOJEK'));
+        $this->assertSame(25000.0, $product->priceForChannel('SHOPEE'));
+        $this->assertSame(5000.0, $product->merchantFeeForChannel('SHOPEE'));
+
+        $register = CashRegister::where('branch_id', $branch->id)->firstOrFail();
+        CashRegisterSession::create([
+            'cash_register_id' => $register->id,
+            'user_id' => $owner->id,
+            'opened_at' => now(),
+            'status' => 'OPEN',
+            'opening_cash' => 100000,
+        ]);
+
+        // POS Gojek checkout -> total tetap Rp 35.000, snapshot fee = Rp 16.317
+        $gojekRes = $this->actingAs($owner)->postJson(route('branch.admin.pos.orders.submit', ['operatingBranch' => $branch->slug]), [
+            'request_id' => (string) Str::uuid(),
+            'order_channel' => 'GOJEK',
+            'merchant_order_code' => 'GK-777',
+            'payment_method' => 'OTHER',
+            'amount_paid' => 35000,
+            'items' => [['id' => $product->id, 'qty' => 1]],
+        ])->assertOk();
+        $this->assertSame(35000.0, (float) $gojekRes->json('total'));
+
+        // POS Shopee checkout -> total tetap Rp 25.000, snapshot fee = Rp 5.000
+        $shopeeRes = $this->actingAs($owner)->postJson(route('branch.admin.pos.orders.submit', ['operatingBranch' => $branch->slug]), [
+            'request_id' => (string) Str::uuid(),
+            'order_channel' => 'SHOPEE',
+            'merchant_order_code' => 'SP-888',
+            'payment_method' => 'OTHER',
+            'amount_paid' => 25000,
+            'items' => [['id' => $product->id, 'qty' => 1]],
+        ])->assertOk();
+        $this->assertSame(25000.0, (float) $shopeeRes->json('total'));
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $gojekRes->json('order_id'),
+            'grand_total' => 35000,
+            'merchant_fee_amount' => 16317,
+        ]);
+        $this->assertDatabaseHas('orders', [
+            'id' => $shopeeRes->json('order_id'),
+            'grand_total' => 25000,
+            'merchant_fee_amount' => 5000,
+        ]);
+
+        // Laporan Keuangan:
+        // Gross sales = 60.000, Merchant fee = 21.317, Net sales = 38.683, COGS = 16.000, Gross profit = 22.683
+        $report = app(BuildFinancialReport::class)->execute($owner, [
+            'date' => now(config('attendance.timezone'))->toDateString(),
+            'period' => 'daily',
+        ]);
+
+        $this->assertSame(60000.0, (float) $report['grossSales']);
+        $this->assertSame(21317.0, (float) $report['merchantFeeTotal']);
+        $this->assertSame(38683.0, (float) $report['netSales']);
+        $this->assertSame(16000.0, (float) $report['totalCogs']);
+        $this->assertSame(22683.0, (float) $report['grossProfit']);
     }
 }
