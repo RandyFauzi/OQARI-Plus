@@ -123,6 +123,48 @@ class LiveOrderManagementController extends Controller
         return view('receipts.thermal', compact('receiptData', 'shop', 'paperWidth'));
     }
 
+    public function receiptPayload(int $orderId, Request $request, BranchStorefrontResolver $storefront): JsonResponse
+    {
+        $order = Order::with('items.product.category', 'table', 'shop', 'branch')
+            ->where('shop_id', Auth::user()->shop_id)
+            ->findOrFail($orderId);
+
+        $receiptData = $this->receipts->build($order);
+        $shop = ($order->branch && $order->shop?->branches_enabled)
+            ? $storefront->apply($order->shop, $order->branch)
+            : $order->shop;
+
+        $receiptSettings = $shop->receipt_settings ?? [];
+
+        return response()->json([
+            'order_id' => $order->id,
+            'order_number' => $receiptData->orderNumber,
+            'created_at' => $receiptData->date,
+            'cashier_name' => $receiptData->cashierName,
+            'customer_name' => $receiptData->customer['name'] ?? $order->customer_name ?? 'Walk-in',
+            'table_name' => $receiptData->tableName,
+            'fulfillment_type' => $receiptData->fulfillmentType,
+            'payment_method' => $receiptData->paymentMethod,
+            'payment_status' => $receiptData->paymentStatus,
+            'subtotal' => (float) $receiptData->subtotal,
+            'discount' => (float) $receiptData->discount,
+            'tax' => (float) $receiptData->tax,
+            'service_charge' => (float) $receiptData->serviceCharge,
+            'grand_total' => (float) $receiptData->grandTotal,
+            'amount_paid' => (float) $receiptData->amountPaid,
+            'change_amount' => (float) $receiptData->change,
+            'shop' => [
+                'name' => $shop->name ?? 'OQARI POS',
+                'address' => $shop->address ?? null,
+                'phone' => $shop->phone ?? null,
+                'slogan' => $shop->slogan ?? null,
+                'receipt_header' => $receiptSettings['header_text'] ?? $shop->receipt_header ?? null,
+                'receipt_footer' => $receiptSettings['footer_text'] ?? $shop->receipt_footer ?? 'Terima kasih atas kunjungan Anda!',
+            ],
+            'items' => $receiptData->items,
+        ]);
+    }
+
     public function testPrint(Request $request, BranchContext $branches, BranchStorefrontResolver $storefront): View
     {
         $shop = Auth::user()->shop;

@@ -168,6 +168,33 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             }
         },
 
+        async printOrderReceipt() {
+            if (!this.order?.id || this.pending) return;
+            const printer = window.oqariEscPosPrinter;
+            const status = printer?.getStatus?.();
+            const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && status?.connected && status.settings?.mode !== 'browser') {
+                this.pending = true;
+                this.error = '';
+                try {
+                    const receiptData = await this.send('/admin/api/orders/' + this.order.id + '/receipt-data');
+                    await printer.printReceipt(receiptData, { type: 'customer' });
+                    return;
+                } catch (err) {
+                    this.error = err?.message || 'Direct print gagal, membuka browser print...';
+                } finally {
+                    this.pending = false;
+                }
+            }
+
+            if (typeof window.printReceiptSilently === 'function') {
+                window.printReceiptSilently('/admin/api/orders/' + this.order.id + '/print?type=customer&width=' + width);
+            } else {
+                window.open(window.oqariBranchUrl('/admin/api/orders/' + this.order.id + '/print?type=customer&width=' + width), '_blank');
+            }
+        },
+
         remainingItemQty(item) {
             if (!item) return 0;
             return Math.max(0, Number(item.quantity || 0) - Number(item.voided_quantity || 0));

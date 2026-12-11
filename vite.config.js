@@ -20,6 +20,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/admin/dashboard-app.js',
                 'resources/js/admin/pos-offline.js',
+                'resources/js/admin/escpos-printer.js',
                 'resources/js/admin/pos-app.js',
             ],
             refresh: true,

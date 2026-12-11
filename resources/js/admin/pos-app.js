@@ -102,6 +102,93 @@ export function posApp(customerScreen = null) {
         offlineNeedsReauth: false,
         offlineQueueModal: { show: false },
 
+        // Direct Thermal Printer State
+        printerModal: { show: false, busy: false, error: '' },
+        printerStatus: {
+            connected: false,
+            transport: null,
+            deviceName: '',
+            bleSupported: false,
+            usbSupported: false,
+            settings: { mode: 'auto', paperWidth: '58mm', autoPrint: false, autoCut: true, openDrawer: false, deviceName: '' },
+        },
+
+        initPrinterSupport() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer) return;
+            this.printerStatus = printer.getStatus();
+            printer.onStatusChange((next) => {
+                this.printerStatus = next;
+            });
+        },
+
+        async connectBluetoothPrinter() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerModal.busy) return;
+            this.printerModal.busy = true;
+            this.printerModal.error = '';
+            try {
+                this.printerStatus = await printer.connectBluetooth();
+                this.notify(`Printer Bluetooth terhubung: ${this.printerStatus.deviceName}`, 'success');
+            } catch (err) {
+                this.printerModal.error = err?.message || 'Gagal menghubungkan printer Bluetooth.';
+            } finally {
+                this.printerModal.busy = false;
+            }
+        },
+
+        async connectUsbPrinter() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerModal.busy) return;
+            this.printerModal.busy = true;
+            this.printerModal.error = '';
+            try {
+                this.printerStatus = await printer.connectUsb();
+                this.notify(`Printer USB terhubung: ${this.printerStatus.deviceName}`, 'success');
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.printerModal.error = err?.message || 'Gagal menghubungkan printer USB.';
+                }
+            } finally {
+                this.printerModal.busy = false;
+            }
+        },
+
+        async disconnectPrinter() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerModal.busy) return;
+            this.printerModal.busy = true;
+            this.printerModal.error = '';
+            try {
+                this.printerStatus = await printer.disconnect();
+                this.notify('Koneksi printer diputus.', 'info');
+            } finally {
+                this.printerModal.busy = false;
+            }
+        },
+
+        updatePrinterSettings(partial) {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer) return;
+            printer.saveSettings(partial);
+            this.printerStatus = printer.getStatus();
+        },
+
+        async testDirectPrint() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerModal.busy) return;
+            this.printerModal.busy = true;
+            this.printerModal.error = '';
+            try {
+                await printer.testPrint(window.POS_INITIAL_DATA?.shopInfo || {});
+                this.notify('Test print struk berhasil dikirim ke printer thermal!', 'success');
+            } catch (err) {
+                this.printerModal.error = err?.message || 'Gagal mengirim test print.';
+            } finally {
+                this.printerModal.busy = false;
+            }
+        },
+
         offlineScopeKey() {
             return window.oqariPosOffline?.buildScopeKey(
                 window.POS_INITIAL_DATA?.shopId,
@@ -214,6 +301,7 @@ export function posApp(customerScreen = null) {
         init() {
             this.initCustomerDisplaySync();
             this.initOfflineSupport();
+            this.initPrinterSupport();
             this.fetchIncoming();
             setInterval(() => { if (this.isOnline) this.fetchIncoming(); }, 5000);
             if (window.POS_INITIAL_DATA?.canManagePayments && window.POS_INITIAL_DATA?.staticQrisReady) {
@@ -1213,6 +1301,9 @@ export function posApp(customerScreen = null) {
                     offlineReceipt: { ...receiptSnapshot, local_receipt_no: queued.local_receipt_no },
                 };
                 this.notify(`Transaksi disimpan offline (${queued.local_receipt_no}). Akan sinkron otomatis saat online.`, 'info');
+                if (this.printerStatus?.settings?.autoPrint) {
+                    this.printReceipt('customer');
+                }
             };
 
             try {
@@ -1226,6 +1317,9 @@ export function posApp(customerScreen = null) {
                     this.paymentModal.show = false;
                     this.successScreen = { show: true, total: res.total, change: res.change ?? 0, orderId: res.order_id, isOffline: false };
                     this.fetchIncoming();
+                    if (this.printerStatus?.settings?.autoPrint) {
+                        this.printReceipt('customer');
+                    }
                 }
             } catch (e) {
                 if (window.oqariPosOffline?.isLikelyNetworkError(e) && !this.recalledOrderId) {
@@ -1244,17 +1338,52 @@ export function posApp(customerScreen = null) {
         },
 
         // ── Success / New Order ───────────────
-        printReceipt(type = 'customer') {
+        async printReceipt(type = 'customer') {
             if (this.successScreen.isOffline && this.successScreen.offlineReceipt) {
-                this.printOfflineReceipt(this.successScreen.offlineReceipt, type);
+                await this.printOfflineReceipt(this.successScreen.offlineReceipt, type);
                 return;
             }
             if (!this.successScreen.orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=${type}`);
+
+            const printer = window.oqariEscPosPrinter;
+            const status = printer?.getStatus?.();
+            const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && status?.connected && status.settings?.mode !== 'browser') {
+                try {
+                    const res = await window.oqariFetch(`/admin/api/orders/${this.successScreen.orderId}/receipt-data`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        await printer.printReceipt(data, { type });
+                        return;
+                    }
+                } catch (err) {
+                    this.notify(err?.message || 'Direct print gagal, beralih ke Browser Print.', 'error');
+                }
+            }
+
+            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=${type}&width=${width}`);
         },
-        printOfflineReceipt(receipt, type = 'customer') {
+        async printOfflineReceipt(receipt, type = 'customer') {
+            if (!receipt) return;
+            const printer = window.oqariEscPosPrinter;
+            const status = printer?.getStatus?.();
+            if (printer && status?.connected && status.settings?.mode !== 'browser') {
+                try {
+                    await printer.printReceipt({
+                        ...receipt,
+                        shop: window.POS_INITIAL_DATA?.shopInfo || {},
+                    }, { type });
+                    return;
+                } catch (err) {
+                    this.notify(err?.message || 'Direct print offline gagal, beralih ke Browser Print.', 'error');
+                }
+            }
+
             const offline = window.oqariPosOffline;
-            if (!offline || !receipt) return;
+            if (!offline) return;
             const html = offline.buildOfflineReceiptHtml(receipt, window.POS_INITIAL_DATA?.shopInfo || {}, type);
             const iframe = this.ensureReceiptIframe();
             iframe.removeAttribute('src');
@@ -1266,17 +1395,27 @@ export function posApp(customerScreen = null) {
                 } catch {}
             };
         },
-        printAll() {
+        async printAll() {
             if (this.successScreen.isOffline && this.successScreen.offlineReceipt) {
-                this.printOfflineReceipt(this.successScreen.offlineReceipt, 'customer');
+                await this.printOfflineReceipt(this.successScreen.offlineReceipt, 'customer');
                 setTimeout(() => {
                     this.printOfflineReceipt(this.successScreen.offlineReceipt, 'kitchen');
                 }, 800);
                 return;
             }
             if (!this.successScreen.orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=customer`);
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen`);
+            const printer = window.oqariEscPosPrinter;
+            const status = printer?.getStatus?.();
+            const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && status?.connected && status.settings?.mode !== 'browser') {
+                await this.printReceipt('customer');
+                await this.printReceipt('kitchen');
+                return;
+            }
+
+            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=customer&width=${width}`);
+            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen&width=${width}`);
         },
         ensureReceiptIframe() {
             let iframe = document.getElementById('receipt-print-iframe');

@@ -19,7 +19,7 @@
     </script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#df5826">
-    @vite(['resources/css/app.css', 'resources/js/admin/pos-offline.js', 'resources/js/admin/pos-app.js', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/admin/pos-offline.js', 'resources/js/admin/escpos-printer.js', 'resources/js/admin/pos-app.js', 'resources/js/app.js'])
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -150,6 +150,17 @@
             <span class="w-2 h-2 rounded-full" :class="isOnline ? 'bg-emerald-500' : 'bg-amber-500'"></span>
             <span class="hidden md:inline" x-text="isOnline ? 'Online' : 'Offline'"></span>
         </div>
+
+        {{-- Direct Thermal Printer Settings Button --}}
+        <button type="button"
+                @click="printerModal.show = true; printerModal.error = ''"
+                :class="printerStatus.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100' : 'bg-white border-[#e6e5e0] text-[#1e211f] hover:border-[#df5826]'"
+                class="h-[34px] px-2.5 rounded-[9px] border text-[11px] font-semibold inline-flex items-center gap-1.5 transition shrink-0 cursor-pointer"
+                :title="printerStatus.connected ? ('Printer terhubung: ' + printerStatus.deviceName) : 'Pengaturan Direct Thermal Printer (Bluetooth/USB)'">
+            <i class="fas fa-print text-[11px]" :class="printerStatus.connected ? 'text-emerald-600' : 'text-[#df5826]'"></i>
+            <span class="hidden lg:inline" x-text="printerStatus.connected ? (printerStatus.deviceName || 'Printer Aktif') : 'Printer'"></span>
+            <span class="w-1.5 h-1.5 rounded-full" :class="printerStatus.connected ? 'bg-emerald-500' : 'bg-gray-300'"></span>
+        </button>
 
         {{-- Offline Queue Badge --}}
         <button type="button"
@@ -1275,6 +1286,134 @@
                 <i class="fas fa-check" x-show="!paymentPending"></i>
                 <i class="fas fa-spinner fa-spin" x-show="paymentPending" x-cloak></i>
                 <span x-text="paymentPending ? 'Menyimpan...' : (recalledOrderId ? 'Ya, Update' : 'Ya, Open Bill')"></span>
+            </button>
+        </div>
+    </div>
+</div>
+
+{{-- ═══════════════════════════════════════════════════════════ --}}
+{{-- PENGATURAN PRINTER MODAL (DIRECT THERMAL ESC/POS)           --}}
+{{-- ═══════════════════════════════════════════════════════════ --}}
+<div x-show="printerModal.show" x-cloak x-transition
+     class="fixed inset-0 z-[75] bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-[#e6e5e0] rounded-[24px] p-6 max-w-md w-full shadow-2xl relative"
+         @click.outside="printerModal.show = false">
+        <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+                <h3 class="text-[18px] font-bold text-[#111827] leading-tight">Pengaturan Printer Kasir</h3>
+                <p class="text-[12px] text-[#53565a] mt-0.5">
+                    Cetak struk langsung ke printer thermal tanpa dialog Android Print Spooler.
+                </p>
+            </div>
+            <button type="button" @click="printerModal.show = false"
+                    class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center shrink-0 cursor-pointer">
+                <i class="fas fa-times text-xs"></i>
+            </button>
+        </div>
+
+        {{-- Connection Status --}}
+        <div :class="printerStatus.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-[#f8f9fa] border-[#e6e5e0] text-[#1e211f]'"
+             class="rounded-[14px] border p-3.5 mb-4 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="printerStatus.connected ? 'bg-emerald-500' : 'bg-gray-400'"></span>
+                    <span class="text-[13px] font-bold truncate"
+                          x-text="printerStatus.connected ? (printerStatus.deviceName || 'Printer Terhubung') : 'Belum Terhubung (Mode Browser Print)'"></span>
+                </div>
+                <p class="text-[11px] opacity-80 mt-0.5"
+                   x-text="printerStatus.connected
+                       ? ('Terhubung via ' + (printerStatus.transport === 'bluetooth' ? 'Bluetooth BLE' : 'Kabel USB (WebUSB)'))
+                       : 'Hubungkan Bluetooth BLE atau kabel USB OTG untuk cetak 1-klik.'"></p>
+            </div>
+            <button type="button"
+                    x-show="printerStatus.connected"
+                    @click="disconnectPrinter()"
+                    :disabled="printerModal.busy"
+                    class="px-2.5 py-1.5 rounded-[8px] bg-white border border-red-200 text-red-600 text-[11px] font-bold hover:bg-red-50 shrink-0 cursor-pointer">
+                Putus
+            </button>
+        </div>
+
+        {{-- Error / Diagnostic Box --}}
+        <div x-show="printerModal.error" x-cloak class="mb-4 rounded-[12px] border border-red-200 bg-red-50 p-3 text-[11.5px] text-red-800 leading-snug" x-text="printerModal.error"></div>
+
+        {{-- Connect Buttons --}}
+        <div class="grid grid-cols-2 gap-2.5 mb-4">
+            <button type="button"
+                    @click="connectBluetoothPrinter()"
+                    :disabled="printerModal.busy"
+                    class="py-2.5 px-3 rounded-[12px] border border-[#df5826] bg-[#fff6f0] hover:bg-[#ffecdf] text-[#df5826] text-[12px] font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50">
+                <i class="fab fa-bluetooth-b"></i>
+                <span>Scan Bluetooth BLE</span>
+            </button>
+            <button type="button"
+                    @click="connectUsbPrinter()"
+                    :disabled="printerModal.busy"
+                    class="py-2.5 px-3 rounded-[12px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#111827] text-[12px] font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50">
+                <i class="fas fa-usb"></i>
+                <span>Hubungkan USB OTG</span>
+            </button>
+        </div>
+
+        {{-- Paper Size --}}
+        <div class="mb-4">
+            <label class="block text-[12px] font-bold text-[#111827] mb-1.5">Ukuran Kertas Thermal</label>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button"
+                        @click="updatePrinterSettings({ paperWidth: '58mm' })"
+                        :class="printerStatus.settings.paperWidth === '58mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-[#e6e5e0] bg-white text-[#53565a]'"
+                        class="py-2 px-3 rounded-[10px] border text-[12px] cursor-pointer">
+                    58mm (32 karakter)
+                </button>
+                <button type="button"
+                        @click="updatePrinterSettings({ paperWidth: '80mm' })"
+                        :class="printerStatus.settings.paperWidth === '80mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-[#e6e5e0] bg-white text-[#53565a]'"
+                        class="py-2 px-3 rounded-[10px] border text-[12px] cursor-pointer">
+                    80mm (48 karakter)
+                </button>
+            </div>
+        </div>
+
+        {{-- Toggles --}}
+        <div class="space-y-2.5 mb-4 rounded-[14px] border border-[#e6e5e0] bg-[#fafaf8] p-3.5 text-[12px]">
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="font-medium text-[#111827]">Auto-Print setelah pembayaran lunas</span>
+                <input type="checkbox" :checked="printerStatus.settings.autoPrint"
+                       @change="updatePrinterSettings({ autoPrint: $event.target.checked })"
+                       class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+            </label>
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="font-medium text-[#111827]">Auto-Cut kertas setelah cetak</span>
+                <input type="checkbox" :checked="printerStatus.settings.autoCut"
+                       @change="updatePrinterSettings({ autoCut: $event.target.checked })"
+                       class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+            </label>
+            <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <span class="font-medium text-[#111827]">Buka Laci Kasir (Cash Drawer) saat Tunai</span>
+                <input type="checkbox" :checked="printerStatus.settings.openDrawer"
+                       @change="updatePrinterSettings({ openDrawer: $event.target.checked })"
+                       class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+            </label>
+        </div>
+
+        {{-- SPP Notice --}}
+        <p class="text-[11px] text-[#71717a] mb-4 leading-relaxed">
+            <i class="fas fa-circle-info text-[#df5826] mr-1"></i>
+            Jika printer Blueprint Anda hanya mendukung <strong>Bluetooth Classic (SPP)</strong> dan tidak muncul di daftar scan BLE, hubungkan lewat <strong>Kabel USB OTG</strong> atau gunakan <strong>Browser Print</strong>.
+        </p>
+
+        {{-- Footer Actions --}}
+        <div class="flex items-center gap-2.5">
+            <button type="button"
+                    @click="testDirectPrint()"
+                    :disabled="!printerStatus.connected || printerModal.busy"
+                    class="flex-1 py-2.5 px-4 rounded-[10px] bg-gradient-to-b from-[#f06428] to-[#df5826] text-white text-[12.5px] font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer inline-flex items-center justify-center gap-2">
+                <i class="fas" :class="printerModal.busy ? 'fa-spinner fa-spin' : 'fa-print'"></i>
+                <span x-text="printerModal.busy ? 'Mengirim...' : 'Test Print Struk'"></span>
+            </button>
+            <button type="button" @click="printerModal.show = false"
+                    class="py-2.5 px-4 rounded-[10px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#53565a] text-[12.5px] font-semibold cursor-pointer">
+                Tutup
             </button>
         </div>
     </div>

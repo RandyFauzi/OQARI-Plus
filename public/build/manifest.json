@@ -4,7 +4,7 @@
     "name": "order-channels"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DGdVLCIz.css",
+    "file": "assets/app-DTz1raOU.css",
     "name": "app",
     "names": [
       "app.css"
@@ -21,8 +21,14 @@
       "_order-channels-DKrZ36w3.js"
     ]
   },
+  "resources/js/admin/escpos-printer.js": {
+    "file": "assets/escpos-printer-BYJY_6_0.js",
+    "name": "escpos-printer",
+    "src": "resources/js/admin/escpos-printer.js",
+    "isEntry": true
+  },
   "resources/js/admin/pos-app.js": {
-    "file": "assets/pos-app-gFQUQGJa.js",
+    "file": "assets/pos-app-BzAOJXX_.js",
     "name": "pos-app",
     "src": "resources/js/admin/pos-app.js",
     "isEntry": true,
@@ -37,7 +43,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-DfmmF3uw.js",
+    "file": "assets/app-DjvC9yCN.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

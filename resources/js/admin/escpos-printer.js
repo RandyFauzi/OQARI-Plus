@@ -1,0 +1,573 @@
+const STORAGE_KEY = 'oqari_pos_printer_settings_v1';
+const BLE_CHUNK_SIZE = 100;
+const BLE_CHUNK_DELAY_MS = 25;
+const USB_CHUNK_SIZE = 256;
+
+const KNOWN_BLE_PRINTER_SERVICES = [
+    '000018f0-0000-1000-8000-00805f9b34fb',
+    'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+    '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    '0000ffe0-0000-1000-8000-00805f9b34fb',
+    '0000ff00-0000-1000-8000-00805f9b34fb',
+    'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+    '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+];
+
+const DEFAULT_SETTINGS = {
+    mode: 'auto', // 'auto' | 'bluetooth' | 'usb' | 'browser'
+    paperWidth: '58mm', // '58mm' | '80mm'
+    autoPrint: false,
+    autoCut: true,
+    openDrawer: false,
+    deviceName: '',
+};
+
+let memorySettings = { ...DEFAULT_SETTINGS };
+
+const connectionState = {
+    transport: null, // 'bluetooth' | 'usb' | null
+    deviceName: '',
+    bleDevice: null,
+    bleCharacteristic: null,
+    usbDevice: null,
+    usbInterfaceNumber: null,
+    usbEndpointNumber: null,
+};
+
+const listeners = new Set();
+
+function notifyListeners() {
+    const status = getStatus();
+    listeners.forEach((fn) => {
+        try {
+            fn(status);
+        } catch {
+            // ignore listener errors
+        }
+    });
+}
+
+export function onStatusChange(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+}
+
+export function loadSettings() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                memorySettings = { ...DEFAULT_SETTINGS, ...parsed };
+            }
+        }
+    } catch {
+        // ignore storage errors
+    }
+    return { ...memorySettings };
+}
+
+export function saveSettings(partial = {}) {
+    const next = { ...loadSettings(), ...partial };
+    memorySettings = next;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        }
+    } catch {
+        // ignore storage errors
+    }
+    notifyListeners();
+    return { ...next };
+}
+
+export function getStatus() {
+    const settings = loadSettings();
+    const bleConnected = Boolean(connectionState.bleDevice?.gatt?.connected && connectionState.bleCharacteristic);
+    const usbConnected = Boolean(connectionState.usbDevice?.opened && connectionState.usbEndpointNumber !== null);
+
+    let transport = null;
+    if (bleConnected) transport = 'bluetooth';
+    else if (usbConnected) transport = 'usb';
+
+    return {
+        connected: Boolean(transport),
+        transport,
+        deviceName: transport ? connectionState.deviceName : '',
+        bleSupported: typeof navigator !== 'undefined' && Boolean(navigator.bluetooth),
+        usbSupported: typeof navigator !== 'undefined' && Boolean(navigator.usb),
+        settings,
+    };
+}
+
+function sanitizeText(str) {
+    return String(str ?? '')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/[\u201C\u201D]/g, '"')
+        .replace(/[\u2013\u2014]/g, '-')
+        .replace(/\u00A0/g, ' ')
+        .replace(/[^\x20-\x7E\n]/g, ' ');
+}
+
+function encodeAscii(str) {
+    const clean = sanitizeText(str);
+    const bytes = new Uint8Array(clean.length);
+    for (let i = 0; i < clean.length; i += 1) {
+        bytes[i] = clean.charCodeAt(i) & 0x7f;
+    }
+    return bytes;
+}
+
+function concatBytes(parts) {
+    const total = parts.reduce((sum, p) => sum + p.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+        out.set(part, offset);
+        offset += part.length;
+    }
+    return out;
+}
+
+function formatNumber(amount) {
+    const num = Math.round(Number(amount || 0));
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function wrapText(text, maxCols) {
+    const clean = sanitizeText(text).trim();
+    if (!clean) return [];
+    const words = clean.split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const word of words) {
+        if (!current) {
+            current = word;
+        } else if (current.length + 1 + word.length <= maxCols) {
+            current += ' ' + word;
+        } else {
+            lines.push(current);
+            current = word;
+        }
+    }
+    if (current) lines.push(current);
+    return lines;
+}
+
+function padLine(left, right, cols) {
+    const l = sanitizeText(left);
+    const r = sanitizeText(right);
+    const spaces = cols - l.length - r.length;
+    if (spaces >= 1) {
+        return l + ' '.repeat(spaces) + r;
+    }
+    const maxLeft = Math.max(4, cols - r.length - 1);
+    return l.slice(0, maxLeft) + ' ' + r;
+}
+
+function delay(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function buildEscPosBytes(receiptData = {}, options = {}) {
+    const settings = { ...loadSettings(), ...options };
+    const cols = settings.paperWidth === '80mm' ? 48 : 32;
+    const type = options.type === 'kitchen' ? 'kitchen' : 'customer';
+    const divider = '-'.repeat(cols);
+
+    const ESC = 0x1B;
+    const GS = 0x1D;
+    const LF = 0x0A;
+
+    const CMD_INIT = new Uint8Array([ESC, 0x40]);
+    const CMD_ALIGN_LEFT = new Uint8Array([ESC, 0x61, 0x00]);
+    const CMD_ALIGN_CENTER = new Uint8Array([ESC, 0x61, 0x01]);
+    const CMD_BOLD_ON = new Uint8Array([ESC, 0x45, 0x01]);
+    const CMD_BOLD_OFF = new Uint8Array([ESC, 0x45, 0x00]);
+    const CMD_SIZE_NORMAL = new Uint8Array([GS, 0x21, 0x00]);
+    const CMD_SIZE_TALL = new Uint8Array([GS, 0x21, 0x01]);
+    const CMD_CUT = new Uint8Array([GS, 0x56, 0x42, 0x00]);
+    const CMD_DRAWER = new Uint8Array([ESC, 0x70, 0x00, 0x19, 0xFA]);
+
+    const chunks = [CMD_INIT];
+    const pushLine = (text = '') => {
+        chunks.push(encodeAscii(text), new Uint8Array([LF]));
+    };
+
+    const paymentMethod = String(receiptData.payment_method || '').toUpperCase();
+    if (settings.openDrawer && type === 'customer' && paymentMethod === 'CASH') {
+        chunks.push(CMD_DRAWER);
+    }
+
+    const shop = receiptData.shop || {};
+    chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON, CMD_SIZE_TALL);
+    if (type === 'kitchen') {
+        pushLine('TIKET DAPUR');
+    } else {
+        for (const line of wrapText((shop.name || 'OQARI POS').toUpperCase(), cols)) {
+            pushLine(line);
+        }
+    }
+    chunks.push(CMD_SIZE_NORMAL, CMD_BOLD_OFF);
+
+    if (type === 'customer') {
+        if (shop.address) {
+            for (const line of wrapText(shop.address, cols)) pushLine(line);
+        }
+        if (shop.phone) {
+            pushLine('Telp: ' + shop.phone);
+        }
+        if (shop.receipt_header) {
+            for (const line of wrapText(shop.receipt_header, cols)) pushLine(line);
+        }
+    }
+
+    chunks.push(CMD_ALIGN_LEFT);
+    pushLine(divider);
+
+    const orderNo = receiptData.order_number || receiptData.local_receipt_no || (receiptData.order_id ? '#' + receiptData.order_id : '-');
+    pushLine('No   : ' + orderNo);
+    if (receiptData.created_at) {
+        pushLine('Tgl  : ' + receiptData.created_at);
+    }
+    if (receiptData.cashier_name) {
+        pushLine('Kasir: ' + receiptData.cashier_name);
+    }
+    if (receiptData.customer_name) {
+        pushLine('Plg  : ' + receiptData.customer_name);
+    }
+    if (receiptData.table_name) {
+        pushLine('Meja : ' + receiptData.table_name);
+    }
+
+    const fulfillment = String(receiptData.fulfillment_type || 'DINE_IN').toUpperCase();
+    chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON);
+    pushLine(`[ ${fulfillment.replace('_', ' ')} ]`);
+    chunks.push(CMD_BOLD_OFF, CMD_ALIGN_LEFT);
+    pushLine(divider);
+
+    const items = Array.isArray(receiptData.items) ? receiptData.items : [];
+    for (const item of items) {
+        const qty = Number(item.qty ?? item.quantity ?? 1);
+        const name = item.name || item.product_name || 'Item';
+        const lineSubtotal = Number(item.subtotal ?? (Number(item.unit_price ?? item.price ?? 0) * qty));
+
+        if (type === 'kitchen') {
+            chunks.push(CMD_BOLD_ON);
+            for (const l of wrapText(`${qty}x ${name}`, cols)) pushLine(l);
+            chunks.push(CMD_BOLD_OFF);
+        } else {
+            const left = `${qty}x ${name}`;
+            const right = formatNumber(lineSubtotal);
+            if (left.length + 1 + right.length <= cols) {
+                pushLine(padLine(left, right, cols));
+            } else {
+                const wrapped = wrapText(left, cols);
+                wrapped.forEach((l, idx) => {
+                    if (idx === wrapped.length - 1) {
+                        pushLine(padLine(l, right, cols));
+                    } else {
+                        pushLine(l);
+                    }
+                });
+            }
+        }
+
+        if (item.variant_name || item.variant) {
+            for (const l of wrapText('  Var: ' + (item.variant_name || item.variant), cols)) pushLine(l);
+        }
+        const modifiers = Array.isArray(item.modifiers) ? item.modifiers : [];
+        if (modifiers.length > 0) {
+            const modText = modifiers.map((m) => (typeof m === 'string' ? m : m?.name)).filter(Boolean).join(', ');
+            if (modText) {
+                for (const l of wrapText('  + ' + modText, cols)) pushLine(l);
+            }
+        }
+        if (item.notes) {
+            chunks.push(CMD_BOLD_ON);
+            for (const l of wrapText('  * ' + item.notes, cols)) pushLine(l);
+            chunks.push(CMD_BOLD_OFF);
+        }
+    }
+
+    pushLine(divider);
+
+    if (type === 'customer') {
+        const subtotal = Number(receiptData.subtotal ?? receiptData.grand_total ?? 0);
+        const discount = Number(receiptData.discount ?? receiptData.discount_amount ?? 0);
+        const tax = Number(receiptData.tax ?? receiptData.tax_amount ?? 0);
+        const service = Number(receiptData.service_charge ?? receiptData.service_charge_amount ?? 0);
+        const grandTotal = Number(receiptData.grand_total ?? subtotal);
+        const amountPaid = Number(receiptData.amount_paid ?? grandTotal);
+        const change = Number(receiptData.change_amount ?? receiptData.change ?? Math.max(0, amountPaid - grandTotal));
+
+        pushLine(padLine('Subtotal', formatNumber(subtotal), cols));
+        if (discount > 0) pushLine(padLine('Diskon', '-' + formatNumber(discount), cols));
+        if (tax > 0) pushLine(padLine('Pajak', formatNumber(tax), cols));
+        if (service > 0) pushLine(padLine('Service', formatNumber(service), cols));
+
+        chunks.push(CMD_BOLD_ON);
+        pushLine(padLine('TOTAL', 'Rp ' + formatNumber(grandTotal), cols));
+        chunks.push(CMD_BOLD_OFF);
+
+        pushLine(divider);
+        pushLine(padLine('Metode Bayar', paymentMethod || 'CASH', cols));
+        pushLine(padLine('Bayar', 'Rp ' + formatNumber(amountPaid), cols));
+        if (change > 0) {
+            pushLine(padLine('Kembali', 'Rp ' + formatNumber(change), cols));
+        }
+
+        pushLine(divider);
+        chunks.push(CMD_ALIGN_CENTER);
+        const footer = shop.receipt_footer || 'Terima kasih atas kunjungan Anda!';
+        for (const l of wrapText(footer, cols)) pushLine(l);
+        pushLine('Powered by OQARI POS');
+    } else {
+        chunks.push(CMD_ALIGN_CENTER);
+        pushLine('--- SEGERA PROSES ---');
+    }
+
+    chunks.push(new Uint8Array([LF, LF, LF]));
+    if (settings.autoCut) {
+        chunks.push(CMD_CUT);
+    }
+
+    return concatBytes(chunks);
+}
+
+async function findWritableBleCharacteristic(server) {
+    const services = await server.getPrimaryServices();
+    for (const service of services) {
+        const chars = await service.getCharacteristics();
+        for (const ch of chars) {
+            if (ch.properties?.writeWithoutResponse || ch.properties?.write) {
+                return ch;
+            }
+        }
+    }
+    return null;
+}
+
+export async function connectBluetooth() {
+    if (typeof navigator === 'undefined' || !navigator.bluetooth) {
+        throw new Error('Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop atau sambungkan via kabel USB OTG.');
+    }
+
+    let device;
+    try {
+        device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: KNOWN_BLE_PRINTER_SERVICES,
+        });
+    } catch (err) {
+        if (err?.name === 'NotFoundError') {
+            throw new Error('Printer tidak dipilih atau tidak ditemukan di mode Bluetooth BLE. Jika printer Blueprint Anda hanya mendukung Bluetooth Classic (SPP), gunakan mode Kabel USB OTG (WebUSB) atau Browser Print.');
+        }
+        throw err;
+    }
+
+    const server = await device.gatt.connect();
+    const characteristic = await findWritableBleCharacteristic(server);
+    if (!characteristic) {
+        try {
+            device.gatt.disconnect();
+        } catch {}
+        throw new Error('Printer terhubung tetapi tidak memiliki layanan cetak BLE GATT (kemungkinan Bluetooth Classic SPP). Silakan gunakan koneksi USB OTG (WebUSB) atau Browser Print.');
+    }
+
+    connectionState.bleDevice = device;
+    connectionState.bleCharacteristic = characteristic;
+    connectionState.transport = 'bluetooth';
+    connectionState.deviceName = device.name || 'Bluetooth Printer';
+
+    device.addEventListener('gattserverdisconnected', () => {
+        connectionState.bleCharacteristic = null;
+        if (connectionState.transport === 'bluetooth') {
+            connectionState.transport = null;
+        }
+        notifyListeners();
+    });
+
+    saveSettings({ deviceName: connectionState.deviceName });
+    notifyListeners();
+    return getStatus();
+}
+
+export async function connectUsb() {
+    if (typeof navigator === 'undefined' || !navigator.usb) {
+        throw new Error('Browser ini tidak mendukung WebUSB. Pastikan menggunakan Chrome Android/Desktop lewat HTTPS.');
+    }
+
+    let device;
+    try {
+        device = await navigator.usb.requestDevice({ filters: [{ classCode: 7 }] });
+    } catch (err) {
+        if (err?.name === 'NotFoundError') {
+            device = await navigator.usb.requestDevice({ filters: [] });
+        } else {
+            throw err;
+        }
+    }
+
+    await device.open();
+    if (device.configuration === null) {
+        await device.selectConfiguration(1);
+    }
+
+    let claimedInterface = null;
+    let outEndpoint = null;
+    for (const iface of device.configuration.interfaces) {
+        const alt = iface.alternate;
+        const ep = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk')
+            || alt.endpoints.find((e) => e.direction === 'out');
+        if (ep) {
+            await device.claimInterface(iface.interfaceNumber);
+            claimedInterface = iface.interfaceNumber;
+            outEndpoint = ep.endpointNumber;
+            break;
+        }
+    }
+
+    if (claimedInterface === null || outEndpoint === null) {
+        await device.close();
+        throw new Error('Endpoint cetak USB tidak ditemukan pada perangkat ini.');
+    }
+
+    connectionState.usbDevice = device;
+    connectionState.usbInterfaceNumber = claimedInterface;
+    connectionState.usbEndpointNumber = outEndpoint;
+    connectionState.transport = 'usb';
+    connectionState.deviceName = device.productName || 'USB Thermal Printer';
+
+    saveSettings({ deviceName: connectionState.deviceName });
+    notifyListeners();
+    return getStatus();
+}
+
+export async function disconnect() {
+    try {
+        if (connectionState.bleDevice?.gatt?.connected) {
+            connectionState.bleDevice.gatt.disconnect();
+        }
+    } catch {}
+    try {
+        if (connectionState.usbDevice?.opened) {
+            await connectionState.usbDevice.close();
+        }
+    } catch {}
+
+    connectionState.transport = null;
+    connectionState.deviceName = '';
+    connectionState.bleDevice = null;
+    connectionState.bleCharacteristic = null;
+    connectionState.usbDevice = null;
+    connectionState.usbInterfaceNumber = null;
+    connectionState.usbEndpointNumber = null;
+    notifyListeners();
+    return getStatus();
+}
+
+async function writeBleBytes(bytes) {
+    if (connectionState.bleDevice && !connectionState.bleDevice.gatt.connected) {
+        const server = await connectionState.bleDevice.gatt.connect();
+        connectionState.bleCharacteristic = await findWritableBleCharacteristic(server);
+    }
+    const ch = connectionState.bleCharacteristic;
+    if (!ch) {
+        throw new Error('Koneksi printer Bluetooth terputus. Silakan hubungkan ulang.');
+    }
+
+    for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
+        const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
+        if (ch.properties?.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function') {
+            await ch.writeValueWithoutResponse(chunk);
+        } else {
+            await ch.writeValueWithResponse(chunk);
+        }
+        await delay(BLE_CHUNK_DELAY_MS);
+    }
+}
+
+async function writeUsbBytes(bytes) {
+    const dev = connectionState.usbDevice;
+    const ep = connectionState.usbEndpointNumber;
+    if (!dev?.opened || ep === null) {
+        throw new Error('Koneksi printer USB terputus.');
+    }
+    for (let offset = 0; offset < bytes.length; offset += USB_CHUNK_SIZE) {
+        const chunk = bytes.slice(offset, offset + USB_CHUNK_SIZE);
+        await dev.transferOut(ep, chunk);
+    }
+}
+
+export async function printRaw(bytes) {
+    const status = getStatus();
+    if (status.transport === 'bluetooth') {
+        await writeBleBytes(bytes);
+        return { method: 'bluetooth' };
+    }
+    if (status.transport === 'usb') {
+        await writeUsbBytes(bytes);
+        return { method: 'usb' };
+    }
+    throw new Error('Printer thermal belum terhubung.');
+}
+
+export async function printReceipt(receiptData, options = {}) {
+    const settings = loadSettings();
+    const status = getStatus();
+
+    if (settings.mode !== 'browser' && status.connected) {
+        const bytes = buildEscPosBytes(receiptData, { ...settings, ...options });
+        return await printRaw(bytes);
+    }
+
+    if (typeof options.onFallback === 'function') {
+        options.onFallback(settings.paperWidth);
+        return { method: 'browser' };
+    }
+
+    throw new Error('Printer Bluetooth/USB belum terhubung.');
+}
+
+export async function testPrint(shopInfo = {}) {
+    const sample = {
+        order_number: 'TEST-0001',
+        created_at: new Date().toLocaleString('id-ID'),
+        cashier_name: 'Kasir POS',
+        customer_name: 'Test Print',
+        fulfillment_type: 'TAKEAWAY',
+        payment_method: 'CASH',
+        subtotal: 25000,
+        grand_total: 25000,
+        amount_paid: 50000,
+        change_amount: 25000,
+        shop: {
+            name: shopInfo.name || 'OQARI POS',
+            address: shopInfo.address || '',
+            receipt_footer: shopInfo.receipt_footer || 'Koneksi Direct Thermal Printer Berhasil!',
+        },
+        items: [
+            { name: 'Menu Uji Cetak', qty: 1, subtotal: 25000, notes: 'Tanpa dialog Print Spooler' },
+        ],
+    };
+
+    const bytes = buildEscPosBytes(sample, { type: 'customer' });
+    return await printRaw(bytes);
+}
+
+if (typeof window !== 'undefined') {
+    window.oqariEscPosPrinter = {
+        loadSettings,
+        saveSettings,
+        getStatus,
+        onStatusChange,
+        buildEscPosBytes,
+        connectBluetooth,
+        connectUsb,
+        disconnect,
+        printRaw,
+        printReceipt,
+        testPrint,
+    };
+}

@@ -228,6 +228,7 @@ $operatingRoutes = function (): void {
     Route::post('/admin/api/orders/{order}/batch-status', [LiveOrderManagementController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::get('/admin/api/orders/sample/test-print', [LiveOrderManagementController::class, 'testPrint'])->middleware(['can:manage-settings']);
     Route::get('/admin/api/orders/{order}/print', [LiveOrderManagementController::class, 'printOrder'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::get('/admin/api/orders/{order}/receipt-data', [LiveOrderManagementController::class, 'receiptPayload'])->whereNumber('order')->middleware(['can:view-orders', 'schema:orders'])->name('admin.orders.receipt-data');
     Route::get('/admin/api/void-reasons', [OrderVoidController::class, 'reasons'])->middleware(['can:view-orders', 'schema:pos'])->name('admin.void.reasons');
     Route::post('/admin/api/orders/{order}/void', [OrderVoidController::class, 'voidOrder'])->whereNumber('order')->middleware(['can:view-orders', 'schema:pos'])->name('admin.orders.void');
     Route::post('/admin/api/order-items/{item}/void', [OrderVoidController::class, 'voidItem'])->whereNumber('item')->middleware(['can:view-orders', 'schema:pos'])->name('admin.order-items.void');

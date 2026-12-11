@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Struk Pesanan #{{ $order->id }}</title>
 <style>
-@page { margin: 0; size: 58mm 100%; }
+@page { margin: 0; size: 58mm auto; }
 body { font-family: 'Courier New', Courier, monospace; width: 58mm; padding: 2mm; font-size: 11px; margin: 0; color: #000; line-height: 1.2; }
 h1, h2, h3, h4, p { margin: 0; padding: 0; }
 .text-center { text-align: center; }

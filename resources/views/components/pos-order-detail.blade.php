@@ -182,8 +182,8 @@
         </div>
 
         <footer x-show="order" class="flex shrink-0 flex-wrap gap-2.5 border-t border-[#e9ebf0] p-4 sm:px-6">
-            <button type="button" :disabled="pending" @click="printReceiptSilently('/admin/api/orders/' + order.id + '/print?type=customer')"
-                class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0]">
+            <button type="button" :disabled="pending" @click="printOrderReceipt()"
+                class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] cursor-pointer">
                 <img src="{{ asset('images/sparta/order-detail-print.svg') }}" class="h-4 w-4" alt=""> Cetak Struk
             </button>
             <button type="button" x-show="canVoidOrder && !voidPanel.open" :disabled="pending" @click="openVoidOrder()"

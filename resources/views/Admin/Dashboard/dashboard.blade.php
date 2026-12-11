@@ -29,7 +29,7 @@
     
     <!-- Vite Assets -->
     <link rel="manifest" href="/manifest.webmanifest">
-    @vite(['resources/css/app.css', 'resources/js/admin/dashboard-app.js', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/admin/escpos-printer.js', 'resources/js/admin/dashboard-app.js', 'resources/js/app.js'])
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
