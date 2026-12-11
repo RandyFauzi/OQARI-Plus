@@ -16,6 +16,6 @@
             <dd class="mt-1 break-all font-mono text-gray-900">{{ $password }}</dd>
         </div>
     </dl>
-    <a href="{{ route('admin.branches.access') }}" class="inline-block rounded-lg bg-gray-900 px-4 py-2 font-semibold text-white">Kembali ke Akun Outlet</a>
+    <a href="{{ route('admin.branches.index') }}" class="inline-block rounded-lg bg-gray-900 px-4 py-2 font-semibold text-white">Kembali ke Semua Cabang</a>
 </section>
 @endsection

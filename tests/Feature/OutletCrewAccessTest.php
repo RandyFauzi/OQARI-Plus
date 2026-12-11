@@ -46,7 +46,7 @@ class OutletCrewAccessTest extends TestCase
         $initialPassword = route('admin.branches.access.initial-password', $new);
         $this->actingAs($otherOwner)->post($initialPassword)->assertNotFound();
         $this->actingAs($crew)->post($initialPassword)->assertForbidden();
-        $this->actingAs($owner)->get(route('admin.branches.access'))->assertOk()->assertSee('Buat Kata Sandi Awal');
+        $this->actingAs($owner)->get(route('admin.branches.index'))->assertOk()->assertSee('Aktifkan Login Outlet');
         $this->postJson(route('admin.branches.access.enable'))->assertUnprocessable()->assertJsonValidationErrors('activation');
         $issued = $this->post($initialPassword)->assertOk()->assertSee($account->email);
         $this->assertStringContainsString('no-store', (string) $issued->headers->get('Cache-Control'));
@@ -54,7 +54,7 @@ class OutletCrewAccessTest extends TestCase
         $this->assertTrue(Hash::check($password, $account->fresh()->password));
         $this->assertFalse($account->fresh()->outlet_password_pending);
         $this->post($initialPassword)->assertConflict();
-        $this->get(route('admin.branches.access'))->assertOk()->assertDontSee($password);
+        $this->get(route('admin.branches.index'))->assertOk()->assertDontSee($password);
 
         $this->post(route('logout'))->assertRedirect();
         $this->post(route('login'), ['email' => $account->email, 'password' => $password])
@@ -70,13 +70,25 @@ class OutletCrewAccessTest extends TestCase
         $branch = Branch::factory()->create(['shop_id' => $shop->id]);
         $outside = Branch::factory()->create();
 
-        $this->actingAs($owner)->get(route('admin.branches.access'))->assertOk()->assertSee($branch->name)->assertDontSee($outside->name);
+        $this->actingAs($owner)->get(route('admin.branches.index'))->assertOk()->assertSee($branch->name)->assertDontSee($outside->name);
         $this->postJson(route('admin.branches.access.enable'))->assertUnprocessable()->assertJsonValidationErrors('activation');
-        $account = ['email' => 'outlet@example.test', 'password' => 'Outlet-Password123', 'password_confirmation' => 'Outlet-Password123'];
-        $this->put(route('admin.branches.access.account', $outside), $account)->assertNotFound();
-        $this->put(route('admin.branches.access.account', $branch), $account)->assertSessionHasNoErrors();
-        $this->put(route('admin.branches.access.pin'), ['crew_id' => $cashier->id, 'password' => '654321', 'password_confirmation' => '654321'])
-            ->assertSessionHasNoErrors();
+        $account = ['email' => 'outlet@example.test', 'password' => 'Outlet-Password123'];
+        $this->put(route('admin.branches.update', $outside), [
+            'name' => $outside->name,
+            'outlet_email' => $account['email'],
+            'outlet_password' => $account['password'],
+        ])->assertNotFound();
+        $this->put(route('admin.branches.update', $branch), [
+            'name' => $branch->name,
+            'outlet_email' => $account['email'],
+            'outlet_password' => $account['password'],
+        ])->assertSessionHasNoErrors();
+        $this->put(route('admin.users.update', $cashier), [
+            'name' => $cashier->name,
+            'email' => $cashier->email,
+            'role' => $cashier->role,
+            'crew_pin' => '654321',
+        ])->assertSessionHasNoErrors();
         $this->assertTrue(Hash::check('654321', $cashier->fresh()->crew_pin_hash));
         $this->post(route('admin.branches.access.enable'))->assertSessionHasNoErrors();
         $this->assertTrue($shop->fresh()->outlet_login_enabled);

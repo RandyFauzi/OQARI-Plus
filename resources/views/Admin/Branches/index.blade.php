@@ -92,9 +92,6 @@
         </div>
 
         @if($isOwner)
-            @if(auth()->user()->shop->branches_enabled && app(\App\Services\SchemaCompatibility::class)->missing(['outlet_access']) === [])
-                <a href="{{ route('admin.branches.access') }}" class="rounded-lg border border-gray-200 bg-white px-4 py-2 text-[13px] font-semibold text-gray-800 hover:bg-gray-50">Akun Outlet &amp; PIN Crew</a>
-            @endif
             <button type="button" @click="addBranchModal = true"
                     class="inline-flex h-[38px] w-fit cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00]">
                 <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
@@ -108,6 +105,48 @@
             <i class="fas fa-circle-check shrink-0" aria-hidden="true"></i>
             <span>{{ session('success') }}</span>
         </div>
+    @endif
+
+    @if($isOwner && auth()->user()->shop->branches_enabled && app(\App\Services\SchemaCompatibility::class)->missing(['outlet_access']) === [])
+        <section class="flex flex-col justify-between gap-3 rounded-[14px] border border-[#e9ebf0] bg-white p-4 sm:flex-row sm:items-center">
+            <div class="flex items-start gap-3">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] {{ auth()->user()->shop->outlet_login_enabled ? 'bg-emerald-50 text-emerald-600' : 'bg-[#fff6f0] text-[#df5826]' }}">
+                    <i class="fas {{ auth()->user()->shop->outlet_login_enabled ? 'fa-shield-check' : 'fa-tablet-screen-button' }} text-[14px]" aria-hidden="true"></i>
+                </span>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-[13px] font-bold text-[#111827]">Mode Login Outlet &amp; PIN Crew</h2>
+                        @if(auth()->user()->shop->outlet_login_enabled)
+                            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                Aktif
+                            </span>
+                        @else
+                            <span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                Belum Aktif
+                            </span>
+                        @endif
+                    </div>
+                    <p class="mt-0.5 text-[12px] text-[#53565a]">
+                        Email &amp; password perangkat outlet diatur di <strong>Edit cabang</strong>, sedangkan PIN 6 digit kru diatur di <strong>Manajemen Staff</strong>.
+                    </p>
+                    @error('activation')
+                        <p role="alert" class="mt-1.5 text-[12px] font-medium text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            @unless(auth()->user()->shop->outlet_login_enabled)
+                <form method="POST" action="{{ route('admin.branches.access.enable') }}" class="shrink-0">
+                    @csrf
+                    <button type="submit"
+                            class="inline-flex h-[36px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.2)] transition hover:bg-[#c94d00]">
+                        <i class="fas fa-power-off text-[11px]" aria-hidden="true"></i>
+                        <span>Aktifkan Login Outlet &amp; Crew</span>
+                    </button>
+                </form>
+            @endunless
+        </section>
     @endif
 
     @if($isOwner && isset($dashboard) && $dashboard)

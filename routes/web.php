@@ -128,11 +128,8 @@ Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('
     Route::post('/{branch}/staff', [BranchController::class, 'assign'])->name('assign');
     Route::delete('/{branch}/staff/{user}', [BranchController::class, 'unassign'])->name('unassign');
     Route::middleware('schema:outlet_access')->controller(OutletAccessController::class)->group(function () {
-        Route::get('/access', 'settings')->name('access');
-        Route::put('/{branch}/account', 'saveAccount')->whereNumber('branch')->name('access.account');
         Route::post('/{branch}/account/initial-password', 'issueInitialPassword')->whereNumber('branch')
             ->middleware(['schema:outlet_provisioning', 'throttle:30,1'])->name('access.initial-password');
-        Route::put('/access/crew-pin', 'savePin')->name('access.pin');
         Route::post('/access/enable', 'enable')->middleware('schema:outlet_provisioning')->name('access.enable');
     });
 });

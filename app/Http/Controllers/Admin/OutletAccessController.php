@@ -12,65 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OutletAccessController extends Controller
 {
-    public function settings(Request $request): View
-    {
-        $shop = $this->ownedShop($request);
-        $branches = $shop->branches()->where('is_active', true)->orderBy('name')->get();
-        $accounts = $shop->users()->where('role', 'outlet')->get()->keyBy('outlet_branch_id');
-        $crew = $this->crew($shop)->orderBy('name')->get();
-
-        return view('Admin.Branches.access', compact('shop', 'branches', 'accounts', 'crew'));
-    }
-
-    public function saveAccount(Request $request, int $branch): RedirectResponse
-    {
-        $shop = $this->ownedShop($request);
-        $branch = $shop->branches()->where('is_active', true)->findOrFail($branch)->id;
-        $accountId = $shop->users()->where('outlet_branch_id', $branch)->value('id');
-        $email = Rule::unique('users', 'email');
-        if ($accountId) {
-            $email->ignore($accountId);
-        }
-        $data = $request->validateWithBag('outlet'.$branch, [
-            'email' => ['required', 'email', 'max:255', $email],
-            'password' => [$accountId ? 'nullable' : 'required', 'string', 'max:72', Password::min(12), 'confirmed'],
-        ]);
-
-        DB::transaction(function () use ($shop, $branch, $data): void {
-            $outlet = $shop->branches()->where('is_active', true)->lockForUpdate()->findOrFail($branch);
-            $account = $shop->users()->where('outlet_branch_id', $branch)->lockForUpdate()->first()
-                ?? new User(['shop_id' => $shop->id, 'role' => 'outlet']);
-            $account->forceFill([
-                'name' => $outlet->name,
-                'email' => $data['email'],
-                'outlet_branch_id' => $branch,
-            ]);
-            if (! empty($data['password'])) {
-                $account->password = $data['password'];
-                if ($account->outlet_password_pending) {
-                    $account->outlet_password_pending = false;
-                }
-            }
-            if ($account->isDirty(['email', 'password'])) {
-                $account->account_version = (int) $account->account_version + 1;
-                $account->remember_token = null;
-            }
-            $account->save();
-        });
-
-        return back()->with('success', 'Akun outlet disimpan.');
-    }
-
     public function issueInitialPassword(Request $request, int $branch, IssueInitialOutletPassword $issue): Response
     {
         $credentials = $issue->execute($this->ownedShop($request), $branch);
@@ -78,29 +26,6 @@ class OutletAccessController extends Controller
         return response()->view('Admin.Branches.initial-outlet-password', $credentials)
             ->header('Cache-Control', 'private, no-store')
             ->header('X-Frame-Options', 'DENY');
-    }
-
-    public function savePin(Request $request): RedirectResponse
-    {
-        $shop = $this->ownedShop($request);
-        $data = $request->validateWithBag('crewPin', [
-            'crew_id' => ['required', 'integer'],
-            'password' => ['required', 'string', 'regex:/^\d{6}$/D', 'confirmed'],
-        ]);
-
-        $hash = Hash::make($data['password']);
-        $crew = DB::transaction(function () use ($shop, $data, $hash): User {
-            $crew = $this->crew($shop)->lockForUpdate()->findOrFail($data['crew_id']);
-            $crew->forceFill([
-                'crew_pin_hash' => $hash,
-                'account_version' => (int) $crew->account_version + 1,
-            ])->save();
-            DB::table('outlet_crew_sessions')->where('crew_user_id', $crew->id)->whereNull('ended_at')->update(['ended_at' => now()]);
-
-            return $crew;
-        });
-
-        return back()->with('success', 'PIN disimpan untuk '.$crew->name.'.');
     }
 
     public function enable(Request $request): RedirectResponse
