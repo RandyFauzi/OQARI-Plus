@@ -85,8 +85,7 @@ class AppServiceProvider extends ServiceProvider
             if (! $user->isAccountActive()) {
                 return false;
             }
-            if (in_array($ability, ['access-pos', 'manage-payments'], true) && $user->role !== 'outlet'
-                && ($user->role === 'superadmin' || $user->shop?->outlet_login_enabled)) {
+            if (in_array($ability, ['access-pos', 'manage-payments'], true) && $user->role === 'superadmin') {
                 return false;
             }
 

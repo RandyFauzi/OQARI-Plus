@@ -28,25 +28,6 @@ class OutletAccessController extends Controller
             ->header('X-Frame-Options', 'DENY');
     }
 
-    public function enable(Request $request): RedirectResponse
-    {
-        $shop = $this->ownedShop($request);
-        $branches = $shop->branches()->where('is_active', true)->pluck('id');
-        $ready = $shop->users()->where('role', 'outlet')->unarchived()->where('is_active', true)
-            ->where('outlet_password_pending', false)
-            ->whereIn('outlet_branch_id', $branches)->count() === $branches->count();
-        $hasCashier = $this->crew($shop)->whereNotNull('crew_pin_hash')->get()
-            ->contains(fn (User $user): bool => in_array('manage-payments', $user->outletCrewPermissions(), true));
-
-        if ($branches->isEmpty() || ! $ready || ! $hasCashier) {
-            throw ValidationException::withMessages(['activation' => 'Siapkan akun setiap outlet aktif dan PIN untuk minimal satu Crew yang bisa menerima pembayaran.']);
-        }
-
-        $shop->forceFill(['outlet_login_enabled' => true])->save();
-
-        return back()->with('success', 'Login Outlet dan Crew aktif untuk bisnis ini.');
-    }
-
     public function dashboard(Request $request, BranchContext $context, OutletCrewSession $sessions): View
     {
         $outlet = $this->outlet($request);

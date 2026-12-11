@@ -24,7 +24,7 @@ class AttendanceController extends Controller
     public function index(AttendanceReportRequest $request): View
     {
         $user = $request->user();
-        $businessReport = $user->role === 'owner' && $user->shop?->outlet_login_enabled
+        $businessReport = $user->role === 'owner' && $user->shop?->branches_enabled
             && ! app(BranchContext::class)->branch() && $request->input('tab') !== 'mine';
 
         return $this->render($request, $request->validated(), $request->isTeamReport() || $businessReport);
@@ -145,7 +145,7 @@ class AttendanceController extends Controller
             'active' => (clone $query)->whereNull('checked_out_at')->count(),
             'minutes' => (int) (clone $query)->sum('worked_minutes'),
         ];
-        if ($isReport && $shop->outlet_login_enabled) {
+        if ($isReport && $shop->branches_enabled) {
             $query->with('branch:id,name');
         }
         $attendances = $query->with('user:id,name')->orderByDesc('work_date')->orderByDesc('id')

@@ -46,8 +46,7 @@ class OutletCrewAccessTest extends TestCase
         $initialPassword = route('admin.branches.access.initial-password', $new);
         $this->actingAs($otherOwner)->post($initialPassword)->assertNotFound();
         $this->actingAs($crew)->post($initialPassword)->assertForbidden();
-        $this->actingAs($owner)->get(route('admin.branches.index'))->assertOk()->assertSee('Aktifkan Login Outlet');
-        $this->postJson(route('admin.branches.access.enable'))->assertUnprocessable()->assertJsonValidationErrors('activation');
+        $this->actingAs($owner)->get(route('admin.branches.index'))->assertOk();
         $issued = $this->post($initialPassword)->assertOk()->assertSee($account->email);
         $this->assertStringContainsString('no-store', (string) $issued->headers->get('Cache-Control'));
         $password = $issued->viewData('password');
@@ -71,7 +70,6 @@ class OutletCrewAccessTest extends TestCase
         $outside = Branch::factory()->create();
 
         $this->actingAs($owner)->get(route('admin.branches.index'))->assertOk()->assertSee($branch->name)->assertDontSee($outside->name);
-        $this->postJson(route('admin.branches.access.enable'))->assertUnprocessable()->assertJsonValidationErrors('activation');
         $account = ['email' => 'outlet@example.test', 'password' => 'Outlet-Password123'];
         $this->put(route('admin.branches.update', $outside), [
             'name' => $outside->name,
@@ -90,11 +88,8 @@ class OutletCrewAccessTest extends TestCase
             'crew_pin' => '654321',
         ])->assertSessionHasNoErrors();
         $this->assertTrue(Hash::check('654321', $cashier->fresh()->crew_pin_hash));
-        $this->post(route('admin.branches.access.enable'))->assertSessionHasNoErrors();
-        $this->assertTrue($shop->fresh()->outlet_login_enabled);
         $this->assertDatabaseHas('users', ['id' => $cashier->id, 'email' => $cashier->email, 'role' => 'cashier']);
 
-        $this->get('/cabang/'.$branch->slug.'/admin/pos')->assertForbidden();
         $this->post(route('logout'))->assertRedirect();
 
         $this->postJson(route('login'), ['email' => $cashier->email, 'password' => 'password'])->assertUnprocessable()->assertJsonValidationErrors('email');
@@ -106,7 +101,6 @@ class OutletCrewAccessTest extends TestCase
     public function test_crew_can_work_across_outlets_without_memberships_and_logout_keeps_the_tablet_signed_in(): void
     {
         $shop = $this->business();
-        $shop->forceFill(['outlet_login_enabled' => true])->save();
         $first = Branch::factory()->create(['shop_id' => $shop->id]);
         $second = Branch::factory()->create(['shop_id' => $shop->id]);
         $firstOutlet = $this->outlet($shop, $first);

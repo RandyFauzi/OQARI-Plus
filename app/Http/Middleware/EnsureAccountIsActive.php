@@ -13,7 +13,7 @@ class EnsureAccountIsActive
     {
         $user = $request->user();
         $expired = $user && $request->hasSession() && (int) $request->session()->get('account_version', 0) !== (int) $user->account_version;
-        $blockedOutletOrCrew = $user && ! $user->canUseMainLogin() && ($user->role === 'outlet' || $user->shop?->outlet_login_enabled);
+        $blockedOutletOrCrew = $user && $user->role === 'outlet' && ! $user->canUseMainLogin();
         if ($user && (! $user->isAccountActive() || $blockedOutletOrCrew || $expired)) {
             Auth::guard('web')->logout();
             if ($request->hasSession()) {

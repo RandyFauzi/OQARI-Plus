@@ -583,7 +583,7 @@
                                         </div>
                                         <div>
                                             <p class="font-semibold text-[#111827] leading-tight">{{ $empName }}</p>
-                                            @if($isReport && $shop->outlet_login_enabled && $attendance->branch)
+                                            @if($isReport && $shop->branches_enabled && $attendance->branch)
                                                 <p class="mt-0.5 text-[11px] text-gray-600">{{ $attendance->branch->name }}</p>
                                             @endif
                                             @if(!$attendance->user)

@@ -60,9 +60,6 @@ if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
         'admin.users.index', 'admin.attendance.index', 'admin.checklists.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.owner.import.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
     ];
-    if ($cafe->outlet_login_enabled) {
-        $businessRoutes[] = 'admin.attendance.index';
-    }
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);
 }
 if ($member?->role === 'superadmin') {

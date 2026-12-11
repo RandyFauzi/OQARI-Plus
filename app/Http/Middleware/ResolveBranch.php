@@ -33,7 +33,7 @@ class ResolveBranch
             return $next($request);
         }
 
-        if ($slug === null && $user->role === 'owner' && $shop->outlet_login_enabled && $request->routeIs('admin.attendance.*')) {
+        if ($slug === null && $user->role === 'owner' && $shop->branches_enabled && $request->routeIs('admin.attendance.*')) {
             return $next($request);
         }
 
