@@ -158,23 +158,30 @@ class RecordAttendance
             return [null, null];
         }
 
-        if (! $shop->hasLocation()) {
+        $branch = app(BranchContext::class)->branch();
+        $location = $shop->attendanceLocationFor($branch);
+
+        if ($location['latitude'] === null || $location['longitude'] === null) {
             return [null, true];
         }
 
         $distance = self::calculateDistanceInMeters(
             $latitude,
             $longitude,
-            (float) $shop->latitude,
-            (float) $shop->longitude
+            $location['latitude'],
+            $location['longitude']
         );
 
-        $radius = (int) ($shop->attendance_radius_meters ?: 100);
+        $radius = $location['radius'];
         $inRadius = ($distance <= $radius);
 
         if (! $inRadius && $shop->attendance_strict_location) {
+            $placeLabel = $location['source'] === 'branch' && $location['branch_name']
+                ? "outlet {$location['branch_name']}"
+                : 'kafe';
+
             throw ValidationException::withMessages([
-                'gps' => "Lokasi Anda terdeteksi berjarak {$distance}m dari kafe (radius maksimal {$radius}m). Absensi hanya dapat dicatat di dalam area kafe.",
+                'gps' => "Lokasi Anda terdeteksi berjarak {$distance}m dari {$placeLabel} (radius maksimal {$radius}m). Absensi hanya dapat dicatat di dalam area {$placeLabel}.",
             ]);
         }
 

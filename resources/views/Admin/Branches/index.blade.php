@@ -6,18 +6,25 @@
 @php
     $isOwner = auth()->user()->role === 'owner';
     $hasEditErrors = old('edit_branch_id') !== null && $errors->any();
-    $hasAddErrors = ! $hasEditErrors && ($errors->hasAny(['name', 'address', 'outlet_email', 'outlet_password']) || old('name') !== null || old('address') !== null);
+    $hasAddErrors = ! $hasEditErrors && ($errors->hasAny(['name', 'address', 'latitude', 'longitude', 'attendance_radius_meters', 'outlet_email', 'outlet_password']) || old('name') !== null || old('address') !== null);
 @endphp
 
 <div x-data="{
     branchSearch: '',
     addBranchModal: @js($hasAddErrors),
     addShowPassword: false,
+    addLat: @js($hasAddErrors ? old('latitude', '') : ''),
+    addLng: @js($hasAddErrors ? old('longitude', '') : ''),
+    addRadius: @js($hasAddErrors ? old('attendance_radius_meters', '') : ''),
+    locatingBranch: false,
     editBranchModal: {
         show: @js($hasEditErrors),
         id: @js(old('edit_branch_id', '')),
         name: @js($hasEditErrors ? old('name', '') : ''),
         address: @js($hasEditErrors ? old('address', '') : ''),
+        latitude: @js($hasEditErrors ? old('latitude', '') : ''),
+        longitude: @js($hasEditErrors ? old('longitude', '') : ''),
+        attendance_radius_meters: @js($hasEditErrors ? old('attendance_radius_meters', '') : ''),
         outlet_email: @js($hasEditErrors ? old('outlet_email', '') : ''),
         outlet_password: '',
         has_password: true,
@@ -31,12 +38,41 @@
             id: branch.id,
             name: branch.name || '',
             address: branch.address || '',
+            latitude: branch.latitude ?? '',
+            longitude: branch.longitude ?? '',
+            attendance_radius_meters: branch.attendance_radius_meters ?? '',
             outlet_email: branch.outlet_email || '',
             outlet_password: '',
             has_password: Boolean(branch.has_password),
             showPassword: false,
             actionUrl: branch.actionUrl,
         };
+    },
+    detectBranchLocation(target) {
+        if (!navigator.geolocation) {
+            alert('Geolocation tidak didukung oleh browser ini.');
+            return;
+        }
+        this.locatingBranch = true;
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                this.locatingBranch = false;
+                const lat = pos.coords.latitude.toFixed(7);
+                const lng = pos.coords.longitude.toFixed(7);
+                if (target === 'add') {
+                    this.addLat = lat;
+                    this.addLng = lng;
+                } else {
+                    this.editBranchModal.latitude = lat;
+                    this.editBranchModal.longitude = lng;
+                }
+            },
+            (err) => {
+                this.locatingBranch = false;
+                alert('Gagal mendeteksi lokasi: ' + (err.message || 'Izin lokasi tidak diberikan.'));
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
     },
     matchesBranch(text) {
         const q = this.branchSearch.trim().toLowerCase();
@@ -197,6 +233,28 @@
                             @endif
                         </div>
                     @endif
+                    @if($isOwner)
+                        <div class="flex items-center justify-between gap-2 rounded-[10px] border border-[#f1f3f5] bg-[#f8f9fa] px-3 py-2 text-[11.5px]">
+                            <div class="min-w-0">
+                                <span class="block text-[10px] font-semibold text-[#7f837e]">Titik Lokasi Absensi</span>
+                                @if($branch->hasLocation())
+                                    <span class="block truncate font-semibold text-emerald-700">
+                                        Terpasang · Radius {{ $branch->attendance_radius_meters ?: (auth()->user()->shop->attendance_radius_meters ?: 100) }}m
+                                    </span>
+                                @else
+                                    <span class="block truncate text-[#9ca3af] italic">
+                                        Belum diatur (ikut toko utama)
+                                    </span>
+                                @endif
+                            </div>
+                            @if($branch->hasLocation())
+                                <a href="https://www.google.com/maps?q={{ $branch->latitude }},{{ $branch->longitude }}" target="_blank" rel="noopener"
+                                   class="shrink-0 rounded-lg border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:underline">
+                                    Maps
+                                </a>
+                            @endif
+                        </div>
+                    @endif
                     @if($branchMenuUrl)
                         <div class="flex items-center justify-between gap-2 rounded-[10px] border border-[#f1f3f5] bg-[#f8f9fa] px-3 py-2 text-[11.5px]" x-data="{ copied: false }">
                             <div class="min-w-0">
@@ -309,6 +367,9 @@
                                     id: {{ $branch->id }},
                                     name: @js($branch->name),
                                     address: @js($branch->address ?? ''),
+                                    latitude: @js($branch->latitude),
+                                    longitude: @js($branch->longitude),
+                                    attendance_radius_meters: @js($branch->attendance_radius_meters),
                                     outlet_email: @js($outletEmail ?? ''),
                                     has_password: @js((bool) ($outletAccount && $outletAccount->password && ! $outletAccount->outlet_password_pending)),
                                     actionUrl: @js(route('admin.branches.update', $branch->id))
@@ -377,6 +438,35 @@
                         <input id="branch-address-input" name="address" value="{{ $hasAddErrors ? old('address') : '' }}" maxlength="255"
                                placeholder="Contoh: Jl. Kemang Raya No. 12"
                                class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                    </div>
+
+                    <div class="border-t border-[#f1f3f5] pt-3 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">Titik Lokasi Absensi (Opsional)</p>
+                            <button type="button" @click="detectBranchLocation('add')" :disabled="locatingBranch"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:bg-[#ffede2] cursor-pointer disabled:opacity-50">
+                                <i class="fas" :class="locatingBranch ? 'fa-spinner fa-spin' : 'fa-crosshairs'"></i>
+                                <span x-text="locatingBranch ? 'Mendeteksi...' : 'Gunakan Posisi Saya'">Gunakan Posisi Saya</span>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="branch-lat-input" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Latitude</label>
+                                <input id="branch-lat-input" type="number" step="any" name="latitude" x-model="addLat" placeholder="-6.2088..."
+                                       class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] font-mono text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                            </div>
+                            <div>
+                                <label for="branch-lng-input" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Longitude</label>
+                                <input id="branch-lng-input" type="number" step="any" name="longitude" x-model="addLng" placeholder="106.8455..."
+                                       class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] font-mono text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="branch-radius-input" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Radius Absensi (Meter)</label>
+                            <input id="branch-radius-input" type="number" min="10" max="5000" name="attendance_radius_meters" x-model="addRadius"
+                                   placeholder="Kosongkan untuk ikut default toko ({{ auth()->user()->shop->attendance_radius_meters ?: 100 }}m)"
+                                   class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                        </div>
                     </div>
 
                     <div class="border-t border-[#f1f3f5] pt-3 space-y-3">
@@ -460,6 +550,35 @@
                         <input id="edit-branch-address" name="address" x-model="editBranchModal.address" maxlength="255"
                                placeholder="Contoh: Jl. Kemang Raya No. 12"
                                class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                    </div>
+
+                    <div class="border-t border-[#f1f3f5] pt-3 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">Titik Lokasi Absensi (Opsional)</p>
+                            <button type="button" @click="detectBranchLocation('edit')" :disabled="locatingBranch"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-2.5 py-1 text-[11px] font-semibold text-[#df5826] hover:bg-[#ffede2] cursor-pointer disabled:opacity-50">
+                                <i class="fas" :class="locatingBranch ? 'fa-spinner fa-spin' : 'fa-crosshairs'"></i>
+                                <span x-text="locatingBranch ? 'Mendeteksi...' : 'Gunakan Posisi Saya'">Gunakan Posisi Saya</span>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="edit-branch-lat" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Latitude</label>
+                                <input id="edit-branch-lat" type="number" step="any" name="latitude" x-model="editBranchModal.latitude" placeholder="-6.2088..."
+                                       class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] font-mono text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                            </div>
+                            <div>
+                                <label for="edit-branch-lng" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Longitude</label>
+                                <input id="edit-branch-lng" type="number" step="any" name="longitude" x-model="editBranchModal.longitude" placeholder="106.8455..."
+                                       class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] font-mono text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="edit-branch-radius" class="block text-[11.5px] font-semibold text-[#111827] mb-1">Radius Absensi (Meter)</label>
+                            <input id="edit-branch-radius" type="number" min="10" max="5000" name="attendance_radius_meters" x-model="editBranchModal.attendance_radius_meters"
+                                   placeholder="Kosongkan untuk ikut default toko ({{ auth()->user()->shop->attendance_radius_meters ?: 100 }}m)"
+                                   class="h-[38px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[12px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                        </div>
                     </div>
 
                     <div class="border-t border-[#f1f3f5] pt-3 space-y-3">

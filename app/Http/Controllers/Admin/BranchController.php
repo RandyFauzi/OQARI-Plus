@@ -67,16 +67,32 @@ class BranchController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'attendance_radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
             'outlet_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')],
             'outlet_password' => ['nullable', 'required_with:outlet_email', 'string', 'min:8', 'max:72'],
         ], [
+            'latitude.required_with' => 'Latitude wajib diisi jika longitude diisi.',
+            'latitude.between' => 'Koordinat latitude tidak valid (-90 s/d 90).',
+            'longitude.required_with' => 'Longitude wajib diisi jika latitude diisi.',
+            'longitude.between' => 'Koordinat longitude tidak valid (-180 s/d 180).',
+            'attendance_radius_meters.min' => 'Radius absensi minimal 10 meter.',
+            'attendance_radius_meters.max' => 'Radius absensi maksimal 5000 meter.',
             'outlet_email.unique' => 'Email akun outlet sudah digunakan. Gunakan email lain.',
             'outlet_password.required_with' => 'Password outlet wajib diisi jika email login outlet diisi.',
             'outlet_password.min' => 'Password outlet minimal 8 karakter.',
         ]);
 
         DB::transaction(function () use ($shop, $branches, $data): void {
-            $branch = $branches->create($shop, $data['name'], $data['address'] ?? null);
+            $branch = $branches->create(
+                shop: $shop,
+                name: $data['name'],
+                address: $data['address'] ?? null,
+                latitude: isset($data['latitude']) && $data['latitude'] !== '' ? (float) $data['latitude'] : null,
+                longitude: isset($data['longitude']) && $data['longitude'] !== '' ? (float) $data['longitude'] : null,
+                attendanceRadiusMeters: isset($data['attendance_radius_meters']) && $data['attendance_radius_meters'] !== '' ? (int) $data['attendance_radius_meters'] : null,
+            );
 
             if (! empty($data['outlet_email'])) {
                 $account = new User([
@@ -117,9 +133,18 @@ class BranchController extends Controller
             'edit_branch_id' => ['nullable', 'integer'],
             'name' => ['required', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:255'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'attendance_radius_meters' => ['nullable', 'integer', 'min:10', 'max:5000'],
             'outlet_email' => ['nullable', 'email', 'max:255', $emailRule],
             'outlet_password' => [$needsPassword ? 'required_with:outlet_email' : 'nullable', 'nullable', 'string', 'min:8', 'max:72'],
         ], [
+            'latitude.required_with' => 'Latitude wajib diisi jika longitude diisi.',
+            'latitude.between' => 'Koordinat latitude tidak valid (-90 s/d 90).',
+            'longitude.required_with' => 'Longitude wajib diisi jika latitude diisi.',
+            'longitude.between' => 'Koordinat longitude tidak valid (-180 s/d 180).',
+            'attendance_radius_meters.min' => 'Radius absensi minimal 10 meter.',
+            'attendance_radius_meters.max' => 'Radius absensi maksimal 5000 meter.',
             'outlet_email.unique' => 'Email akun outlet sudah digunakan. Gunakan email lain.',
             'outlet_password.required_with' => 'Password outlet wajib diisi saat pertama kali membuat akun email outlet.',
             'outlet_password.min' => 'Password outlet minimal 8 karakter.',
@@ -130,6 +155,9 @@ class BranchController extends Controller
             $lockedBranch->update([
                 'name' => trim((string) $data['name']),
                 'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
+                'latitude' => isset($data['latitude']) && $data['latitude'] !== '' ? (float) $data['latitude'] : null,
+                'longitude' => isset($data['longitude']) && $data['longitude'] !== '' ? (float) $data['longitude'] : null,
+                'attendance_radius_meters' => isset($data['attendance_radius_meters']) && $data['attendance_radius_meters'] !== '' ? (int) $data['attendance_radius_meters'] : null,
             ]);
 
             InventoryLocation::where('shop_id', $owner->shop_id)

@@ -8,6 +8,7 @@ use App\Http\Requests\AttendanceReportRequest;
 use App\Http\Requests\RecordAttendanceRequest;
 use App\Http\Requests\UpdateAttendanceLocationRequest;
 use App\Models\Attendance;
+use App\Models\Branch;
 use App\Models\User;
 use App\Services\BranchContext;
 use App\Services\OutletCrewSession;
@@ -15,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
@@ -63,19 +65,41 @@ class AttendanceController extends Controller
     {
         $shop = $request->user()->shop;
         $data = $request->validated();
+        $branchId = isset($data['branch_id']) && $data['branch_id'] !== '' ? (int) $data['branch_id'] : null;
 
-        $shop->update([
-            'latitude' => $data['latitude'],
-            'longitude' => $data['longitude'],
-            'attendance_radius_meters' => $data['attendance_radius_meters'],
-            'attendance_require_photo' => $data['attendance_require_photo'],
-            'attendance_require_gps' => $data['attendance_require_gps'],
-            'attendance_strict_location' => $data['attendance_strict_location'],
-        ]);
+        $branch = DB::transaction(function () use ($shop, $data, $branchId): ?Branch {
+            $shopUpdates = [
+                'attendance_require_photo' => $data['attendance_require_photo'],
+                'attendance_require_gps' => $data['attendance_require_gps'],
+                'attendance_strict_location' => $data['attendance_strict_location'],
+            ];
 
-        $message = 'Pengaturan lokasi & verifikasi absensi berhasil diperbarui.';
+            if ($branchId !== null) {
+                $branch = Branch::where('shop_id', $shop->id)->where('is_active', true)->lockForUpdate()->findOrFail($branchId);
+                $branch->update([
+                    'latitude' => $data['latitude'],
+                    'longitude' => $data['longitude'],
+                    'attendance_radius_meters' => $data['attendance_radius_meters'],
+                ]);
+                $shop->update($shopUpdates);
+
+                return $branch;
+            }
+
+            $shop->update($shopUpdates + [
+                'latitude' => $data['latitude'],
+                'longitude' => $data['longitude'],
+                'attendance_radius_meters' => $data['attendance_radius_meters'],
+            ]);
+
+            return null;
+        });
+
+        $message = $branch
+            ? "Pengaturan lokasi absensi outlet {$branch->name} berhasil diperbarui."
+            : 'Pengaturan lokasi & verifikasi absensi berhasil diperbarui.';
         if ($request->expectsJson()) {
-            return response()->json(['success' => true, 'message' => $message, 'shop' => $shop]);
+            return response()->json(['success' => true, 'message' => $message, 'shop' => $shop, 'branch' => $branch]);
         }
 
         return redirect()->route('admin.attendance.index')->with('status', $message);
@@ -86,6 +110,14 @@ class AttendanceController extends Controller
     {
         $user = app(OutletCrewSession::class)->current($request->user()) ?? $request->user();
         $shop = $user->shop;
+        $activeBranch = app(BranchContext::class)->branch();
+        $attendanceLocation = $shop
+            ? $shop->attendanceLocationFor($activeBranch)
+            : ['latitude' => null, 'longitude' => null, 'radius' => 100, 'source' => 'none', 'branch_name' => null];
+        $branches = $request->user()->role === 'owner' && $shop?->branches_enabled
+            ? $shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')
+                ->get(['id', 'name', 'latitude', 'longitude', 'attendance_radius_meters'])
+            : collect();
         $timezone = config('attendance.timezone');
         $today = CarbonImmutable::now($timezone);
         $filters['month'] = $filters['month'] ?? $today->format('Y-m');
@@ -128,6 +160,7 @@ class AttendanceController extends Controller
 
         return view('Admin.Attendance.index', compact(
             'attendances', 'active', 'todayRecord', 'employees', 'filters', 'summary', 'isReport', 'timezone', 'today', 'shop',
+            'activeBranch', 'attendanceLocation', 'branches',
         ));
     }
 }

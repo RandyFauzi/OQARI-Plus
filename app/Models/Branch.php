@@ -11,17 +11,36 @@ class Branch extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['shop_id', 'name', 'slug', 'address', 'is_primary', 'is_active', 'settings'];
+    protected $fillable = [
+        'shop_id',
+        'name',
+        'slug',
+        'address',
+        'latitude',
+        'longitude',
+        'attendance_radius_meters',
+        'is_primary',
+        'is_active',
+        'settings',
+    ];
 
     protected $hidden = ['static_qris_path'];
 
     protected function casts(): array
     {
         return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'attendance_radius_meters' => 'integer',
             'is_primary' => 'boolean',
             'is_active' => 'boolean',
             'settings' => 'array',
         ];
+    }
+
+    public function hasLocation(): bool
+    {
+        return ! is_null($this->latitude) && ! is_null($this->longitude);
     }
 
     public function hasCustomSettings(): bool

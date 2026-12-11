@@ -54,9 +54,15 @@ class ManageBranches
         }, 3);
     }
 
-    public function create(Shop $shop, string $name, ?string $address = null): Branch
-    {
-        return DB::transaction(function () use ($shop, $name, $address): Branch {
+    public function create(
+        Shop $shop,
+        string $name,
+        ?string $address = null,
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?int $attendanceRadiusMeters = null,
+    ): Branch {
+        return DB::transaction(function () use ($shop, $name, $address, $latitude, $longitude, $attendanceRadiusMeters): Branch {
             $shop = Shop::whereKey($shop->id)->lockForUpdate()->firstOrFail();
             if (! $shop->branches_enabled) {
                 $this->enable($shop);
@@ -66,7 +72,15 @@ class ManageBranches
                 throw ValidationException::withMessages(['name' => 'Gunakan nama cabang yang unik di bisnis ini.']);
             }
 
-            $branch = $shop->branches()->create(['slug' => $slug, 'name' => $name, 'address' => $address, 'is_active' => true]);
+            $branch = $shop->branches()->create([
+                'slug' => $slug,
+                'name' => $name,
+                'address' => $address,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'attendance_radius_meters' => $attendanceRadiusMeters,
+                'is_active' => true,
+            ]);
             InventoryLocation::create(['shop_id' => $shop->id, 'branch_id' => $branch->id, 'code' => 'outlet-'.$branch->id, 'name' => $name]);
             CashRegister::create(['shop_id' => $shop->id, 'branch_id' => $branch->id, 'name' => 'Kasir 1', 'is_active' => true]);
 

@@ -127,6 +127,42 @@ class Shop extends Model
         return ! is_null($this->latitude) && ! is_null($this->longitude);
     }
 
+    /**
+     * @return array{latitude: float|null, longitude: float|null, radius: int, source: string, branch_name: string|null}
+     */
+    public function attendanceLocationFor(?Branch $branch = null): array
+    {
+        $radius = (int) ($branch?->attendance_radius_meters ?: $this->attendance_radius_meters ?: 100);
+
+        if ($branch && (int) $branch->shop_id === (int) $this->id && $branch->hasLocation()) {
+            return [
+                'latitude' => (float) $branch->latitude,
+                'longitude' => (float) $branch->longitude,
+                'radius' => $radius,
+                'source' => 'branch',
+                'branch_name' => $branch->name,
+            ];
+        }
+
+        if ($this->hasLocation()) {
+            return [
+                'latitude' => (float) $this->latitude,
+                'longitude' => (float) $this->longitude,
+                'radius' => $radius,
+                'source' => 'shop',
+                'branch_name' => $branch?->name,
+            ];
+        }
+
+        return [
+            'latitude' => null,
+            'longitude' => null,
+            'radius' => $radius,
+            'source' => 'none',
+            'branch_name' => $branch?->name,
+        ];
+    }
+
     /** @return list<string> */
     public function effectiveSalesModes(): array
     {

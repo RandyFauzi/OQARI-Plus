@@ -65,8 +65,8 @@
                     class="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white border border-[#e6e5e0] hover:bg-gray-50 text-[12px] font-semibold text-[#111827] shadow-[0px_1px_2px_rgba(0,0,0,0.02)] transition">
                     <i class="fas fa-location-dot text-[#df5826]"></i>
                     <span>Atur Lokasi Kafe</span>
-                    @if($shop && $shop->hasLocation())
-                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500" title="Titik lokasi GPS kafe aktif"></span>
+                    @if($attendanceLocation['latitude'] !== null || ($shop && $shop->hasLocation()))
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500" title="Titik lokasi GPS aktif"></span>
                     @else
                         <span class="inline-block w-2 h-2 rounded-full bg-amber-400" title="Titik lokasi belum disetel"></span>
                     @endif
@@ -97,9 +97,9 @@
         @unless($isReport)
             <section aria-labelledby="record-title" class="bg-white border border-[#e6e5e0] rounded-[16px] p-5 md:p-6 pl-6 relative overflow-hidden shadow-[0px_3px_12px_rgba(38,39,35,0.04)]"
                      x-data="attendanceCapture({
-                         shopLat: {{ $shop && $shop->latitude !== null ? $shop->latitude : 'null' }},
-                         shopLng: {{ $shop && $shop->longitude !== null ? $shop->longitude : 'null' }},
-                         shopRadius: {{ $shop->attendance_radius_meters ?? 100 }},
+                         shopLat: {{ $attendanceLocation['latitude'] !== null ? $attendanceLocation['latitude'] : 'null' }},
+                         shopLng: {{ $attendanceLocation['longitude'] !== null ? $attendanceLocation['longitude'] : 'null' }},
+                         shopRadius: {{ $attendanceLocation['radius'] ?? 100 }},
                          requirePhoto: {{ ($shop && $shop->attendance_require_photo) ? 'true' : 'false' }},
                          requireGps: {{ ($shop && $shop->attendance_require_gps) ? 'true' : 'false' }},
                          strictLocation: {{ ($shop && $shop->attendance_strict_location) ? 'true' : 'false' }}
@@ -788,6 +788,20 @@
                 @csrf
                 @method('PUT')
 
+                @if($branches->isNotEmpty())
+                    <div>
+                        <label for="location-branch-id" class="block text-xs font-semibold text-[#111827] mb-1">Target Lokasi</label>
+                        <select id="location-branch-id" name="branch_id" x-model="modalBranchId" @change="onBranchChange()"
+                            class="w-full rounded-[9px] border border-[#d8dce2] bg-[#f8f9fa] focus:bg-white focus:border-[#df5826] px-3 py-2 text-xs font-semibold text-[#111827]">
+                            <option value="">Default Toko Utama ({{ $shop->name }})</option>
+                            @foreach($branches as $b)
+                                <option value="{{ $b->id }}">Outlet: {{ $b->name }}</option>
+                            @endforeach
+                        </select>
+                        <p class="text-[11px] text-[#7f837e] mt-1">Pilih outlet untuk mengatur titik GPS khusus outlet tersebut, atau pilih Default Toko Utama sebagai fallback.</p>
+                    </div>
+                @endif
+
                 <!-- 1-Click Get Current Location Button -->
                 <div class="rounded-xl bg-[#fff6f0] border border-[#f5d5c6] p-3.5 flex items-center justify-between gap-3">
                     <div class="text-xs">
@@ -871,17 +885,45 @@
 
 </div></div>
 
+@php
+    $branchConfigs = $branches->mapWithKeys(fn ($b) => [
+        (string) $b->id => [
+            'lat' => $b->latitude !== null ? (string) $b->latitude : '',
+            'lng' => $b->longitude !== null ? (string) $b->longitude : '',
+            'radius' => $b->attendance_radius_meters ?? ($shop->attendance_radius_meters ?? 100),
+        ],
+    ]);
+@endphp
 <script>
 function attendanceRoot() {
+    const branchConfigs = @json($branchConfigs);
+    const shopDefault = {
+        lat: '{{ $shop->latitude ?? '' }}',
+        lng: '{{ $shop->longitude ?? '' }}',
+        radius: {{ $shop->attendance_radius_meters ?? 100 }},
+    };
+    const initialBranchId = '{{ $activeBranch?->id ?? '' }}';
+    const initialCfg = initialBranchId && branchConfigs[initialBranchId] ? branchConfigs[initialBranchId] : shopDefault;
+
     return {
         showLocationModal: false,
         locatingOwner: false,
-        modalLat: '{{ $shop->latitude ?? '' }}',
-        modalLng: '{{ $shop->longitude ?? '' }}',
-        modalRadius: {{ $shop->attendance_radius_meters ?? 100 }},
+        modalBranchId: initialBranchId,
+        modalLat: initialCfg.lat,
+        modalLng: initialCfg.lng,
+        modalRadius: initialCfg.radius,
         modalReqPhoto: {{ ($shop && $shop->attendance_require_photo) ? 'true' : 'false' }},
         modalReqGps: {{ ($shop && $shop->attendance_require_gps) ? 'true' : 'false' }},
         modalStrictLoc: {{ ($shop && $shop->attendance_strict_location) ? 'true' : 'false' }},
+
+        onBranchChange() {
+            const cfg = this.modalBranchId && branchConfigs[this.modalBranchId]
+                ? branchConfigs[this.modalBranchId]
+                : shopDefault;
+            this.modalLat = cfg.lat;
+            this.modalLng = cfg.lng;
+            this.modalRadius = cfg.radius;
+        },
 
         previewPhotoModal: false,
         activePhoto: {
