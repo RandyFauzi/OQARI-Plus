@@ -51,8 +51,13 @@
                 this.printerModal.category_ids.splice(idx, 1);
             }
         },
-        testPrint(printer) {
-            const width = printer.paper_width || '58mm';
+        showStationRouting: false,
+        async testPrint(printer) {
+            if (window.oqariEscPosPrinter?.getStatus?.()?.connected) {
+                await this.runDirectTestPrint();
+                return;
+            }
+            const width = printer.paper_width || this.settings?.receipt_settings?.paper_width || '58mm';
             const type = printer.location === 'cashier' ? 'customer' : 'kitchen';
             const catQuery = (printer.category_ids && printer.category_ids.length > 0) ? '&category_id=' + printer.category_ids.join(',') : '';
             const url = '/admin/api/orders/sample/test-print?type=' + type + '&width=' + width + catQuery;
@@ -77,6 +82,15 @@
                 this.directPrinter.deviceName = st?.deviceName || '';
                 if (st?.settings) this.directPrinter.settings = { ...st.settings };
             };
+            const initialWidth = this.settings?.receipt_settings?.paper_width;
+            if (initialWidth === '58mm' || initialWidth === '80mm') {
+                p.saveSettings({ paperWidth: initialWidth });
+            }
+            this.$watch('settings.receipt_settings.paper_width', (val) => {
+                if (val === '58mm' || val === '80mm') {
+                    p.saveSettings({ paperWidth: val });
+                }
+            });
             sync(p.getStatus());
             p.onStatusChange(sync);
             p.reconnectKnownPrinter?.().then(sync).catch(() => {});
@@ -234,9 +248,9 @@
                 <button type="button" @click="receiptTab = 'printers'"
                         :class="receiptTab === 'printers' ? 'bg-[#fff6f0] text-[#df5826] font-bold border border-[#f5d5c6]' : 'text-muted hover:text-ink font-medium border border-transparent'"
                         class="px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition cursor-pointer whitespace-nowrap">
-                    <i class="fas fa-network-wired text-xs"></i>
-                    <span>Sistem Multi-Printer</span>
-                    <span class="bg-[#df5826] text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full" x-text="settings.printers ? settings.printers.length : 0"></span>
+                    <i class="fas fa-print text-xs"></i>
+                    <span>Koneksi Printer</span>
+                    <span class="w-2 h-2 rounded-full" :class="directPrinter.connected ? 'bg-emerald-500' : 'bg-gray-300'"></span>
                 </button>
             </div>
 
@@ -529,21 +543,21 @@
                             </button>
                         </div>
 
-                        <div class="grid sm:grid-cols-2 gap-4 pt-1">
-                            <div>
-                                <label class="block text-xs font-bold text-ink mb-1.5">Ukuran Kertas Direct Print</label>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button type="button" @click="updateDirectPrinterSettings({ paperWidth: '58mm' })"
-                                            :class="directPrinter.settings.paperWidth === '58mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-line bg-white text-muted'"
-                                            class="py-2 px-3 rounded-xl border text-xs cursor-pointer">
-                                        58mm (32 char)
-                                    </button>
-                                    <button type="button" @click="updateDirectPrinterSettings({ paperWidth: '80mm' })"
-                                            :class="directPrinter.settings.paperWidth === '80mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-line bg-white text-muted'"
-                                            class="py-2 px-3 rounded-xl border text-xs cursor-pointer">
-                                        80mm (48 char)
+                        <div class="grid sm:grid-cols-2 gap-4 pt-1 items-start">
+                            <div class="rounded-xl border border-line bg-[#fafaf8] p-3 text-xs space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-ink">Ukuran Kertas &amp; Font</span>
+                                    <button type="button" @click="receiptTab = 'customer'; settings.receiptPreviewTab = 'customer'"
+                                            class="text-[11px] font-bold text-[#df5826] hover:underline cursor-pointer">
+                                        Ubah di Struk Pelanggan →
                                     </button>
                                 </div>
+                                <p class="text-[11px] text-muted">
+                                    Otomatis mengikuti pengaturan Struk Pelanggan:
+                                    <strong class="text-ink" x-text="(settings.receipt_settings.paper_width || '58mm')"></strong>
+                                    &middot;
+                                    <strong class="text-ink" x-text="clampedFontPx() + 'px'"></strong>
+                                </p>
                             </div>
 
                             <div class="space-y-2 rounded-xl border border-line bg-[#fafaf8] p-3 text-xs">
@@ -588,21 +602,29 @@
                     </div>
                 </div>
 
+                {{-- Collapsible Multi-Station Routing (Optional) --}}
                 <div class="bg-white rounded-[20px] shadow-sm border border-line overflow-hidden">
-                    <div class="p-5 border-b border-line bg-[#fbfaf8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                            <h3 class="font-bold text-base text-ink">Daftar Printer Stasiun Terdaftar</h3>
-                            <p class="text-xs text-muted">Arahkan pesanan secara otomatis ke printer Kasir, Bar, atau Dapur sesuai kategori menu.</p>
-                        </div>
-                        <button type="button" @click="openAddPrinter()"
-                                class="bg-[#df5826] text-white px-4 py-2 rounded-xl text-xs font-bold hover:opacity-95 shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+                    <div class="p-4 sm:p-5 bg-[#fbfaf8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <button type="button" @click="showStationRouting = !showStationRouting"
+                                class="text-left flex items-center gap-2.5 cursor-pointer group">
+                            <i class="fas text-xs text-muted transition-transform" :class="showStationRouting ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                            <div>
+                                <h3 class="font-bold text-sm text-ink group-hover:text-[#df5826] transition">
+                                    Routing Printer Dapur / Bar (Opsional)
+                                    <span class="ml-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-muted" x-text="(settings.printers ? settings.printers.length : 0) + ' stasiun'"></span>
+                                </h3>
+                                <p class="text-[11px] text-muted">Atur hanya jika outlet Anda memisah printer khusus Dapur &amp; Bar.</p>
+                            </div>
+                        </button>
+                        <button type="button" x-show="showStationRouting" x-cloak @click="openAddPrinter()"
+                                class="bg-[#df5826] text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:opacity-95 shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer">
                             <i class="fas fa-plus"></i>
                             <span>Tambah Printer</span>
                         </button>
                     </div>
 
                     {{-- Printers List --}}
-                    <div class="p-5 flex flex-col gap-3.5">
+                    <div x-show="showStationRouting" x-cloak class="p-5 border-t border-line flex flex-col gap-3.5">
                         <template x-if="!settings.printers || settings.printers.length === 0">
                             <div class="text-center py-10 border border-dashed border-line rounded-xl">
                                 <i class="fas fa-print text-3xl text-gray-300 mb-2"></i>
