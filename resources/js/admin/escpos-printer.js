@@ -264,9 +264,13 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     pushLine(divider);
 
     const orderNo = receiptData.order_number || receiptData.local_receipt_no || (receiptData.order_id ? '#' + receiptData.order_id : '-');
-    pushLine('No   : ' + orderNo);
-    if (receiptData.created_at) {
-        pushLine('Tgl  : ' + receiptData.created_at);
+    if (cols >= 48 && receiptData.created_at) {
+        pushLine(padLine('No: ' + orderNo, receiptData.created_at, cols));
+    } else {
+        pushLine('No   : ' + orderNo);
+        if (receiptData.created_at) {
+            pushLine('Tgl  : ' + receiptData.created_at);
+        }
     }
     if (receiptData.merchant_label) {
         const mLine = receiptData.merchant_order_code
@@ -274,20 +278,26 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
             : receiptData.merchant_label;
         for (const line of wrapText(mLine, cols)) pushLine(line);
     }
-    if (receiptData.cashier_name) {
-        pushLine('Kasir: ' + receiptData.cashier_name);
-    }
-    if (receiptData.customer_name) {
-        pushLine('Plg  : ' + receiptData.customer_name);
-    }
-    if (receiptData.table_name) {
-        pushLine('Meja : ' + receiptData.table_name);
+    if (cols >= 48 && receiptData.customer_name && receiptData.cashier_name) {
+        pushLine(padLine('Plg: ' + receiptData.customer_name, 'Kasir: ' + receiptData.cashier_name, cols));
+    } else {
+        if (receiptData.customer_name) {
+            pushLine('Plg  : ' + receiptData.customer_name);
+        }
+        if (receiptData.cashier_name) {
+            pushLine('Kasir: ' + receiptData.cashier_name);
+        }
     }
 
     const fulfillment = String(receiptData.fulfillment_type || 'DINE_IN').toUpperCase();
-    chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON);
-    pushLine(`[ ${fulfillment.replace('_', ' ')} ]`);
-    chunks.push(CMD_BOLD_OFF, CMD_ALIGN_LEFT);
+    const fulfillmentLabel = fulfillment === 'TAKEAWAY'
+        ? 'Takeaway (Bungkus)'
+        : (fulfillment === 'DELIVERY' ? 'Delivery' : 'Dine-in');
+    if (receiptData.table_name && fulfillment === 'DINE_IN') {
+        pushLine(padLine('Tipe : ' + fulfillmentLabel, 'Meja: ' + receiptData.table_name, cols));
+    } else {
+        pushLine('Tipe : ' + fulfillmentLabel);
+    }
     pushLine(divider);
 
     const items = Array.isArray(receiptData.items) ? receiptData.items : [];
@@ -296,10 +306,9 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
         const name = item.name || item.product_name || 'Item';
         const lineSubtotal = Number(item.subtotal ?? (Number(item.unit_price ?? item.price ?? 0) * qty));
 
+        chunks.push(CMD_BOLD_ON);
         if (type === 'kitchen') {
-            chunks.push(CMD_BOLD_ON);
             for (const l of wrapText(`${qty}x ${name}`, cols)) pushLine(l);
-            chunks.push(CMD_BOLD_OFF);
         } else {
             const left = `${qty}x ${name}`;
             const right = formatNumber(lineSubtotal);
@@ -316,6 +325,7 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
                 });
             }
         }
+        chunks.push(CMD_BOLD_OFF);
 
         if (item.variant_name || item.variant) {
             for (const l of wrapText('  Var: ' + (item.variant_name || item.variant), cols)) pushLine(l);
@@ -328,9 +338,7 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
             }
         }
         if (item.notes) {
-            chunks.push(CMD_BOLD_ON);
             for (const l of wrapText('  * ' + item.notes, cols)) pushLine(l);
-            chunks.push(CMD_BOLD_OFF);
         }
     }
 
@@ -375,7 +383,9 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
                 pushLine(padLine('Bayar', 'Rp ' + formatNumber(amountPaid), cols));
             }
             if (change > 0) {
+                chunks.push(CMD_BOLD_ON);
                 pushLine(padLine('Kembali', 'Rp ' + formatNumber(change), cols));
+                chunks.push(CMD_BOLD_OFF);
             }
         }
 
@@ -396,7 +406,7 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
         }
 
         chunks.push(CMD_ALIGN_CENTER);
-        const footer = shop.receipt_footer || 'Terima Kasih Atas Kunjungan Anda!\nSilakan Datang Kembali';
+        const footer = shop.receipt_footer || 'Terima Kasih Telah Berkunjung!\nSilakan Datang Kembali';
         for (const fLine of String(footer).split(/\r?\n/)) {
             if (fLine.trim()) {
                 for (const l of wrapText(fLine, cols)) pushLine(l);

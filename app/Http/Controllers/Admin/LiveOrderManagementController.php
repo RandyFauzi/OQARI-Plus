@@ -159,8 +159,8 @@ class LiveOrderManagementController extends Controller
             'change_amount' => (float) $receiptData->change,
             'shop' => [
                 'name' => $shop->name ?? 'OQARI POS',
-                'address' => $shop->address ?? null,
-                'phone' => $shop->phone ?? null,
+                'address' => $receiptData->shop['address'] ?? $shop->address ?? $order->branch?->address ?? null,
+                'phone' => $receiptData->shop['phone'] ?? $shop->whatsapp_number ?? $shop->phone ?? null,
                 'slogan' => $shop->slogan ?? null,
                 'instagram_link' => $shop->instagram_link ?? null,
                 'logo_url' => $receiptData->shop['logo_url'] ?? $shop->logo_url ?? null,
