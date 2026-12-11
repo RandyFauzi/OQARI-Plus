@@ -125,9 +125,23 @@ class User extends Authenticatable implements OAuthenticatable
             return $catalog;
         }
         if ($this->role === 'outlet') {
+            $terminalPermissions = [
+                'access-pos',
+                'manage-payments',
+                'manage-register',
+                'view-orders',
+                'manage-orders',
+                'view-kitchen',
+                'update-kitchen-status',
+                'view-customers',
+                'view-vouchers',
+                'receive-stock',
+                'manage-inventory',
+                'view-inventory-controls',
+            ];
             $crew = app(OutletCrewSession::class)->current($this);
 
-            return ['manage-register', ...($crew?->outletCrewPermissions() ?? [])];
+            return array_values(array_unique([...$terminalPermissions, ...($crew?->outletCrewPermissions() ?? [])]));
         }
         if ($role = app(BranchContext::class)->roleFor($this)) {
             $allowed = config('access.branch_defaults.'.$role, config('access.defaults.'.$role, []));

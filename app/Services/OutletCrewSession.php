@@ -92,7 +92,10 @@ class OutletCrewSession
             return null;
         }
         if (empty($data['is_offline_sync'])) {
-            return $this->current($outlet)?->id ?? throw ValidationException::withMessages(['operator' => 'Masuk sebagai Crew kasir terlebih dahulu.']);
+            return $this->current($outlet)?->id;
+        }
+        if (empty($data['operator_ticket'])) {
+            return null;
         }
 
         try {

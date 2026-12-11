@@ -1287,7 +1287,7 @@ export function posApp(customerScreen = null) {
                     throw new Error('Pembayaran Open Bill lama memerlukan koneksi internet.');
                 }
                 const { outletAccount, operatorTicket, crewExpiresAt } = window.POS_INITIAL_DATA ?? {};
-                if (outletAccount && (!operatorTicket || !crewExpiresAt || Date.now() >= crewExpiresAt * 1000)) {
+                if (outletAccount && operatorTicket && (!crewExpiresAt || Date.now() >= crewExpiresAt * 1000)) {
                     throw new Error('Sesi Crew berakhir. Sambungkan internet dan masuk kembali.');
                 }
                 const merchantLabel = this.isMerchantOrder ? this.channelMeta().label : null;
