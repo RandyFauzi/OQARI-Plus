@@ -34,7 +34,7 @@ class CafeUserController extends Controller
             ->unarchived()
             ->whereNotIn('role', ['superadmin', 'outlet'])
             ->with(['branchMemberships.branch:id,name,slug,is_primary'])
-            ->when($filters['q'] ?? null, fn ($query, string $term) => $query->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%')))
+            ->when($filters['q'] ?? null, fn ($query, string $term) => $query->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%')->orWhere('staff_code', 'like', '%'.$term.'%')))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('is_active', $status === 'active'))
             ->when(! $activeBranch ? ($filters['branch_id'] ?? null) : null, function ($query, string $branchFilter): void {
                 if ($branchFilter === 'unassigned') {
@@ -116,7 +116,7 @@ class CafeUserController extends Controller
     private function saved(Request $request, User $user): JsonResponse|RedirectResponse
     {
         if ($request->expectsJson()) {
-            return response()->json(['success' => true, 'user' => $user->only(['id', 'name', 'email', 'role', 'is_active']), 'message' => 'Akun dan hak akses tersimpan. Sesi lama akan diminta login kembali jika akses berubah.']);
+            return response()->json(['success' => true, 'user' => $user->only(['id', 'name', 'email', 'staff_code', 'role', 'is_active']), 'message' => 'Akun dan hak akses tersimpan. Sesi lama akan diminta login kembali jika akses berubah.']);
         }
 
         return redirect()->route('admin.users.index')->with('success', 'Akun dan hak akses tersimpan. Perubahan akses berlaku pada permintaan berikutnya; user perlu login kembali.');

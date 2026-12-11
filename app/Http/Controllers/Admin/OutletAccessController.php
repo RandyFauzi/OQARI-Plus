@@ -128,7 +128,7 @@ class OutletAccessController extends Controller
         $crewList = $this->crew($outlet->shop)
             ->whereNotNull('crew_pin_hash')
             ->orderBy('name')
-            ->get(['id', 'name', 'role']);
+            ->get(['id', 'name', 'staff_code', 'role']);
 
         return view('Admin.Branches.outlet-dashboard', [
             'branch' => $context->branch(),
@@ -141,17 +141,24 @@ class OutletAccessController extends Controller
     {
         $outlet = $this->outlet($request);
         $data = $request->validate([
-            'crew_id' => ['required', 'integer', 'min:1'],
+            'crew_id' => ['nullable', 'required_without:staff_code', 'integer', 'min:1'],
+            'staff_code' => ['nullable', 'required_without:crew_id', 'string', 'max:32'],
             'password' => ['required', 'string', 'regex:/^\d{6}$/D'],
         ]);
-        $key = 'crew-pin:'.$outlet->shop_id.':'.$data['crew_id'];
+        $identifier = ! empty($data['staff_code'])
+            ? 'code:'.strtoupper(trim((string) $data['staff_code']))
+            : 'id:'.(int) $data['crew_id'];
+        $key = 'crew-pin:'.$outlet->shop_id.':'.$identifier;
         $terminalKey = 'crew-terminal:'.$outlet->id;
         $crew = RateLimiter::attempt($terminalKey, 30, function () use ($outlet, $data, $key): ?User {
             if (RateLimiter::tooManyAttempts($key, 5)) {
                 return null;
             }
 
-            $crew = $this->crew($outlet->shop)->whereNotNull('crew_pin_hash')->find($data['crew_id']);
+            $query = $this->crew($outlet->shop)->whereNotNull('crew_pin_hash');
+            $crew = ! empty($data['staff_code'])
+                ? $query->whereRaw('UPPER(staff_code) = ?', [strtoupper(trim((string) $data['staff_code']))])->first()
+                : $query->find((int) $data['crew_id']);
             if (! $crew || ! Hash::check($data['password'], $crew->crew_pin_hash)) {
                 RateLimiter::hit($key, 300);
 
@@ -164,7 +171,7 @@ class OutletAccessController extends Controller
         }, 60);
 
         if (! $crew instanceof User) {
-            throw ValidationException::withMessages(['crew_id' => 'ID atau PIN tidak valid, atau percobaan masuk terlalu banyak.']);
+            throw ValidationException::withMessages(['staff_code' => 'ID Staff atau PIN tidak valid, atau percobaan masuk terlalu banyak.']);
         }
 
         $sessions->start($outlet, $crew);

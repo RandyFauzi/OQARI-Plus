@@ -12,7 +12,13 @@
         <p class="mt-1.5 text-[13px] text-[#7f837e]">{{ $target ? 'Perbarui informasi akun dan hak akses anggota tim.' : 'Lengkapi informasi akun untuk menambahkan anggota tim baru.' }}</p>
     </div>
 
-    <form method="POST" action="{{ $target ? route('admin.users.update', $target->id) : route('admin.users.store') }}" class="space-y-5" x-data="{ mode: {{ Illuminate\Support\Js::from($mode) }}, selectedRole: {{ Illuminate\Support\Js::from($selectedRole) }} }">
+    <form method="POST" action="{{ $target ? route('admin.users.update', $target->id) : route('admin.users.store') }}" class="space-y-5"
+          x-data="{
+              mode: {{ Illuminate\Support\Js::from($mode) }},
+              selectedRole: {{ Illuminate\Support\Js::from($selectedRole) }},
+              staffIdRoles: {{ Illuminate\Support\Js::from(config('access.crew_roles')) }},
+              get isStaffIdRole() { return this.staffIdRoles.includes(this.selectedRole); }
+          }">
         @csrf
         @if($target) @method('PUT') @endif
         <section aria-labelledby="staff-identity-title" class="overflow-hidden rounded-xl border border-[#e9ebf0] bg-white shadow-sm">
@@ -26,20 +32,39 @@
                     <input id="name" name="name" value="{{ old('name', $target?->name) }}" placeholder="Nama anggota tim" required maxlength="255" autocomplete="name" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
                     @error('name')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                 </div>
-                <div>
+
+                {{-- Staff ID + PIN (for Operational Staff / Crew Roles) --}}
+                <div x-show="isStaffIdRole" x-cloak>
+                    <label for="staff_code" class="mb-2 block text-xs font-medium text-[#53565a]">ID Staff <span class="font-normal text-[#9ca3af]">(otomatis jika dikosongkan)</span></label>
+                    <input id="staff_code" name="staff_code" value="{{ old('staff_code', $target?->staff_code) }}" placeholder="Contoh: STF-001 (atau kosongkan untuk otomatis)" maxlength="32" autocomplete="off" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] uppercase placeholder:normal-case placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
+                    @error('staff_code')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
+                </div>
+                <div x-show="isStaffIdRole" x-cloak>
+                    <label for="crew_pin" class="mb-2 block text-xs font-medium text-[#53565a]">PIN Staff (6 digit) @if($target?->crew_pin_hash)<span class="font-normal text-emerald-700">· Sudah ada PIN</span>@endif</label>
+                    <input id="crew_pin" name="crew_pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="{{ $target?->crew_pin_hash ? 'Kosongkan jika PIN tidak diubah' : 'Masukkan 6 digit angka (opsional)' }}" autocomplete="off" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
+                    <p class="mt-1.5 text-[11px] text-[#7f837e]">Digunakan bersama ID Staff untuk masuk di terminal Outlet &amp; absensi.</p>
+                    @error('crew_pin')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
+                </div>
+                <div x-show="isStaffIdRole" x-cloak class="md:col-span-2 rounded-lg border border-[#ffe0cb] bg-[#fff6f0] px-4 py-2.5 text-xs text-[#53565a] flex items-center gap-2">
+                    <i class="fas fa-id-badge text-[#ea580c]" aria-hidden="true"></i>
+                    <span>Akun staf/crew masuk lewat <strong>ID Staff &amp; PIN 6 digit</strong> — tidak memerlukan email atau password.</span>
+                </div>
+
+                {{-- Email + Password (only for Owner / Warehouse / Central Kitchen) --}}
+                <div x-show="!isStaffIdRole" x-cloak>
                     <label for="email" class="mb-2 block text-xs font-medium text-[#53565a]">Email login <span class="text-[#ea580c]">*</span></label>
-                    <input id="email" name="email" type="email" value="{{ old('email', $target?->email) }}" placeholder="nama@email.com" required maxlength="255" autocomplete="off" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
+                    <input id="email" name="email" type="email" value="{{ old('email', $target?->email) }}" placeholder="nama@email.com" :required="!isStaffIdRole" :disabled="isStaffIdRole" maxlength="255" autocomplete="off" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
                     @error('email')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                 </div>
-                <div>
+                <div x-show="!isStaffIdRole" x-cloak>
                     <label for="password" class="mb-2 block text-xs font-medium text-[#53565a]">Password @if(!$target)<span class="text-[#ea580c]">*</span>@else<span class="font-normal text-[#9ca3af]">(opsional)</span>@endif</label>
-                    <input id="password" type="password" name="password" placeholder="{{ $target ? 'Kosongkan jika tidak diubah' : 'Buat password akun' }}" autocomplete="new-password" minlength="12" maxlength="255" @required(!$target) class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500" aria-describedby="password-help">
+                    <input id="password" type="password" name="password" placeholder="{{ $target ? 'Kosongkan jika tidak diubah' : 'Buat password akun' }}" autocomplete="new-password" minlength="12" maxlength="255" :required="!isStaffIdRole && {{ $target ? 'false' : 'true' }}" :disabled="isStaffIdRole" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500" aria-describedby="password-help">
                     <p id="password-help" class="mt-2 text-[11px] leading-relaxed text-[#7f837e]">Minimal 12 karakter, dengan huruf besar, huruf kecil, dan angka.</p>
                     @error('password')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                 </div>
-                <div>
+                <div x-show="!isStaffIdRole" x-cloak>
                     <label for="password_confirmation" class="mb-2 block text-xs font-medium text-[#53565a]">Konfirmasi password @if(!$target)<span class="text-[#ea580c]">*</span>@endif</label>
-                    <input id="password_confirmation" type="password" name="password_confirmation" placeholder="Ulangi password" autocomplete="new-password" maxlength="255" @required(!$target) class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
+                    <input id="password_confirmation" type="password" name="password_confirmation" placeholder="Ulangi password" autocomplete="new-password" maxlength="255" :required="!isStaffIdRole && {{ $target ? 'false' : 'true' }}" :disabled="isStaffIdRole" class="h-11 w-full rounded-lg border-[#e9ebf0] text-[13px] placeholder:text-[#9ca3af] focus:border-orange-500 focus:ring-orange-500">
                 </div>
             </div>
         </section>
@@ -71,7 +96,7 @@
                             @endforeach
                         </div>
                         <p class="mt-1.5 text-[11px] text-[#7f837e]">Pilih outlet/cabang tempat pekerja atau manajer ini bertugas.</p>
-                        <p x-show="role === 'warehouse'" x-cloak class="mt-1.5 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3 py-2 text-[11.5px] font-medium text-[#df5826]">
+                        <p x-show="selectedRole === 'warehouse'" x-cloak class="mt-1.5 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3 py-2 text-[11.5px] font-medium text-[#df5826]">
                             Role <strong>Admin Gudang</strong> beroperasi di Gudang Pusat (tingkat bisnis) — tidak perlu mencentang outlet mana pun.
                         </p>
                         @error('branch_ids')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror

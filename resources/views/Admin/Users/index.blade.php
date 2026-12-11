@@ -26,9 +26,9 @@
         </div>
         <form method="GET" action="{{ route('admin.users.index') }}" class="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap">
             <div class="relative col-span-2 sm:flex-1">
-                <label for="q" class="sr-only">Cari staf berdasarkan nama atau email</label>
+                <label for="q" class="sr-only">Cari staf berdasarkan nama, ID staff, atau email</label>
                 <i class="fas fa-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-[#9ca3af]" aria-hidden="true"></i>
-                <input id="q" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari nama atau email..." maxlength="100" class="h-11 w-full rounded-lg border-[#e9ebf0] bg-white pl-10 pr-3 text-xs focus:border-orange-500 focus:ring-orange-500 sm:min-w-[230px] lg:w-64">
+                <input id="q" type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari nama, ID staff, atau email..." maxlength="100" class="h-11 w-full rounded-lg border-[#e9ebf0] bg-white pl-10 pr-3 text-xs focus:border-orange-500 focus:ring-orange-500 sm:min-w-[230px] lg:w-64">
             </div>
             <div>
                 <label for="status" class="sr-only">Status akun</label>
@@ -79,7 +79,16 @@
                                         <p class="truncate font-semibold text-[#111827]" title="{{ $member->name }}">{{ $member->name }}</p>
                                         @if($member->id === auth()->id())<span class="shrink-0 rounded border border-[#e9ebf0] px-1.5 py-0.5 text-[10px] font-medium text-[#7f837e]">Anda</span>@endif
                                     </div>
-                                    <p class="mt-1 truncate text-xs text-[#7f837e]" title="{{ $member->email }}">{{ $member->email }}</p>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#7f837e]">
+                                        @if($member->staff_code)
+                                            <span class="inline-flex items-center rounded bg-[#fff6f0] px-1.5 py-0.5 text-[10.5px] font-bold text-[#c94d00] border border-[#ffe0cb]">ID: {{ $member->staff_code }}</span>
+                                        @endif
+                                        @if($member->email)
+                                            <span class="truncate" title="{{ $member->email }}">{{ $member->email }}</span>
+                                        @elseif($member->isStaffIdAccount())
+                                            <span class="text-[11px] text-[#7f837e]">{{ $member->crew_pin_hash ? 'PIN Aktif' : 'Belum atur PIN' }}</span>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </td>

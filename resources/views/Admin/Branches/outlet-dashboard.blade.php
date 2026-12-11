@@ -24,25 +24,28 @@
             </div>
         @else
             <h2 class="text-base font-semibold">Masuk Akun Crew / Absensi</h2>
-            <p class="mt-1 text-gray-600">Pilih nama Anda dan masukkan PIN 6 digit untuk absen atau bertugas di outlet <strong>{{ $branch->name }}</strong>.</p>
+            <p class="mt-1 text-gray-600">Masukkan <strong>ID Staff</strong> (atau pilih nama) dan <strong>PIN 6 digit</strong> untuk bertugas di outlet <strong>{{ $branch->name }}</strong>.</p>
             @if(($crewList ?? collect())->isEmpty())
                 <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                    Belum ada Crew yang memiliki PIN aktif. Minta Owner mengatur PIN Crew di menu <strong>Akses Outlet</strong>.
+                    Belum ada Crew yang memiliki PIN aktif. Atur PIN 6 digit di menu <strong>Manajemen Staf</strong> atau <strong>Akses Outlet</strong>.
                 </p>
             @else
-                <form method="POST" action="{{ route('admin.outlet.crew.login') }}" class="mt-4 grid gap-3 sm:grid-cols-2">
+                <form method="POST" action="{{ route('admin.outlet.crew.login') }}" class="mt-4 grid gap-3 sm:grid-cols-2" x-data="{ selectedCrewId: {{ Illuminate\Support\Js::from((string) old('crew_id', '')) }}, staffCode: {{ Illuminate\Support\Js::from((string) old('staff_code', '')) }} }">
                     @csrf
-                    <label class="grid gap-1 font-medium">Pilih Crew
-                        <select name="crew_id" required class="rounded-lg border-gray-300 bg-white">
+                    <label class="grid gap-1 font-medium">ID Staff
+                        <input type="text" name="staff_code" x-model="staffCode" @input="if (staffCode.trim()) selectedCrewId = ''" placeholder="Contoh: STF-001" maxlength="32" autocomplete="off" class="rounded-lg border-gray-300 uppercase placeholder:normal-case">
+                    </label>
+                    <label class="grid gap-1 font-medium">Atau Pilih Nama
+                        <select name="crew_id" x-model="selectedCrewId" @change="if (selectedCrewId) staffCode = ''" class="rounded-lg border-gray-300 bg-white">
                             <option value="">-- Pilih Nama Crew --</option>
                             @foreach($crewList as $member)
-                                <option value="{{ $member->id }}" @selected((string) old('crew_id') === (string) $member->id)>
-                                    {{ $member->name }} ({{ config('access.roles.'.$member->role, $member->role) }})
+                                <option value="{{ $member->id }}">
+                                    {{ $member->staff_code ? $member->staff_code.' · ' : '' }}{{ $member->name }} ({{ config('access.roles.'.$member->role, $member->role) }})
                                 </option>
                             @endforeach
                         </select>
                     </label>
-                    <label class="grid gap-1 font-medium">PIN 6 digit
+                    <label class="grid gap-1 font-medium sm:col-span-2">PIN 6 digit
                         <input type="password" name="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" required autocomplete="off" class="rounded-lg border-gray-300">
                     </label>
                     @foreach($errors->all() as $error)

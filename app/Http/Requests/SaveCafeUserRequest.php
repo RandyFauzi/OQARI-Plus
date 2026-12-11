@@ -32,6 +32,19 @@ class SaveCafeUserRequest extends FormRequest
         if ($this->boolean('branch_assignment_submitted') && ! $this->has('branch_ids') && $this->user()?->role === 'owner') {
             $this->merge(['branch_ids' => []]);
         }
+
+        if ($this->has('staff_code')) {
+            $trimmedCode = strtoupper(trim((string) $this->input('staff_code')));
+            $this->merge(['staff_code' => $trimmedCode !== '' ? $trimmedCode : null]);
+        }
+
+        if ($this->has('email') && trim((string) $this->input('email')) === '') {
+            $this->merge(['email' => null]);
+        }
+
+        if ($this->has('crew_pin') && trim((string) $this->input('crew_pin')) === '') {
+            $this->merge(['crew_pin' => null]);
+        }
     }
 
     /** @return array<string, array<int, mixed>> */
@@ -39,20 +52,27 @@ class SaveCafeUserRequest extends FormRequest
     {
         $target = $this->targetUser();
         $email = Rule::unique('users', 'email');
+        $staffCode = Rule::unique('users', 'staff_code')->where(fn ($query) => $query->where('shop_id', $this->user()->shop_id));
         if ($target) {
             $email->ignore($target->id);
+            $staffCode->ignore($target->id);
         }
         $roles = $this->user()->role === 'owner' ? array_keys(config('access.roles')) : ['cashier', 'barista', 'kitchen', 'crew'];
+        $role = (string) $this->input('role', $target?->role ?? 'crew');
+        $isStaffIdRole = User::usesStaffIdAuth($role);
 
         return [
-            'name' => ['required', 'string', 'max:255'], 'email' => ['required', 'email', 'max:255', $email],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [$isStaffIdRole ? 'nullable' : 'required', 'email', 'max:255', $email],
+            'staff_code' => ['nullable', 'string', 'max:32', 'regex:/^[A-Za-z0-9_-]+$/', $staffCode],
+            'crew_pin' => ['nullable', 'string', 'regex:/^\d{6}$/D'],
             'role' => ['required', Rule::in($roles)], 'is_active' => ['sometimes', 'boolean'],
             'permission_mode' => ['sometimes', 'in:role,custom'],
             'permissions' => ['sometimes', 'nullable', 'array', 'list', 'max:30'],
             'permissions.*' => ['required', 'string', 'distinct', Rule::in(array_keys(config('access.permissions')))],
             'branch_ids' => $this->user()->role === 'owner' ? ['sometimes', 'nullable', 'array'] : ['prohibited'],
             'branch_ids.*' => ['integer', Rule::exists('branches', 'id')->where(fn ($query) => $query->where('shop_id', $this->user()->shop_id))],
-            'password' => [$target ? 'nullable' : 'required', 'string', Password::min(12)->mixedCase()->numbers(), 'confirmed', 'max:255'],
+            'password' => [$isStaffIdRole || $target ? 'nullable' : 'required', 'string', Password::min(12)->mixedCase()->numbers(), 'confirmed', 'max:255'],
             'shop_id' => ['prohibited'], 'account_version' => ['prohibited'], 'email_verified_at' => ['prohibited'],
             'archived_at' => ['prohibited'],
         ];
@@ -61,6 +81,13 @@ class SaveCafeUserRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['email.unique' => 'Email tidak tersedia. Gunakan email lain.', 'role.in' => 'Role tersebut tidak dapat Anda berikan.', 'permissions.*.in' => 'Hak akses tidak dikenali.'];
+        return [
+            'email.unique' => 'Email tidak tersedia. Gunakan email lain.',
+            'staff_code.unique' => 'ID Staff sudah digunakan di toko ini.',
+            'staff_code.regex' => 'ID Staff hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'crew_pin.regex' => 'PIN Staff harus terdiri dari tepat 6 digit angka.',
+            'role.in' => 'Role tersebut tidak dapat Anda berikan.',
+            'permissions.*.in' => 'Hak akses tidak dikenali.',
+        ];
     }
 }

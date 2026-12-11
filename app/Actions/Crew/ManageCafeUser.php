@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Policies\CafeUserPolicy;
 use App\Services\BranchContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class ManageCafeUser
@@ -46,14 +47,33 @@ class ManageCafeUser
                     throw ValidationException::withMessages(['permissions' => 'Izin '.config('access.permissions.'.$ability.'.label').' membutuhkan: '.implode(', ', array_map(fn (string $key): string => config('access.permissions.'.$key.'.label'), $dependencies)).'.']);
                 }
             }
-            $before = $targetId ? $target->only(['name', 'email', 'role', 'is_active', 'permissions']) : null;
-            $target->fill(['name' => $data['name'] ?? $target->name, 'email' => $data['email'] ?? $target->email, 'role' => $role]);
+            $before = $targetId ? $target->only(['name', 'email', 'staff_code', 'role', 'is_active', 'permissions']) : null;
+            $isStaffIdRole = User::usesStaffIdAuth($role);
+            $incomingEmail = array_key_exists('email', $data) ? $data['email'] : $target->email;
+            if ($isStaffIdRole && trim((string) $incomingEmail) === '') {
+                $incomingEmail = null;
+            }
+            $staffCode = array_key_exists('staff_code', $data) ? $data['staff_code'] : $target->staff_code;
+            $staffCode = $staffCode !== null && trim((string) $staffCode) !== '' ? strtoupper(trim((string) $staffCode)) : null;
+            if ($isStaffIdRole && $staffCode === null) {
+                $staffCode = User::generateNextStaffCode((int) $actor->shop_id);
+            }
+
+            $target->fill([
+                'name' => $data['name'] ?? $target->name,
+                'email' => $incomingEmail,
+                'staff_code' => $staffCode,
+                'role' => $role,
+            ]);
             $target->permissions = $permissions;
             $target->is_active = $data['is_active'] ?? ($targetId ? $target->is_active : true);
             if (! empty($data['password'])) {
                 $target->password = $data['password'];
             }
-            $accessChanged = $target->isDirty(['email', 'role', 'permissions', 'is_active', 'password']);
+            if (! empty($data['crew_pin'])) {
+                $target->crew_pin_hash = Hash::make((string) $data['crew_pin']);
+            }
+            $accessChanged = $target->isDirty(['email', 'staff_code', 'role', 'permissions', 'is_active', 'password', 'crew_pin_hash']);
             if ($targetId && $accessChanged && CashRegisterSession::where('user_id', $target->id)->where('status', 'OPEN')->exists()) {
                 throw ValidationException::withMessages(['is_active' => 'Tutup shift kasir user ini sebelum mengubah akses, password, atau menonaktifkannya.']);
             }
@@ -80,7 +100,7 @@ class ManageCafeUser
             }
             ActivityLog::create(['shop_id' => $actor->shop_id, 'user_id' => $actor->id, 'action' => $targetId ? 'user.access_updated' : 'user.created',
                 'ip_address' => request()->ip(), 'user_agent' => mb_substr((string) request()->userAgent(), 0, 255), 'entity_type' => User::class, 'entity_id' => $target->id, 'description' => $targetId ? 'Memperbarui akun dan hak akses user' : 'Membuat akun cafe',
-                'old_values' => $before, 'new_values' => $target->only(['name', 'email', 'role', 'is_active', 'permissions'])]);
+                'old_values' => $before, 'new_values' => $target->only(['name', 'email', 'staff_code', 'role', 'is_active', 'permissions'])]);
 
             return $target;
         }, 3);

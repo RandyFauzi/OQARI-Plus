@@ -29,7 +29,7 @@ class User extends Authenticatable implements OAuthenticatable
         return $query;
     }
 
-    protected $fillable = ['name', 'email', 'password', 'shop_id', 'role'];
+    protected $fillable = ['name', 'email', 'staff_code', 'password', 'shop_id', 'role'];
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -58,6 +58,38 @@ class User extends Authenticatable implements OAuthenticatable
     public function hasCrewRole(): bool
     {
         return in_array($this->role, config('access.crew_roles'), true);
+    }
+
+    public static function usesStaffIdAuth(string $role): bool
+    {
+        return in_array($role, config('access.crew_roles'), true);
+    }
+
+    public function isStaffIdAccount(): bool
+    {
+        return self::usesStaffIdAuth((string) $this->role);
+    }
+
+    public static function generateNextStaffCode(int $shopId): string
+    {
+        $existingCodes = self::query()
+            ->where('shop_id', $shopId)
+            ->whereNotNull('staff_code')
+            ->pluck('staff_code');
+
+        $maxSeq = 0;
+        foreach ($existingCodes as $code) {
+            if (preg_match('/^STF-(\d+)$/i', (string) $code, $matches)) {
+                $maxSeq = max($maxSeq, (int) $matches[1]);
+            }
+        }
+
+        $next = $maxSeq + 1;
+        while (self::query()->where('shop_id', $shopId)->where('staff_code', sprintf('STF-%03d', $next))->exists()) {
+            $next++;
+        }
+
+        return sprintf('STF-%03d', $next);
     }
 
     public function canUseMainLogin(): bool
