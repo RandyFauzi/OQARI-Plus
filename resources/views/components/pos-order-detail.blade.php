@@ -209,10 +209,13 @@
                 </div>
                 <div x-show="!printerConnected" class="flex items-center justify-between gap-2 text-[10.5px] text-[#71717a] border-t border-[#e9ebf0] pt-1.5">
                     <span>Agar Bluetooth BLE otomatis tersambung di semua halaman: aktifkan flag Chrome Experiments.</span>
-                    <button type="button" @click="copyChromeBluetoothFlag()"
-                            class="shrink-0 cursor-pointer rounded-md border border-[#d8dce2] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#111827] hover:bg-gray-50">
-                        <span x-text="printerFlagCopied ? 'Link Disalin!' : 'Salin Link Chrome'"></span>
-                    </button>
+                    <a href="chrome://flags/#enable-web-bluetooth-new-permissions-backend"
+                       target="_blank"
+                       rel="noopener"
+                       @click="copyChromeBluetoothFlag()"
+                       class="shrink-0 cursor-pointer rounded-md border border-[#d8dce2] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#111827] hover:bg-gray-50 no-underline">
+                        <span x-text="printerFlagCopied ? 'Dibuka / Disalin!' : 'Buka Chrome'"></span>
+                    </a>
                 </div>
             </div>
 

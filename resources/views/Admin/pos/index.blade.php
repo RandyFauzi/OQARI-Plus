@@ -1405,16 +1405,18 @@
             <div class="border-t border-[#e6e5e0] pt-2">
                 <p class="font-bold text-[#111827] mb-1">Agar Bluetooth BLE 1x Connect di Semua Halaman (Opsional):</p>
                 <ol class="list-decimal list-inside space-y-0.5 text-[10.5px]">
-                    <li>Klik tombol <strong>Salin Link Chrome</strong> di bawah ini.</li>
-                    <li>Buka tab baru di Chrome, lalu <strong>Tempel (Paste)</strong> di kolom alamat &amp; tekan Enter.</li>
-                    <li>Ubah <em>"Use the new permissions backend for Web Bluetooth"</em> menjadi <strong>Enabled</strong>, lalu tekan <strong>Relaunch</strong>.</li>
+                    <li>Klik tombol <strong>Buka Chrome Experiments</strong> di bawah (jika Chrome memblokir tab baru, link otomatis disalin — tinggal Paste di tab baru).</li>
+                    <li>Ubah <em>"Use the new permissions backend for Web Bluetooth"</em> menjadi <strong>Enabled</strong>.</li>
+                    <li>Tekan tombol <strong>Relaunch</strong> di pojok kanan bawah Chrome.</li>
                 </ol>
-                <button type="button"
-                        @click="copyChromeBluetoothFlag()"
-                        class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#111827] text-[11px] font-bold cursor-pointer">
-                    <i class="fas" :class="printerModal.flagCopied ? 'fa-check text-emerald-600' : 'fa-copy text-[#df5826]'"></i>
-                    <span x-text="printerModal.flagCopied ? 'Link Disalin! Tempel di Tab Baru Chrome' : 'Salin Link Chrome Experiments'"></span>
-                </button>
+                <a href="chrome://flags/#enable-web-bluetooth-new-permissions-backend"
+                   target="_blank"
+                   rel="noopener"
+                   @click="copyChromeBluetoothFlag()"
+                   class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#111827] text-[11px] font-bold cursor-pointer no-underline">
+                    <i class="fas" :class="printerModal.flagCopied ? 'fa-check text-emerald-600' : 'fa-external-link-alt text-[#df5826]'"></i>
+                    <span x-text="printerModal.flagCopied ? 'Dibuka / Disalin! Paste di Tab Baru jika Terblokir' : 'Buka Chrome Experiments'"></span>
+                </a>
             </div>
         </div>
 
