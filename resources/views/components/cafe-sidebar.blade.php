@@ -110,7 +110,14 @@ if ($member?->role === 'superadmin') {
                         </button>
                     </form>
                 @else
-                    <a href="{{ route('admin.outlet.dashboard') }}" class="mb-2 flex items-center gap-2 rounded-lg border border-[#f9731f] bg-[#fff6f0] px-3 py-2 text-xs font-bold text-[#c94d00] hover:bg-[#ffedd5] transition" title="Masuk Akun Crew / Absen">
+                    <a
+                        href="{{ route('admin.outlet.dashboard', ['login' => 1]) }}"
+                        @if(request()->routeIs('admin.outlet.dashboard'))
+                            @click.prevent="$dispatch('open-crew-login'); mobileNavOpen = false"
+                        @endif
+                        class="mb-2 flex items-center gap-2 rounded-lg border border-[#f9731f] bg-[#fff6f0] px-3 py-2 text-xs font-bold text-[#c94d00] hover:bg-[#ffedd5] transition"
+                        title="Masuk Akun Crew / Absen"
+                    >
                         <i class="fas fa-user-check shrink-0" aria-hidden="true"></i>
                         <span x-show="!isMinimized || mobileNavOpen" class="truncate">Masuk Crew / Absen</span>
                     </a>
