@@ -98,6 +98,10 @@
                                 <span class="inline-flex items-center gap-1 rounded-full border border-[#ffe0cb] bg-[#fff6f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#c94d00]">
                                     <i class="fas fa-crown text-[9px]" aria-hidden="true"></i>Semua Cabang (Owner)
                                 </span>
+                            @elseif($member->isStaffIdAccount() && $member->branchMemberships->isEmpty())
+                                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                                    <i class="fas fa-check-circle text-[9px]" aria-hidden="true"></i>Semua Outlet (Fleksibel)
+                                </span>
                             @elseif($member->branchMemberships->isNotEmpty())
                                 <div class="flex flex-wrap gap-1.5">
                                     @foreach($member->branchMemberships as $membership)
@@ -109,7 +113,7 @@
                                     @endforeach
                                 </div>
                             @else
-                                <span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700">Belum ditugaskan</span>
+                                <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">Tingkat Bisnis</span>
                             @endif
                         </td>
                         @endif

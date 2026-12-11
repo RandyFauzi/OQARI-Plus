@@ -81,26 +81,17 @@
                         <span>Akun pekerja ini terikat pada outlet <strong class="text-[#111827]">{{ $activeBranch->name }}</strong>.</span>
                     </div>
                 @elseif($shop?->branches_enabled && auth()->user()->role === 'owner' && $branches->isNotEmpty())
-                    @php
-                        $selectedBranchIds = collect(old('branch_ids', $assignedBranchIds ?? []))->map(fn ($id) => (int) $id)->all();
-                    @endphp
                     <input type="hidden" name="branch_assignment_submitted" value="1">
-                    <div>
-                        <label class="mb-2 block text-xs font-medium text-[#53565a]">Penugasan Outlet / Cabang</label>
-                        <div class="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3">
-                            @foreach($branches as $branchOption)
-                                <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#e9ebf0] bg-[#fafbfc] px-3.5 py-2.5 text-xs font-medium text-[#111827] hover:border-orange-300 transition-colors">
-                                    <input type="checkbox" name="branch_ids[]" value="{{ $branchOption->id }}" @checked(in_array($branchOption->id, $selectedBranchIds, true)) class="rounded border-[#d8dce2] text-[#ea580c] focus:ring-[#ea580c]">
-                                    <span class="truncate">{{ $branchOption->name }}@if($branchOption->is_primary) <span class="text-[10px] text-[#7f837e]">(Utama)</span>@endif</span>
-                                </label>
-                            @endforeach
-                        </div>
-                        <p class="mt-1.5 text-[11px] text-[#7f837e]">Pilih outlet/cabang tempat pekerja atau manajer ini bertugas.</p>
-                        <p x-show="selectedRole === 'warehouse'" x-cloak class="mt-1.5 rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3 py-2 text-[11.5px] font-medium text-[#df5826]">
-                            Role <strong>Admin Gudang</strong> beroperasi di Gudang Pusat (tingkat bisnis) — tidak perlu mencentang outlet mana pun.
+                    <div x-show="isStaffIdRole" x-cloak class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-start gap-2.5">
+                        <i class="fas fa-circle-check text-emerald-600 mt-0.5" aria-hidden="true"></i>
+                        <span>
+                            <strong>Berlaku di Semua Outlet (Fleksibel):</strong> Akun staf/crew tidak terikat ke satu outlet. Staf dapat masuk menggunakan <strong>ID Staff &amp; PIN</strong> di akun Outlet mana saja, dan absensi otomatis tercatat sesuai outlet tempat login.
+                        </span>
+                    </div>
+                    <div x-show="!isStaffIdRole" x-cloak>
+                        <p class="rounded-lg border border-[#ffd2b8] bg-[#fff6f0] px-3.5 py-2.5 text-[11.5px] font-medium text-[#df5826]">
+                            Role tingkat bisnis (<strong>Gudang Pusat / Central Kitchen</strong>) beroperasi di tingkat pusat — tidak terikat ke outlet cabang.
                         </p>
-                        @error('branch_ids')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
-                        @error('branch_ids.*')<p class="mt-1.5 text-xs text-red-700">{{ $message }}</p>@enderror
                     </div>
                 @endif
                 <div class="grid gap-5 md:grid-cols-2">
