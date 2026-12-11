@@ -19,7 +19,10 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
         printerConnected: false,
         printerName: '',
         printerTransport: null,
+        savedPrinterName: '',
+        savedPrinterTransport: '',
         printerBusy: false,
+        printerFlagCopied: false,
         printerUnsub: null,
         voidReasons: [],
         voidPanel: {
@@ -83,11 +86,15 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             this.printerConnected = Boolean(status?.connected);
             this.printerName = status?.deviceName || '';
             this.printerTransport = status?.transport || null;
+            this.savedPrinterName = status?.settings?.deviceName || '';
+            this.savedPrinterTransport = status?.settings?.preferredTransport || '';
             if (!this.printerUnsub && typeof printer.onStatusChange === 'function') {
                 this.printerUnsub = printer.onStatusChange((next) => {
                     this.printerConnected = Boolean(next?.connected);
                     this.printerName = next?.deviceName || '';
                     this.printerTransport = next?.transport || null;
+                    this.savedPrinterName = next?.settings?.deviceName || '';
+                    this.savedPrinterTransport = next?.settings?.preferredTransport || '';
                 });
             }
         },
@@ -228,6 +235,35 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
                 }
             } finally {
                 this.printerBusy = false;
+            }
+        },
+
+        async reconnectSavedPrinterAndPrint() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerBusy) return;
+            if (this.savedPrinterTransport === 'usb') {
+                await this.connectOrderPrinterUsb();
+            } else {
+                await this.connectOrderPrinterBluetooth();
+            }
+            if (this.printerConnected) {
+                await this.printOrderReceipt();
+            }
+        },
+
+        async copyChromeBluetoothFlag() {
+            const flagUrl = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(flagUrl);
+                }
+                this.printerFlagCopied = true;
+                this.printNotice = 'Link disalin! Buka tab baru Chrome, tempel (Paste) di address bar, pilih Enabled lalu Relaunch.';
+                setTimeout(() => {
+                    this.printerFlagCopied = false;
+                }, 5000);
+            } catch {
+                this.printNotice = 'Salin manual link: ' + flagUrl;
             }
         },
 

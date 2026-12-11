@@ -1396,11 +1396,27 @@
             </label>
         </div>
 
-        {{-- SPP Notice --}}
-        <p class="text-[11px] text-[#71717a] mb-4 leading-relaxed">
-            <i class="fas fa-circle-info text-[#df5826] mr-1"></i>
-            Jika printer Blueprint Anda hanya mendukung <strong>Bluetooth Classic (SPP)</strong> dan tidak muncul di daftar scan BLE, hubungkan lewat <strong>Kabel USB OTG</strong> atau gunakan <strong>Browser Print</strong>.
-        </p>
+        {{-- SPP & Auto-Reconnect Guidance --}}
+        <div class="rounded-[12px] border border-[#e6e5e0] bg-[#fafaf8] p-3 mb-4 text-[11px] text-[#53565a] space-y-2 leading-relaxed">
+            <p>
+                <i class="fas fa-circle-info text-[#df5826] mr-1"></i>
+                Jika printer Bluetooth tidak muncul (hanya mendukung <strong>Bluetooth Classic / SPP</strong>), hubungkan langsung lewat <strong>Kabel USB OTG</strong> — cukup 1x hubungkan dan otomatis tersambung di semua halaman.
+            </p>
+            <div class="border-t border-[#e6e5e0] pt-2">
+                <p class="font-bold text-[#111827] mb-1">Agar Bluetooth BLE 1x Connect di Semua Halaman (Opsional):</p>
+                <ol class="list-decimal list-inside space-y-0.5 text-[10.5px]">
+                    <li>Klik tombol <strong>Salin Link Chrome</strong> di bawah ini.</li>
+                    <li>Buka tab baru di Chrome, lalu <strong>Tempel (Paste)</strong> di kolom alamat &amp; tekan Enter.</li>
+                    <li>Ubah <em>"Use the new permissions backend for Web Bluetooth"</em> menjadi <strong>Enabled</strong>, lalu tekan <strong>Relaunch</strong>.</li>
+                </ol>
+                <button type="button"
+                        @click="copyChromeBluetoothFlag()"
+                        class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#d8dce2] bg-white hover:bg-gray-50 text-[#111827] text-[11px] font-bold cursor-pointer">
+                    <i class="fas" :class="printerModal.flagCopied ? 'fa-check text-emerald-600' : 'fa-copy text-[#df5826]'"></i>
+                    <span x-text="printerModal.flagCopied ? 'Link Disalin! Tempel di Tab Baru Chrome' : 'Salin Link Chrome Experiments'"></span>
+                </button>
+            </div>
+        </div>
 
         {{-- Footer Actions --}}
         <div class="flex items-center gap-2.5">

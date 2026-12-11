@@ -103,14 +103,14 @@ export function posApp(customerScreen = null) {
         offlineQueueModal: { show: false },
 
         // Direct Thermal Printer State
-        printerModal: { show: false, busy: false, error: '' },
+        printerModal: { show: false, busy: false, error: '', flagCopied: false },
         printerStatus: {
             connected: false,
             transport: null,
             deviceName: '',
             bleSupported: false,
             usbSupported: false,
-            settings: { mode: 'auto', paperWidth: '58mm', autoPrint: false, autoCut: true, openDrawer: false, deviceName: '' },
+            settings: { mode: 'auto', paperWidth: '58mm', autoPrint: false, autoCut: true, openDrawer: false, deviceName: '', preferredTransport: '' },
         },
 
         initPrinterSupport() {
@@ -191,6 +191,43 @@ export function posApp(customerScreen = null) {
                 this.printerModal.error = err?.message || 'Gagal mengirim test print.';
             } finally {
                 this.printerModal.busy = false;
+            }
+        },
+
+        async reconnectAndPrintReceipt(type = 'customer') {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerModal.busy) return;
+            this.printerModal.busy = true;
+            try {
+                const preferred = this.printerStatus?.settings?.preferredTransport;
+                if (preferred === 'usb') {
+                    this.printerStatus = await printer.connectUsb();
+                } else {
+                    this.printerStatus = await printer.connectBluetooth();
+                }
+                await this.printReceipt(type);
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.notify(err?.message || 'Gagal menyambungkan printer.', 'error');
+                }
+            } finally {
+                this.printerModal.busy = false;
+            }
+        },
+
+        async copyChromeBluetoothFlag() {
+            const flagUrl = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(flagUrl);
+                }
+                this.printerModal.flagCopied = true;
+                this.notify('Link disalin! Buka tab baru Chrome, tempel (Paste) di address bar, pilih Enabled lalu Relaunch.', 'info');
+                setTimeout(() => {
+                    this.printerModal.flagCopied = false;
+                }, 5000);
+            } catch {
+                this.notify('Salin manual link: ' + flagUrl, 'info');
             }
         },
 

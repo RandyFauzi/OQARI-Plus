@@ -184,21 +184,34 @@
         <footer x-show="order" class="flex shrink-0 flex-col gap-2.5 border-t border-[#e9ebf0] p-4 sm:px-6">
             <p x-show="printNotice" x-cloak class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800" x-text="printNotice"></p>
 
-            <div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs"
+            <div class="flex flex-col gap-1.5 rounded-xl border px-3 py-2 text-xs"
                  :class="printerConnected ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-[#e9ebf0] bg-[#fafaf8] text-[#53565a]'">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-2 h-2 rounded-full shrink-0" :class="printerConnected ? 'bg-emerald-500' : 'bg-gray-400'"></span>
-                    <span class="truncate font-semibold"
-                          x-text="printerConnected ? ('Printer: ' + (printerName || 'Terhubung') + (printerTransport === 'bluetooth' ? ' (BLE)' : ' (USB)')) : 'Direct Print belum terhubung di halaman ini'"></span>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full shrink-0" :class="printerConnected ? 'bg-emerald-500' : 'bg-gray-400'"></span>
+                        <span class="truncate font-semibold"
+                              x-text="printerConnected ? ('Printer: ' + (printerName || 'Terhubung') + (printerTransport === 'bluetooth' ? ' (BLE)' : ' (USB)')) : (savedPrinterName ? ('Printer tersimpan: ' + savedPrinterName + ' (perlu sambung di tab ini)') : 'Direct Print belum terhubung di halaman ini')"></span>
+                    </div>
+                    <div x-show="!printerConnected" class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" x-show="savedPrinterName" @click="reconnectSavedPrinterAndPrint()" :disabled="printerBusy"
+                                class="cursor-pointer rounded-lg bg-[#df5826] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#c94d00] disabled:opacity-50">
+                            <i class="fas fa-bolt mr-0.5"></i> Sambung &amp; Cetak
+                        </button>
+                        <button type="button" @click="connectOrderPrinterBluetooth()" :disabled="printerBusy"
+                                class="cursor-pointer rounded-lg border border-[#df5826] bg-[#fff6f0] px-2 py-1 text-[11px] font-bold text-[#df5826] hover:bg-[#ffecdf] disabled:opacity-50">
+                            <i class="fab fa-bluetooth-b mr-0.5"></i> BLE
+                        </button>
+                        <button type="button" @click="connectOrderPrinterUsb()" :disabled="printerBusy"
+                                class="cursor-pointer rounded-lg border border-[#d8dce2] bg-white px-2 py-1 text-[11px] font-bold text-[#111827] hover:bg-gray-50 disabled:opacity-50">
+                            <i class="fas fa-usb mr-0.5"></i> USB
+                        </button>
+                    </div>
                 </div>
-                <div x-show="!printerConnected" class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" @click="connectOrderPrinterBluetooth()" :disabled="printerBusy"
-                            class="cursor-pointer rounded-lg border border-[#df5826] bg-[#fff6f0] px-2 py-1 text-[11px] font-bold text-[#df5826] hover:bg-[#ffecdf] disabled:opacity-50">
-                        <i class="fab fa-bluetooth-b mr-0.5"></i> BLE
-                    </button>
-                    <button type="button" @click="connectOrderPrinterUsb()" :disabled="printerBusy"
-                            class="cursor-pointer rounded-lg border border-[#d8dce2] bg-white px-2 py-1 text-[11px] font-bold text-[#111827] hover:bg-gray-50 disabled:opacity-50">
-                        <i class="fas fa-usb mr-0.5"></i> USB
+                <div x-show="!printerConnected" class="flex items-center justify-between gap-2 text-[10.5px] text-[#71717a] border-t border-[#e9ebf0] pt-1.5">
+                    <span>Agar Bluetooth BLE otomatis tersambung di semua halaman: aktifkan flag Chrome Experiments.</span>
+                    <button type="button" @click="copyChromeBluetoothFlag()"
+                            class="shrink-0 cursor-pointer rounded-md border border-[#d8dce2] bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#111827] hover:bg-gray-50">
+                        <span x-text="printerFlagCopied ? 'Link Disalin!' : 'Salin Link Chrome'"></span>
                     </button>
                 </div>
             </div>
