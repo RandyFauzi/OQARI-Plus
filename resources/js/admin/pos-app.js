@@ -610,7 +610,7 @@ export function posApp(customerScreen = null) {
             if (!this.modifierModal.product) return 0;
             let base = this.productChannelPrice(this.modifierModal.product);
             if (this.modifierModal.selectedVariant) base += Number(this.modifierModal.selectedVariant.price_adjustment || 0);
-            this.modifierModal.selectedModifiers.forEach(m => base += Number(m.price_adjustment || 0));
+            this.modifierModal.selectedModifiers.forEach(m => base += this.modifierChannelPrice(m));
             return base;
         },
         get smartQuickCash() {
@@ -738,6 +738,14 @@ export function posApp(customerScreen = null) {
             }
             return Number(product.effective_price !== undefined ? product.effective_price : (product.base_effective_price ?? product.price ?? 0));
         },
+        modifierChannelPrice(mod, channel = this.orderChannel) {
+            if (!mod) return 0;
+            const key = String(channel || '').toUpperCase();
+            if (mod.is_merchant_price_active && mod.resolved_merchant_prices && Number(mod.resolved_merchant_prices[key] || 0) > 0) {
+                return Number(mod.resolved_merchant_prices[key]);
+            }
+            return Number(mod.price_adjustment || 0);
+        },
         setOrderChannel(channel) {
             const next = String(channel).toUpperCase();
             if (!Object.hasOwn(orderChannels, next) || !this.isChannelEnabled(next) || this.orderChannel === next) return;
@@ -751,7 +759,13 @@ export function posApp(customerScreen = null) {
             this.cart.forEach(item => {
                 item.serving_type = this.fulfillmentType;
                 const base = this.productChannelPrice(item, next);
-                const extras = Number(item.extras_total || 0);
+                let extras = Number(item.variant_price_adjustment || 0);
+                if (Array.isArray(item.modifiers) && item.modifiers.length > 0) {
+                    item.modifiers.forEach(m => { extras += this.modifierChannelPrice(m, next); });
+                    item.extras_total = extras;
+                } else {
+                    extras = Number(item.extras_total || 0);
+                }
                 item.price = base + extras;
                 item.has_discount = Boolean(item.regular_price && base < item.regular_price) && !this.hasMerchantPriceOverride(item, next);
                 item.subtotal = item.price * item.qty;
@@ -798,6 +812,7 @@ export function posApp(customerScreen = null) {
                 image: p.image_url || null,
                 variant_id: variant?.id ?? null,
                 variant: variant?.name ?? null,
+                variant_price_adjustment: Number(variant?.price_adjustment || 0),
                 modifiers: mods,
                 notes, showNotes: Boolean(notes), qty, price,
                 base_effective_price: Number(p.effective_price !== undefined ? p.effective_price : p.price),

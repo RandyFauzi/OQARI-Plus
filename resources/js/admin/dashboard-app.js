@@ -4765,9 +4765,9 @@ if (res.ok) {
                         is_required: false,
                         is_active: true,
                         items: [
-                            { name: 'Normal Ice', price_adjustment: 0, cogs_adjustment: 0, is_active: true },
-                            { name: 'Less Ice', price_adjustment: 0, cogs_adjustment: 0, is_active: true },
-                            { name: 'No Ice', price_adjustment: 0, cogs_adjustment: 0, is_active: true },
+                            { name: 'Normal Ice', price_adjustment: 0, is_merchant_price_active: false, merchant_prices: this.defaultMerchantPrices(), cogs_adjustment: 0, is_active: true },
+                            { name: 'Less Ice', price_adjustment: 0, is_merchant_price_active: false, merchant_prices: this.defaultMerchantPrices(), cogs_adjustment: 0, is_active: true },
+                            { name: 'No Ice', price_adjustment: 0, is_merchant_price_active: false, merchant_prices: this.defaultMerchantPrices(), cogs_adjustment: 0, is_active: true },
                         ],
                         product_ids: []
                     };
@@ -4786,6 +4786,8 @@ if (res.ok) {
                             id: m.id,
                             name: m.name,
                             price_adjustment: Number(m.price_adjustment) || 0,
+                            is_merchant_price_active: Boolean(m.is_merchant_price_active),
+                            merchant_prices: this.defaultMerchantPrices(m.merchant_prices),
                             cogs_adjustment: Number(m.cogs_adjustment) || 0,
                             is_active: Boolean(m.is_active)
                         })),
@@ -4799,9 +4801,42 @@ if (res.ok) {
                     this.addonModal.items.push({
                         name: '',
                         price_adjustment: 0,
+                        is_merchant_price_active: false,
+                        merchant_prices: this.defaultMerchantPrices(),
                         cogs_adjustment: 0,
                         is_active: true
                     });
+                },
+                addonMerchantPreviewPrice(item, code) {
+                    const cfg = item?.merchant_prices?.[code];
+                    const val = Number(cfg?.value || 0);
+                    if (!val || val <= 0) return null;
+                    if (cfg.type === 'percent') {
+                        const base = Number(item?.price_adjustment || 0);
+                        return base > 0 ? Math.round(base * (1 + (val / 100))) : null;
+                    }
+                    return val;
+                },
+                addonMerchantEffectivePosPrice(item, code) {
+                    const custom = this.addonMerchantPreviewPrice(item, code);
+                    if (custom !== null) return custom;
+                    const base = Number(item?.price_adjustment || 0);
+                    return base > 0 ? base : 0;
+                },
+                addonMerchantFeeAmount(item, code) {
+                    const cfg = item?.merchant_prices?.[code];
+                    const feeVal = Number(cfg?.fee_value || 0);
+                    const posPrice = this.addonMerchantEffectivePosPrice(item, code);
+                    if (!feeVal || feeVal <= 0 || posPrice <= 0) return 0;
+                    if (cfg?.fee_type === 'nominal') {
+                        return Math.min(posPrice, feeVal);
+                    }
+                    return Math.round(posPrice * (feeVal / 100));
+                },
+                addonMerchantNetPrice(item, code) {
+                    const posPrice = this.addonMerchantEffectivePosPrice(item, code);
+                    if (posPrice <= 0) return 0;
+                    return Math.max(0, posPrice - this.addonMerchantFeeAmount(item, code));
                 },
                 removeAddonItemRow(index) {
                     if (this.addonModal.items.length > 1) {

@@ -947,7 +947,7 @@
                                     <div class="w-2 h-2 rounded-full bg-[#df5826]" x-show="isModifierSelected(mod.id)"></div>
                                 </div>
                                 <span class="text-[12.5px] font-semibold text-[#111827] flex-1" x-text="mod.name"></span>
-                                <span class="text-[11.5px] text-[#df5826] font-bold" x-show="Number(mod.price_adjustment) > 0" x-text="'+Rp' + formatRp(mod.price_adjustment)"></span>
+                                <span class="text-[11.5px] text-[#df5826] font-bold" x-show="modifierChannelPrice(mod) > 0" x-text="'+Rp' + formatRp(modifierChannelPrice(mod))"></span>
                             </label>
                         </template>
                     </div>
@@ -961,7 +961,7 @@
                                 :class="isModifierSelected(mod.id) ? 'border-[#df5826] bg-[#fff6f0]' : 'border-[#d8dce2] hover:border-[#8b8e93]'">
                                 <input type="checkbox" class="rounded text-[#df5826] focus:ring-[#df5826]" :checked="isModifierSelected(mod.id)" @change="toggleModifier(mod)">
                                 <span class="text-[12.5px] font-semibold text-[#111827] flex-1" x-text="mod.name"></span>
-                                <span class="text-[11.5px] text-[#df5826] font-bold" x-show="Number(mod.price_adjustment) > 0" x-text="'+Rp' + formatRp(mod.price_adjustment)"></span>
+                                <span class="text-[11.5px] text-[#df5826] font-bold" x-show="modifierChannelPrice(mod) > 0" x-text="'+Rp' + formatRp(modifierChannelPrice(mod))"></span>
                             </label>
                         </template>
                     </div>

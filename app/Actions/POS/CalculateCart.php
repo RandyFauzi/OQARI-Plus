@@ -65,18 +65,23 @@ class CalculateCart
 
             // Resolve modifiers — always via parent scope
             $modifiersSnapshot = [];
+            $modifiersFeePerUnit = 0.0;
             foreach (array_unique($item['modifiers'] ?? []) as $modId) {
                 $modifier = Modifier::where('id', $modId)
                     ->availableFor($product)
                     ->first();
 
                 if ($modifier) {
-                    $price += (float) $modifier->price_adjustment;
+                    $modPrice = $modifier->priceForChannel($orderChannel);
+                    $modFee = $modifier->merchantFeeForChannel($orderChannel, $modPrice);
+                    $price += $modPrice;
+                    $modifiersFeePerUnit += $modFee;
                     $cogs += (float) $modifier->cogs_adjustment;
                     $modifiersSnapshot[] = [
                         'id' => $modifier->id,
                         'name' => $modifier->name,
-                        'price_adjustment' => (float) $modifier->price_adjustment,
+                        'price_adjustment' => $modPrice,
+                        'merchant_fee_amount' => $modFee,
                     ];
                 }
             }
@@ -84,7 +89,9 @@ class CalculateCart
             $qty = (int) $item['qty'];
             $lineSale = $price * $qty;
             $lineCogs = $cogs * $qty;
-            $lineMerchantFee = round($product->merchantFeeForChannel($orderChannel, $price) * $qty, 2);
+            $productBaseForFee = max(0.0, $price - collect($modifiersSnapshot)->sum('price_adjustment'));
+            $productFeePerUnit = $product->merchantFeeForChannel($orderChannel, $productBaseForFee);
+            $lineMerchantFee = round(($productFeePerUnit + $modifiersFeePerUnit) * $qty, 2);
 
             $subtotal += $lineSale;
             $totalCogs += $lineCogs;

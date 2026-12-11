@@ -200,4 +200,103 @@ class MerchantPricingTest extends TestCase
         $this->assertSame(16000.0, (float) $report['totalCogs']);
         $this->assertSame(22683.0, (float) $report['grossProfit']);
     }
+
+    public function test_addon_items_support_merchant_prices_and_fees_in_pos_and_financial_report(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $branch = app(ManageBranches::class)->enable($shop, 'Outlet Utama');
+        $category = Category::create(['shop_id' => $shop->id, 'name' => 'Burger']);
+        $product = Product::factory()->create([
+            'shop_id' => $shop->id,
+            'category_id' => $category->id,
+            'category_name' => $category->name,
+            'name' => 'Jawara',
+            'price' => 17000,
+            'cogs' => 8000,
+            'is_sold_out' => false,
+            'is_merchant_price_active' => true,
+            'merchant_prices' => [
+                'GOJEK' => ['type' => 'nominal', 'value' => 35000, 'fee_type' => 'percent', 'fee_value' => 46.62],
+            ],
+        ]);
+
+        // Save Addon Group with per-item merchant prices & fees
+        // Extra Keju: normal +5.000, Gojek +10.000, komisi 46.62% -> fee Rp 4.662
+        // Extra Patty: normal +8.000, Gojek +12.000, fee fix Rp 2.000 -> fee Rp 2.000
+        $addonRes = $this->actingAs($owner)->postJson('/admin/api/addons', [
+            'name' => 'Topping Tambahan',
+            'selection_type' => 'MULTIPLE',
+            'category_target' => 'all',
+            'is_required' => false,
+            'product_ids' => [$product->id],
+            'items' => [
+                [
+                    'name' => 'Extra Keju',
+                    'price_adjustment' => 5000,
+                    'cogs_adjustment' => 2000,
+                    'is_merchant_price_active' => true,
+                    'merchant_prices' => [
+                        'GOJEK' => ['type' => 'nominal', 'value' => 10000, 'fee_type' => 'percent', 'fee_value' => 46.62],
+                    ],
+                ],
+                [
+                    'name' => 'Extra Patty',
+                    'price_adjustment' => 8000,
+                    'cogs_adjustment' => 3000,
+                    'is_merchant_price_active' => true,
+                    'merchant_prices' => [
+                        'GOJEK' => ['type' => 'nominal', 'value' => 12000, 'fee_type' => 'nominal', 'fee_value' => 2000],
+                    ],
+                ],
+            ],
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $modifiers = $addonRes->json('group.modifiers');
+        $kejuId = $modifiers[0]['id'];
+        $pattyId = $modifiers[1]['id'];
+
+        $register = CashRegister::where('branch_id', $branch->id)->firstOrFail();
+        CashRegisterSession::create([
+            'cash_register_id' => $register->id,
+            'user_id' => $owner->id,
+            'opened_at' => now(),
+            'status' => 'OPEN',
+            'opening_cash' => 100000,
+        ]);
+
+        // POS Gojek checkout: Jawara (35.000) + Extra Keju (10.000) + Extra Patty (12.000) = 57.000
+        // Fees: 16.317 + 4.662 + 2.000 = 22.979
+        $orderRes = $this->actingAs($owner)->postJson(route('branch.admin.pos.orders.submit', ['operatingBranch' => $branch->slug]), [
+            'request_id' => (string) Str::uuid(),
+            'order_channel' => 'GOJEK',
+            'merchant_order_code' => 'GK-ADDON-1',
+            'payment_method' => 'OTHER',
+            'amount_paid' => 57000,
+            'items' => [[
+                'id' => $product->id,
+                'qty' => 1,
+                'modifiers' => [$kejuId, $pattyId],
+            ]],
+        ])->assertOk();
+
+        $this->assertSame(57000.0, (float) $orderRes->json('total'));
+        $this->assertDatabaseHas('orders', [
+            'id' => $orderRes->json('order_id'),
+            'grand_total' => 57000,
+            'merchant_fee_amount' => 22979,
+        ]);
+
+        $report = app(BuildFinancialReport::class)->execute($owner, [
+            'date' => now(config('attendance.timezone'))->toDateString(),
+            'period' => 'daily',
+        ]);
+
+        // Net sales = 57.000 - 22.979 = 34.021, COGS = 8.000 + 2.000 + 3.000 = 13.000, Gross profit = 21.021
+        $this->assertSame(57000.0, (float) $report['grossSales']);
+        $this->assertSame(22979.0, (float) $report['merchantFeeTotal']);
+        $this->assertSame(34021.0, (float) $report['netSales']);
+        $this->assertSame(13000.0, (float) $report['totalCogs']);
+        $this->assertSame(21021.0, (float) $report['grossProfit']);
+    }
 }

@@ -282,19 +282,122 @@
                         </button>
                     </div>
 
-                    <div class="space-y-2">
+                    <div class="space-y-2.5">
                         <template x-for="(item, idx) in addonModal.items" :key="idx">
-                            <div class="flex items-center gap-2 p-2.5 rounded-[12px] bg-[#f8f9fa] border border-[#e9ebf0]">
-                                <div class="flex-1">
-                                    <input type="text" x-model="item.name" placeholder="Nama opsi (cth: Less Ice)" class="w-full bg-white border border-[#e9ebf0] rounded-[8px] px-3 py-1.5 text-xs text-[#111827] outline-none focus:border-[#df5826]">
+                            <div class="rounded-[12px] bg-[#f8f9fa] border border-[#e9ebf0] p-2.5 space-y-2.5">
+                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                    <div class="flex-1 min-w-[140px]">
+                                        <input type="text" x-model="item.name" placeholder="Nama opsi (cth: Extra Keju)" class="w-full bg-white border border-[#e9ebf0] rounded-[8px] px-3 py-1.5 text-xs text-[#111827] outline-none focus:border-[#df5826]">
+                                    </div>
+                                    <div class="w-28 relative shrink-0">
+                                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 font-semibold pointer-events-none">+Rp</span>
+                                        <input type="number" min="0" step="500" x-model.number="item.price_adjustment" placeholder="0" class="w-full bg-white border border-[#e9ebf0] rounded-[8px] pl-9 pr-2 py-1.5 text-xs font-bold text-[#df5826] outline-none focus:border-[#df5826]">
+                                    </div>
+                                    <button type="button"
+                                            @click="item.is_merchant_price_active = !item.is_merchant_price_active"
+                                            :class="item.is_merchant_price_active ? 'bg-[#fff0e6] border-[#df5826] text-[#df5826] font-bold' : 'bg-white border-[#e9ebf0] text-[#53565a] hover:border-[#df5826]/60'"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[8px] border text-[11px] transition shrink-0 cursor-pointer"
+                                            title="Atur harga & fee merchant untuk opsi ini">
+                                        <i class="fas fa-store text-[10px]"></i>
+                                        <span>Merchant</span>
+                                    </button>
+                                    <button type="button" @click="removeAddonItemRow(idx)" class="w-7 h-7 rounded-[8px] bg-white border border-[#e9ebf0] text-gray-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center transition shrink-0 cursor-pointer" title="Hapus opsi">
+                                        <i class="fas fa-times text-xs"></i>
+                                    </button>
                                 </div>
-                                <div class="w-32 relative">
-                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400 font-semibold pointer-events-none">+Rp</span>
-                                    <input type="number" min="0" step="500" x-model.number="item.price_adjustment" placeholder="0" class="w-full bg-white border border-[#e9ebf0] rounded-[8px] pl-9 pr-2 py-1.5 text-xs font-bold text-[#df5826] outline-none focus:border-[#df5826]">
+
+                                <div x-show="item.is_merchant_price_active" x-transition class="pt-2 border-t border-dashed border-[#e1e4ea] space-y-2">
+                                    <template x-for="merchant in [{ code: 'GOJEK', label: 'Gojek', icon: 'pos-merchant-gojek.svg' }, { code: 'SHOPEE', label: 'Shopee', icon: 'pos-merchant-shopee.svg' }, { code: 'GRAB', label: 'Grab', icon: 'pos-merchant-grab.svg' }]" :key="merchant.code">
+                                        <div class="rounded-[10px] bg-white border border-[#e9ebf0] p-2 space-y-1.5">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                                <div class="flex items-center gap-1.5 min-w-[85px]">
+                                                    <img :src="@js(asset('images/sparta')) + '/' + merchant.icon" class="w-4 h-4 shrink-0" alt="">
+                                                    <span class="text-[11.5px] font-bold text-[#111827]" x-text="merchant.label"></span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5 flex-wrap sm:flex-nowrap flex-1 justify-end">
+                                                    <div class="inline-flex p-0.5 rounded-[7px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
+                                                        <button type="button"
+                                                                @click="item.merchant_prices[merchant.code].type = 'nominal'"
+                                                                :class="item.merchant_prices[merchant.code].type === 'nominal' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-0.5 text-[10px] rounded-[5px] transition cursor-pointer">
+                                                            Rp
+                                                        </button>
+                                                        <button type="button"
+                                                                @click="item.merchant_prices[merchant.code].type = 'percent'"
+                                                                :class="item.merchant_prices[merchant.code].type === 'percent' ? 'bg-[#df5826] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-0.5 text-[10px] rounded-[5px] transition cursor-pointer">
+                                                            % Markup
+                                                        </button>
+                                                    </div>
+
+                                                    <div x-show="item.merchant_prices[merchant.code].type === 'nominal'" class="relative w-28">
+                                                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-[#7f837e] pointer-events-none">Rp</span>
+                                                        <input type="number" min="0" step="100"
+                                                               x-model="item.merchant_prices[merchant.code].value"
+                                                               placeholder="Harga POS"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[7px] pl-7 pr-2 py-1 text-[11px] font-bold text-[#111827] outline-none">
+                                                    </div>
+
+                                                    <div x-show="item.merchant_prices[merchant.code].type === 'percent'" class="relative w-20">
+                                                        <input type="number" min="0" max="500" step="0.01"
+                                                               x-model="item.merchant_prices[merchant.code].value"
+                                                               placeholder="20"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#df5826] rounded-[7px] pl-2 pr-5 py-1 text-[11px] font-bold text-[#df5826] outline-none">
+                                                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#df5826] pointer-events-none">%</span>
+                                                    </div>
+
+                                                    <span class="text-[10.5px] font-semibold text-[#df5826] min-w-[85px] text-right"
+                                                          x-text="addonMerchantPreviewPrice(item, merchant.code) ? ('POS: ' + formatRp(addonMerchantPreviewPrice(item, merchant.code))) : 'Ikut normal'"></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1.5 border-t border-dashed border-[#eef0f3]">
+                                                <span class="text-[10.5px] font-medium text-[#7f837e]">Fee / Komisi</span>
+                                                <div class="flex items-center gap-1.5 flex-wrap sm:flex-nowrap flex-1 justify-end">
+                                                    <div class="inline-flex p-0.5 rounded-[7px] bg-[#f8f9fa] border border-[#e9ebf0] shrink-0">
+                                                        <button type="button"
+                                                                @click="item.merchant_prices[merchant.code].fee_type = 'percent'"
+                                                                :class="item.merchant_prices[merchant.code].fee_type === 'percent' ? 'bg-[#111827] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-0.5 text-[10px] rounded-[5px] transition cursor-pointer">
+                                                            % Komisi
+                                                        </button>
+                                                        <button type="button"
+                                                                @click="item.merchant_prices[merchant.code].fee_type = 'nominal'"
+                                                                :class="item.merchant_prices[merchant.code].fee_type === 'nominal' ? 'bg-[#111827] text-white font-bold shadow-xs' : 'text-[#53565a]'"
+                                                                class="px-2 py-0.5 text-[10px] rounded-[5px] transition cursor-pointer">
+                                                            Rp Fix
+                                                        </button>
+                                                    </div>
+
+                                                    <div x-show="item.merchant_prices[merchant.code].fee_type !== 'nominal'" class="relative w-20">
+                                                        <input type="number" min="0" max="100" step="0.01"
+                                                               x-model="item.merchant_prices[merchant.code].fee_value"
+                                                               placeholder="0"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#111827] rounded-[7px] pl-2 pr-5 py-1 text-[11px] font-bold text-[#111827] outline-none">
+                                                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#7f837e] pointer-events-none">%</span>
+                                                    </div>
+
+                                                    <div x-show="item.merchant_prices[merchant.code].fee_type === 'nominal'" class="relative w-28">
+                                                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-[#7f837e] pointer-events-none">Rp</span>
+                                                        <input type="number" min="0" step="100"
+                                                               x-model="item.merchant_prices[merchant.code].fee_value"
+                                                               placeholder="0"
+                                                               class="w-full bg-white border border-[#e9ebf0] focus:border-[#111827] rounded-[7px] pl-7 pr-2 py-1 text-[11px] font-bold text-[#111827] outline-none">
+                                                    </div>
+
+                                                    <div class="text-[10.5px] min-w-[85px] text-right">
+                                                        <template x-if="addonMerchantFeeAmount(item, merchant.code) > 0">
+                                                            <span class="font-semibold text-emerald-700" x-text="'Bersih: ' + formatRp(addonMerchantNetPrice(item, merchant.code))"></span>
+                                                        </template>
+                                                        <template x-if="addonMerchantFeeAmount(item, merchant.code) <= 0">
+                                                            <span class="text-[#9ca3af]">Tanpa potongan</span>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
-                                <button type="button" @click="removeAddonItemRow(idx)" class="w-7 h-7 rounded-[8px] bg-white border border-[#e9ebf0] text-gray-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center transition shrink-0 cursor-pointer" title="Hapus opsi">
-                                    <i class="fas fa-times text-xs"></i>
-                                </button>
                             </div>
                         </template>
                     </div>

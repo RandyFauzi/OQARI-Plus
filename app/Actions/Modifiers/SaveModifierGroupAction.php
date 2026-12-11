@@ -8,6 +8,7 @@ use App\Models\ModifierGroup;
 use App\Models\Product;
 use App\Models\Shop;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class SaveModifierGroupAction
 {
@@ -47,6 +48,12 @@ class SaveModifierGroupAction
                 if ($modifier) {
                     $modifier->name = trim((string) $itemData['name']);
                     $modifier->price_adjustment = (float) ($itemData['price_adjustment'] ?? 0);
+                    if (Schema::hasColumn('modifiers', 'is_merchant_price_active')) {
+                        $modifier->is_merchant_price_active = filter_var($itemData['is_merchant_price_active'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                    }
+                    if (Schema::hasColumn('modifiers', 'merchant_prices')) {
+                        $modifier->merchant_prices = Modifier::sanitizeMerchantPrices($itemData['merchant_prices'] ?? null);
+                    }
                     $modifier->cogs_adjustment = (float) ($itemData['cogs_adjustment'] ?? 0);
                     $modifier->is_active = isset($itemData['is_active']) ? (bool) $itemData['is_active'] : true;
                     $modifier->save();

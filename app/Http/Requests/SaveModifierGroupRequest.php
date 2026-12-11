@@ -65,6 +65,8 @@ class SaveModifierGroupRequest extends FormRequest
             'items.*.id' => ['nullable', 'integer'],
             'items.*.name' => ['required', 'string', 'max:100'],
             'items.*.price_adjustment' => ['required', 'numeric', 'min:0'],
+            'items.*.is_merchant_price_active' => ['nullable', 'boolean'],
+            'items.*.merchant_prices' => ['nullable'],
             'items.*.cogs_adjustment' => ['nullable', 'numeric', 'min:0'],
             'items.*.is_active' => ['nullable', 'boolean'],
         ];
