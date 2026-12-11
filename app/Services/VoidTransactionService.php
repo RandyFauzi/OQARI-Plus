@@ -287,6 +287,10 @@ class VoidTransactionService
             }
 
             if ($cashRefund > 0 && $openSession) {
+                $currentCashSales = (float) $openSession->total_cash_sales;
+                $deductFromSales = min($currentCashSales, $cashRefund);
+                $excessRefund = round($cashRefund - $deductFromSales, 2);
+
                 CashDrawerTransaction::create([
                     'shop_id' => $shopId,
                     'user_id' => $actor->id,
@@ -296,9 +300,20 @@ class VoidTransactionService
                     'description' => "Refund Void {$voidNumber} (Pesanan #{$order->id})",
                 ]);
 
+                if ($excessRefund > 0) {
+                    CashDrawerTransaction::create([
+                        'shop_id' => $shopId,
+                        'user_id' => $actor->id,
+                        'cash_register_session_id' => $openSession->id,
+                        'type' => 'CASH_OUT',
+                        'amount' => $excessRefund,
+                        'description' => "[Refund Lintas Shift] {$voidNumber} (Pesanan #{$order->id})",
+                    ]);
+                }
+
                 $openSession->update([
                     'expected_cash' => round((float) $openSession->expected_cash - $cashRefund, 2),
-                    'total_cash_sales' => max(0.0, round((float) $openSession->total_cash_sales - $cashRefund, 2)),
+                    'total_cash_sales' => round($currentCashSales - $deductFromSales, 2),
                 ]);
             }
 

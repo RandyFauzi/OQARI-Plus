@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Models\VoidTransaction;
 use App\Services\BranchContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -129,7 +130,15 @@ class CashRegisterController extends Controller
         app(ExpireRegisterShifts::class)->execute((int) $user->shop_id);
         $filters = $request->validated();
         $scope = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id));
-        $canViewAllOutletSessions = in_array($user->role, ['owner', 'outlet', 'admin', 'manager'], true);
+        $displayTz = config('attendance.timezone') ?? config('app.timezone');
+        $fromUtc = ! empty($filters['from'])
+            ? CarbonImmutable::createFromFormat('Y-m-d', $filters['from'], $displayTz)->startOfDay()->utc()
+            : null;
+        $toUtc = ! empty($filters['to'])
+            ? CarbonImmutable::createFromFormat('Y-m-d', $filters['to'], $displayTz)->endOfDay()->utc()
+            : null;
+
+        $canViewAllOutletSessions = $user->can('view-reports') || in_array($user->role, ['owner', 'outlet', 'admin', 'manager'], true);
         $closeable = (clone $scope)->when(! $canViewAllOutletSessions, fn ($query) => $query->where('user_id', $user->id));
         $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])
             ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$user->id])->latest('id')->get();
@@ -144,15 +153,19 @@ class CashRegisterController extends Controller
             : $openSessions->first();
         $activeSession?->load(['register', 'user', 'transactions' => fn ($query) => $query->whereNull('cancelled_at')->latest('id')]);
         $breakdown = $activeSession ? $calculateExpectedCash->execute($activeSession) : null;
-        $history = (clone $scope)->with(['user', 'register']);
-        if (! $user->can('view-reports')) {
+        $history = (clone $scope)
+            ->with(['user', 'register'])
+            ->withSum(['transactions as cash_in_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'CASH_IN')], 'amount')
+            ->withSum(['transactions as cash_out_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'CASH_OUT')], 'amount')
+            ->withSum(['transactions as void_refund_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'VOID_REFUND')], 'amount');
+        if (! $canViewAllOutletSessions) {
             $history->where('user_id', $user->id);
         }
-        if (! empty($filters['from'])) {
-            $history->whereDate('opened_at', '>=', $filters['from']);
+        if ($fromUtc) {
+            $history->whereRaw('COALESCE(opened_at, created_at) >= ?', [$fromUtc]);
         }
-        if (! empty($filters['to'])) {
-            $history->whereDate('opened_at', '<=', $filters['to']);
+        if ($toUtc) {
+            $history->whereRaw('COALESCE(opened_at, created_at) <= ?', [$toUtc]);
         }
         if (! empty($filters['status'])) {
             if ($filters['status'] === 'UNCOUNTED') {
@@ -178,14 +191,14 @@ class CashRegisterController extends Controller
         }
 
         $countsScope = (clone $scope);
-        if (! $user->can('view-reports')) {
+        if (! $canViewAllOutletSessions) {
             $countsScope->where('user_id', $user->id);
         }
-        if (! empty($filters['from'])) {
-            $countsScope->whereDate('opened_at', '>=', $filters['from']);
+        if ($fromUtc) {
+            $countsScope->whereRaw('COALESCE(opened_at, created_at) >= ?', [$fromUtc]);
         }
-        if (! empty($filters['to'])) {
-            $countsScope->whereDate('opened_at', '<=', $filters['to']);
+        if ($toUtc) {
+            $countsScope->whereRaw('COALESCE(opened_at, created_at) <= ?', [$toUtc]);
         }
         $countItems = (clone $countsScope)->select('id', 'status', 'actual_cash', 'difference')->get();
         $statusCounts = [

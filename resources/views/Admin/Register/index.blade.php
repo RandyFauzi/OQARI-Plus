@@ -946,7 +946,18 @@
                     </div>
 
                     {{-- Date Filter Form --}}
-                    <form method="GET" action="{{ route('admin.register.index') }}" class="flex flex-wrap items-center gap-3">
+                    @php
+                        $tzNow = now()->timezone(config('attendance.timezone') ?? config('app.timezone'));
+                        $todayStr = $tzNow->format('Y-m-d');
+                        $sevenDaysStr = $tzNow->copy()->subDays(6)->format('Y-m-d');
+                        $monthStartStr = $tzNow->copy()->startOfMonth()->format('Y-m-d');
+                        $basePresetParams = array_filter([
+                            'tab' => 'riwayat',
+                            'status' => $filters['status'] ?? null,
+                            'q' => $filters['q'] ?? null,
+                        ]);
+                    @endphp
+                    <form method="GET" action="{{ route('admin.register.index') }}" class="flex flex-wrap items-center gap-2.5">
                         <input type="hidden" name="tab" value="riwayat">
                         @if(!empty($filters['status']))
                             <input type="hidden" name="status" value="{{ $filters['status'] }}">
@@ -955,10 +966,25 @@
                             <input type="hidden" name="q" value="{{ $filters['q'] }}">
                         @endif
 
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <a href="{{ route('admin.register.index', array_merge($basePresetParams, ['from' => $todayStr, 'to' => $todayStr])) }}"
+                               class="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition {{ ($filters['from'] ?? '') === $todayStr && ($filters['to'] ?? '') === $todayStr ? 'bg-[#fff6f0] border-[#df5826] text-[#df5826]' : 'bg-white border-[#e6e5e0] text-[#71717a] hover:bg-gray-50' }}">
+                                Hari Ini
+                            </a>
+                            <a href="{{ route('admin.register.index', array_merge($basePresetParams, ['from' => $sevenDaysStr, 'to' => $todayStr])) }}"
+                               class="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition {{ ($filters['from'] ?? '') === $sevenDaysStr && ($filters['to'] ?? '') === $todayStr ? 'bg-[#fff6f0] border-[#df5826] text-[#df5826]' : 'bg-white border-[#e6e5e0] text-[#71717a] hover:bg-gray-50' }}">
+                                7 Hari
+                            </a>
+                            <a href="{{ route('admin.register.index', array_merge($basePresetParams, ['from' => $monthStartStr, 'to' => $todayStr])) }}"
+                               class="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition {{ ($filters['from'] ?? '') === $monthStartStr && ($filters['to'] ?? '') === $todayStr ? 'bg-[#fff6f0] border-[#df5826] text-[#df5826]' : 'bg-white border-[#e6e5e0] text-[#71717a] hover:bg-gray-50' }}">
+                                Bulan Ini
+                            </a>
+                        </div>
+
                         <a href="{{ route('admin.register.index', ['tab' => 'riwayat']) }}" 
                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:underline cursor-pointer">
                             <i class="fas fa-rotate text-[11px]"></i>
-                            <span>Reset Tanggal</span>
+                            <span>Reset</span>
                         </a>
 
                         <div class="flex items-center gap-2">
@@ -1057,10 +1083,7 @@
                         <caption class="sr-only">Daftar riwayat sesi kasir</caption>
                         <thead class="bg-[#fafaf9] border-b border-[#e6e5e0] text-[11px] font-bold text-[#71717a] uppercase tracking-wider">
                             <tr>
-                                <th scope="col" class="px-5 py-3.5 w-10">
-                                    <input type="checkbox" class="rounded border-[#e6e5e0] text-[#df5826] focus:ring-[#df5826]">
-                                </th>
-                                <th scope="col" class="px-4 py-3.5 whitespace-nowrap">SHIFT &amp; KASIR</th>
+                                <th scope="col" class="px-5 py-3.5 whitespace-nowrap">SHIFT &amp; KASIR</th>
                                 <th scope="col" class="px-4 py-3.5 whitespace-nowrap">WAKTU SHIFT</th>
                                 <th scope="col" class="px-4 py-3.5 whitespace-nowrap">STATUS KAS</th>
                                 <th scope="col" class="px-4 py-3.5 whitespace-nowrap">KAS SEHARUSNYA</th>
@@ -1073,11 +1096,7 @@
                         <tbody class="divide-y divide-[#e6e5e0]">
                             @forelse($sessions as $session)
                                 <tr class="hover:bg-gray-50/70 transition-colors align-middle">
-                                    <td class="px-5 py-4">
-                                        <input type="checkbox" class="rounded border-[#e6e5e0] text-[#df5826] focus:ring-[#df5826]">
-                                    </td>
-
-                                    <td class="px-4 py-4 whitespace-nowrap">
+                                    <td class="px-5 py-4 whitespace-nowrap">
                                         <div class="font-bold text-[#18181b]">Shift #{{ $session->id }}</div>
                                         <div class="text-[11px] text-[#71717a]">{{ $session->user?->name ?? 'Kasir' }}</div>
                                     </td>
@@ -1112,7 +1131,7 @@
                                     </td>
 
                                     <td class="px-4 py-4 whitespace-nowrap font-semibold text-[#18181b]">
-                                        @if($session->reconciliation_status !== 'UNCOUNTED')
+                                        @if($session->status === 'CLOSED' && $session->expected_cash !== null)
                                             Rp {{ number_format($session->expected_cash, 0, ',', '.') }}
                                         @else
                                             <span class="text-[#a1a1aa] font-normal">—</span>
@@ -1166,6 +1185,9 @@
                                                         'cash_sales' => (float) $session->total_cash_sales,
                                                         'qris_sales' => (float) $session->total_qris_sales,
                                                         'other_sales' => (float) $session->total_other_sales,
+                                                        'cash_in' => (float) ($session->cash_in_total ?? 0),
+                                                        'cash_out' => (float) ($session->cash_out_total ?? 0),
+                                                        'void_refund' => (float) ($session->void_refund_total ?? 0),
                                                         'expected_cash' => (float) $session->expected_cash,
                                                         'actual_cash' => $session->actual_cash === null ? null : (float) $session->actual_cash,
                                                         'difference' => $session->difference === null ? null : (float) $session->difference,
@@ -1180,7 +1202,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="py-12 px-4 text-center">
+                                    <td colspan="8" class="py-12 px-4 text-center">
                                         <div class="w-12 h-12 rounded-[14px] bg-[#fff6f0] border border-[#f5d5c6] text-[#df5826] flex items-center justify-center mx-auto mb-3">
                                             <i class="fas fa-receipt text-base"></i>
                                         </div>
@@ -1235,9 +1257,12 @@
                 </div>
 
                 <div class="space-y-2 p-3.5 rounded-xl border border-[#e6e5e0] bg-[#fafaf9]">
-                    <div class="flex justify-between"><span class="text-[#71717a]">Modal Awal:</span><strong class="text-[#18181b]" x-text="money(activeDetail.opening_cash)"></strong></div>
+                    <div class="flex justify-between"><span class="text-[#71717a]">Modal Awal (Petty Cash):</span><strong class="text-[#18181b]" x-text="money(activeDetail.opening_cash)"></strong></div>
                     <div class="flex justify-between"><span class="text-[#71717a]">Penjualan Tunai:</span><strong class="text-emerald-600" x-text="'+ ' + money(activeDetail.cash_sales)"></strong></div>
-                    <div class="flex justify-between"><span class="text-[#71717a]">Penjualan QRIS:</span><strong class="text-blue-600" x-text="money(activeDetail.qris_sales)"></strong></div>
+                    <div class="flex justify-between" x-show="Number(activeDetail.cash_in) > 0"><span class="text-[#71717a]">Top Up / Kas Masuk:</span><strong class="text-emerald-600" x-text="'+ ' + money(activeDetail.cash_in)"></strong></div>
+                    <div class="flex justify-between" x-show="Number(activeDetail.cash_out) > 0"><span class="text-[#71717a]">Kas Keluar / Pengeluaran:</span><strong class="text-red-600" x-text="'- ' + money(activeDetail.cash_out)"></strong></div>
+                    <div class="flex justify-between" x-show="Number(activeDetail.void_refund) > 0"><span class="text-[#71717a]">Refund Void Tunai (Info):</span><strong class="text-amber-700" x-text="money(activeDetail.void_refund)"></strong></div>
+                    <div class="border-t border-[#e6e5e0] pt-2 mt-2 flex justify-between"><span class="text-[#71717a]">Penjualan QRIS:</span><strong class="text-blue-600" x-text="money(activeDetail.qris_sales)"></strong></div>
                     <div class="flex justify-between"><span class="text-[#71717a]">Penjualan Kartu/Lainnya:</span><strong class="text-[#18181b]" x-text="money(activeDetail.other_sales)"></strong></div>
                 </div>
 
@@ -1293,10 +1318,21 @@ function reconciliationRoot(initialTab = 'hitung') {
             cash_sales: 0,
             qris_sales: 0,
             other_sales: 0,
+            cash_in: 0,
+            cash_out: 0,
+            void_refund: 0,
             expected_cash: 0,
             actual_cash: 0,
             difference: 0,
             notes: ''
+        },
+        init() {
+            this.$watch('activeTab', (val) => {
+                if (typeof window === 'undefined' || !window.history?.replaceState) return;
+                const url = new URL(window.location.href);
+                url.searchParams.set('tab', val);
+                window.history.replaceState({}, '', url.toString());
+            });
         },
         openDetailModal(detail) {
             this.activeDetail = detail;

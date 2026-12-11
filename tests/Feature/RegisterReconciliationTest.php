@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Branch\ManageBranches;
+use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\Shop;
@@ -442,6 +443,46 @@ class RegisterReconciliationTest extends TestCase
             'type' => 'CASH_OUT',
             'amount' => 15000,
         ]);
+    }
+
+    public function test_outlet_history_visibility_tabs_and_timezone_date_filter(): void
+    {
+        [$cashier, $session] = $this->scenario();
+        $cashier->shop->forceFill(['branches_enabled' => true])->save();
+        $branch = Branch::factory()->create(['shop_id' => $cashier->shop_id, 'is_active' => true]);
+        $session->register->forceFill(['branch_id' => $branch->id])->save();
+        $outlet = User::factory()->create([
+            'shop_id' => $cashier->shop_id,
+            'role' => 'outlet',
+            'outlet_branch_id' => $branch->id,
+            'outlet_password_pending' => false,
+            'is_active' => true,
+        ]);
+
+        // Shift opened at 2026-12-11 06:00 WITA (which is 2026-12-10 22:00 UTC)
+        $session->update([
+            'opened_at' => CarbonImmutable::parse('2026-12-11 06:00:00', 'Asia/Makassar')->utc(),
+            'status' => 'CLOSED',
+            'closed_at' => CarbonImmutable::parse('2026-12-11 14:00:00', 'Asia/Makassar')->utc(),
+            'expected_cash' => 150000,
+            'actual_cash' => 150000,
+            'difference' => 0,
+        ]);
+
+        // All 4 tabs are accepted without validation redirect
+        foreach (['hitung', 'petty', 'pendapatan', 'riwayat'] as $tab) {
+            $this->actingAs($outlet)->get(route('admin.register.index', ['tab' => $tab]))->assertOk();
+        }
+
+        // Outlet account can see cashier's closed shift in Riwayat Tutup Kasir for local date 2026-12-11
+        $this->actingAs($outlet)->get(route('admin.register.index', [
+            'tab' => 'riwayat',
+            'from' => '2026-12-11',
+            'to' => '2026-12-11',
+        ]))
+            ->assertOk()
+            ->assertSee('Shift #'.$session->id)
+            ->assertSee($cashier->name);
     }
 
     /** @return array{User, CashRegisterSession} */
