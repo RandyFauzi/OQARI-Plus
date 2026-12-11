@@ -401,6 +401,49 @@ class RegisterReconciliationTest extends TestCase
             ->assertJsonPath('reused', true);
     }
 
+    public function test_cash_in_and_cash_out_movements_update_petty_cash_balance(): void
+    {
+        [$cashier, $session] = $this->scenario();
+
+        // Top Up / Kas Masuk (CASH_IN)
+        $this->actingAs($cashier)->postJson(route('shift.cash-out'), [
+            'type' => 'CASH_IN',
+            'item' => 'Top Up Kembalian',
+            'category' => 'Kembalian',
+            'amount' => '50.000',
+            'notes' => 'Tambahan pecahan kecil',
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('transaction.type', 'CASH_IN')
+            ->assertJsonPath('breakdown.cash_in', 50000)
+            ->assertJsonPath('breakdown.petty_cash_balance', 150000);
+
+        // Pengeluaran Kecil (CASH_OUT)
+        $this->actingAs($cashier)->postJson(route('shift.cash-out'), [
+            'type' => 'CASH_OUT',
+            'item' => 'Beli Es Batu',
+            'category' => 'Operasional',
+            'amount' => 15000,
+        ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('transaction.type', 'CASH_OUT')
+            ->assertJsonPath('breakdown.cash_out', 15000)
+            ->assertJsonPath('breakdown.petty_cash_balance', 135000);
+
+        $this->assertDatabaseHas('cash_drawer_transactions', [
+            'cash_register_session_id' => $session->id,
+            'type' => 'CASH_IN',
+            'amount' => 50000,
+        ]);
+        $this->assertDatabaseHas('cash_drawer_transactions', [
+            'cash_register_session_id' => $session->id,
+            'type' => 'CASH_OUT',
+            'amount' => 15000,
+        ]);
+    }
+
     /** @return array{User, CashRegisterSession} */
     private function scenario(): array
     {

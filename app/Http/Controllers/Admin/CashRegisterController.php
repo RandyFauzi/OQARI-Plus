@@ -266,19 +266,22 @@ class CashRegisterController extends Controller
         }
 
         $validated = $request->validate([
+            'type' => ['nullable', 'in:CASH_IN,CASH_OUT'],
             'item' => ['required', 'string', 'max:150'],
             'amount' => ['required', 'numeric', 'min:100', 'max:999999999.99'],
             'notes' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:50'],
         ], [
-            'item.required' => 'Nama item atau keperluan pengeluaran wajib diisi.',
-            'amount.required' => 'Nominal kas keluar wajib diisi.',
+            'item.required' => 'Nama item atau sumber/keperluan wajib diisi.',
+            'amount.required' => 'Nominal kas wajib diisi.',
             'amount.min' => 'Nominal minimal Rp 100.',
         ]);
 
+        $type = ($validated['type'] ?? 'CASH_OUT') === 'CASH_IN' ? 'CASH_IN' : 'CASH_OUT';
+        $isCashIn = $type === 'CASH_IN';
         $user = $request->user();
 
-        return DB::transaction(function () use ($request, $calculateExpectedCash, $validated, $user): JsonResponse|RedirectResponse {
+        return DB::transaction(function () use ($request, $calculateExpectedCash, $validated, $user, $type, $isCashIn): JsonResponse|RedirectResponse {
             $session = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id))
                 ->where('status', 'OPEN')
                 ->where('user_id', $user->id)
@@ -293,7 +296,7 @@ class CashRegisterController extends Controller
                 if ($request->wantsJson() || $request->ajax()) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu untuk mencatat pengeluaran kas.',
+                        'message' => 'Tidak ada shift kasir yang sedang aktif. Buka shift kasir terlebih dahulu untuk mencatat mutasi kas.',
                     ], 422);
                 }
 
@@ -302,11 +305,14 @@ class CashRegisterController extends Controller
 
             $item = trim($validated['item']);
             $notes = ! empty($validated['notes']) ? trim($validated['notes']) : null;
-            $categoryPrefix = ! empty($validated['category']) && $validated['category'] !== 'Operasional' ? '['.trim($validated['category']).'] ' : '';
+            $rawCategory = ! empty($validated['category']) ? trim($validated['category']) : '';
+            $categoryPrefix = ($rawCategory !== '' && ! in_array($rawCategory, ['Operasional', 'Top Up Modal'], true))
+                ? '['.$rawCategory.'] '
+                : '';
             $description = $notes ? "{$categoryPrefix}{$item} - {$notes}" : "{$categoryPrefix}{$item}";
 
             $transactionData = [
-                'type' => 'CASH_OUT',
+                'type' => $type,
                 'amount' => (float) $validated['amount'],
                 'description' => $description,
             ];
@@ -325,27 +331,30 @@ class CashRegisterController extends Controller
                 ActivityLog::create([
                     'shop_id' => $user->shop_id,
                     'user_id' => $user->id,
-                    'action' => 'cash_drawer.cash_out',
+                    'action' => $isCashIn ? 'cash_drawer.cash_in' : 'cash_drawer.cash_out',
                     'entity_type' => CashRegisterSession::class,
                     'entity_id' => $session->id,
-                    'description' => 'Mencatat kas keluar Rp '.number_format((float) $validated['amount'], 0, ',', '.')." ({$description})",
+                    'description' => ($isCashIn ? 'Mencatat kas masuk / top up Rp ' : 'Mencatat kas keluar Rp ')
+                        .number_format((float) $validated['amount'], 0, ',', '.')." ({$description})",
                     'ip_address' => $request->ip(),
                     'user_agent' => mb_substr((string) $request->userAgent(), 0, 255),
                 ]);
             }
 
             $breakdown = $calculateExpectedCash->execute($session);
+            $successLabel = $isCashIn ? 'Kas masuk / Top Up' : 'Kas keluar';
+            $successMessage = $successLabel.' sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat!';
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat!',
+                    'message' => $successMessage,
                     'transaction' => $transaction,
                     'breakdown' => $breakdown,
                 ]);
             }
 
-            return redirect()->back()->with('success', 'Kas keluar sebesar Rp '.number_format((float) $validated['amount'], 0, ',', '.').' berhasil dicatat.');
+            return redirect()->back()->with('success', $successMessage);
         }, 3);
     }
 }
