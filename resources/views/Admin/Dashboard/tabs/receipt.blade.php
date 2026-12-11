@@ -57,6 +57,118 @@
             const catQuery = (printer.category_ids && printer.category_ids.length > 0) ? '&category_id=' + printer.category_ids.join(',') : '';
             const url = '/admin/api/orders/sample/test-print?type=' + type + '&width=' + width + catQuery;
             window.open(window.oqariBranchUrl ? window.oqariBranchUrl(url) : url, '_blank');
+        },
+        directPrinter: {
+            connected: false,
+            transport: null,
+            deviceName: '',
+            busy: false,
+            error: '',
+            notice: '',
+            flagCopied: false,
+            settings: { mode: 'auto', paperWidth: '58mm', autoPrint: false, autoCut: true, openDrawer: false, deviceName: '' },
+        },
+        init() {
+            const p = window.oqariEscPosPrinter;
+            if (!p) return;
+            const sync = (st) => {
+                this.directPrinter.connected = Boolean(st?.connected);
+                this.directPrinter.transport = st?.transport || null;
+                this.directPrinter.deviceName = st?.deviceName || '';
+                if (st?.settings) this.directPrinter.settings = { ...st.settings };
+            };
+            sync(p.getStatus());
+            p.onStatusChange(sync);
+            p.reconnectKnownPrinter?.().then(sync).catch(() => {});
+        },
+        async connectDirectBluetooth() {
+            const p = window.oqariEscPosPrinter;
+            if (!p || this.directPrinter.busy) return;
+            this.directPrinter.busy = true;
+            this.directPrinter.error = '';
+            this.directPrinter.notice = '';
+            try {
+                const st = await p.connectBluetooth();
+                this.directPrinter.notice = 'Printer Bluetooth terhubung: ' + (st.deviceName || 'Printer');
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.directPrinter.error = err?.message || 'Gagal menghubungkan printer Bluetooth.';
+                }
+            } finally {
+                this.directPrinter.busy = false;
+            }
+        },
+        async connectDirectUsb() {
+            const p = window.oqariEscPosPrinter;
+            if (!p || this.directPrinter.busy) return;
+            this.directPrinter.busy = true;
+            this.directPrinter.error = '';
+            this.directPrinter.notice = '';
+            try {
+                const st = await p.connectUsb();
+                this.directPrinter.notice = 'Printer USB terhubung: ' + (st.deviceName || 'Printer');
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.directPrinter.error = err?.message || 'Gagal menghubungkan printer USB.';
+                }
+            } finally {
+                this.directPrinter.busy = false;
+            }
+        },
+        async disconnectDirectPrinter() {
+            const p = window.oqariEscPosPrinter;
+            if (!p || this.directPrinter.busy) return;
+            this.directPrinter.busy = true;
+            try {
+                await p.disconnect();
+                this.directPrinter.notice = 'Koneksi printer diputus.';
+            } finally {
+                this.directPrinter.busy = false;
+            }
+        },
+        updateDirectPrinterSettings(partial) {
+            const p = window.oqariEscPosPrinter;
+            if (!p) return;
+            p.saveSettings(partial);
+        },
+        async runDirectTestPrint() {
+            const p = window.oqariEscPosPrinter;
+            if (!p || this.directPrinter.busy) return;
+            this.directPrinter.busy = true;
+            this.directPrinter.error = '';
+            this.directPrinter.notice = '';
+            try {
+                const shopData = window.INITIAL_DATA?.shop || {};
+                await p.testPrint({
+                    name: this.settings?.name || shopData.name || 'OQARI POS',
+                    slogan: this.settings?.slogan || shopData.slogan || '',
+                    address: shopData.address || '',
+                    phone: this.settings?.whatsapp_number || shopData.phone || '',
+                    instagram_link: this.settings?.instagram_link || shopData.instagram_link || '',
+                    logo_url: this.settings?.logoPreview || shopData.logo_url || '',
+                    receipt_header: this.settings?.receipt_header || '',
+                    receipt_footer: this.settings?.receipt_footer || '',
+                    receipt_settings: this.settings?.receipt_settings || {},
+                });
+                this.directPrinter.notice = 'Test print struk berhasil dikirim langsung ke printer thermal!';
+            } catch (err) {
+                this.directPrinter.error = err?.message || 'Gagal mengirim test print.';
+            } finally {
+                this.directPrinter.busy = false;
+            }
+        },
+        async copyDirectChromeFlag() {
+            const flagUrl = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(flagUrl);
+                }
+                this.directPrinter.flagCopied = true;
+                this.directPrinter.notice = 'Link disalin! Buka tab baru Chrome, tempel (Paste) di kolom alamat, ubah ke Enabled lalu Relaunch.';
+                setTimeout(() => { this.directPrinter.flagCopied = false; }, 5000);
+            } catch {
+                this.directPrinter.notice = 'Salin manual: ' + flagUrl;
+            }
         }
      }">
 
@@ -326,6 +438,103 @@
             <!-- TAB 3: SISTEM MULTI-PRINTER (ROUTING & HARDWARE HUB)    -->
             <!-- ═══════════════════════════════════════════════════════ -->
             <div x-show="receiptTab === 'printers'" class="flex flex-col gap-6">
+                {{-- Direct Thermal Printer Hardware Card (Per-Device BLE / WebUSB) --}}
+                <div class="bg-white rounded-[20px] shadow-sm border border-line overflow-hidden">
+                    <div class="p-5 border-b border-line bg-[#fbfaf8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-base text-ink flex items-center gap-2">
+                                <i class="fas fa-bluetooth-b text-[#df5826]"></i>
+                                <span>Koneksi Direct Thermal Printer (Perangkat Ini)</span>
+                            </h3>
+                            <p class="text-xs text-muted">Cetak struk 1-klik langsung ke printer Bluetooth BLE / USB OTG tanpa dialog Android Print Spooler.</p>
+                        </div>
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 border"
+                              :class="directPrinter.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-gray-100 border-gray-200 text-gray-600'"
+                              x-text="directPrinter.connected ? ('Terhubung: ' + (directPrinter.deviceName || 'Printer')) : 'Belum Terhubung'"></span>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <div x-show="directPrinter.notice" x-cloak class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800" x-text="directPrinter.notice"></div>
+                        <div x-show="directPrinter.error" x-cloak class="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-800" x-text="directPrinter.error"></div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" @click="connectDirectBluetooth()" :disabled="directPrinter.busy"
+                                    class="px-4 py-2.5 rounded-xl border border-[#df5826] bg-[#fff6f0] hover:bg-[#ffecdf] text-[#df5826] text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">
+                                <i class="fab fa-bluetooth-b"></i>
+                                <span>Scan Bluetooth BLE</span>
+                            </button>
+                            <button type="button" @click="connectDirectUsb()" :disabled="directPrinter.busy"
+                                    class="px-4 py-2.5 rounded-xl border border-line bg-white hover:bg-gray-50 text-ink text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50">
+                                <i class="fas fa-usb"></i>
+                                <span>Hubungkan USB OTG</span>
+                            </button>
+                            <button type="button" x-show="directPrinter.connected" @click="disconnectDirectPrinter()" :disabled="directPrinter.busy"
+                                    class="px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">
+                                Putus Koneksi
+                            </button>
+                            <button type="button" @click="runDirectTestPrint()" :disabled="!directPrinter.connected || directPrinter.busy"
+                                    class="ml-auto px-4 py-2.5 rounded-xl bg-[#df5826] text-white text-xs font-bold shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer flex items-center gap-2">
+                                <i class="fas" :class="directPrinter.busy ? 'fa-spinner fa-spin' : 'fa-print'"></i>
+                                <span>Test Print Struk</span>
+                            </button>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-4 pt-1">
+                            <div>
+                                <label class="block text-xs font-bold text-ink mb-1.5">Ukuran Kertas Direct Print</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button type="button" @click="updateDirectPrinterSettings({ paperWidth: '58mm' })"
+                                            :class="directPrinter.settings.paperWidth === '58mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-line bg-white text-muted'"
+                                            class="py-2 px-3 rounded-xl border text-xs cursor-pointer">
+                                        58mm (32 char)
+                                    </button>
+                                    <button type="button" @click="updateDirectPrinterSettings({ paperWidth: '80mm' })"
+                                            :class="directPrinter.settings.paperWidth === '80mm' ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-line bg-white text-muted'"
+                                            class="py-2 px-3 rounded-xl border text-xs cursor-pointer">
+                                        80mm (48 char)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 rounded-xl border border-line bg-[#fafaf8] p-3 text-xs">
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="font-medium text-ink">Auto-Print setelah bayar lunas</span>
+                                    <input type="checkbox" :checked="directPrinter.settings.autoPrint"
+                                           @change="updateDirectPrinterSettings({ autoPrint: $event.target.checked })"
+                                           class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="font-medium text-ink">Auto-Cut kertas setelah cetak</span>
+                                    <input type="checkbox" :checked="directPrinter.settings.autoCut"
+                                           @change="updateDirectPrinterSettings({ autoCut: $event.target.checked })"
+                                           class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+                                </label>
+                                <label class="flex items-center justify-between gap-2 cursor-pointer">
+                                    <span class="font-medium text-ink">Buka Cash Drawer saat Tunai</span>
+                                    <input type="checkbox" :checked="directPrinter.settings.openDrawer"
+                                           @change="updateDirectPrinterSettings({ openDrawer: $event.target.checked })"
+                                           class="rounded border-gray-300 text-[#df5826] focus:ring-[#df5826]">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-line bg-[#fafaf8] p-3 text-[11px] text-muted space-y-1.5">
+                            <p>
+                                <i class="fas fa-circle-info text-[#df5826] mr-1"></i>
+                                Pengaturan ini tersimpan di browser perangkat ini dan langsung berlaku di halaman <strong>Kasir (POS)</strong> serta <strong>Pesanan Aktif</strong>.
+                            </p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line/70">
+                                <span>Agar Bluetooth BLE otomatis tersambung di semua halaman: aktifkan flag Chrome Experiments.</span>
+                                <button type="button" @click="copyDirectChromeFlag()"
+                                        class="px-2.5 py-1 rounded-lg border border-line bg-white hover:bg-gray-50 text-ink text-[11px] font-bold cursor-pointer">
+                                    <i class="fas mr-1" :class="directPrinter.flagCopied ? 'fa-check text-emerald-600' : 'fa-copy text-[#df5826]'"></i>
+                                    <span x-text="directPrinter.flagCopied ? 'Link Disalin! Paste di Tab Baru Chrome' : 'Salin Link Chrome Experiments'"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="bg-white rounded-[20px] shadow-sm border border-line overflow-hidden">
                     <div class="p-5 border-b border-line bg-[#fbfaf8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
