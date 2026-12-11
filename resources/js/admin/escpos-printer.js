@@ -171,7 +171,11 @@ function delay(ms) {
 
 export function buildEscPosBytes(receiptData = {}, options = {}) {
     const settings = { ...loadSettings(), ...options };
-    const cols = settings.paperWidth === '80mm' ? 48 : 32;
+    const shop = receiptData.shop || {};
+    const receiptSettings = receiptData.receipt_settings || shop.receipt_settings || {};
+    const fontSize = String(options.fontSize || receiptSettings.font_size || 'normal').toLowerCase();
+    const is80mm = settings.paperWidth === '80mm';
+    const cols = fontSize === 'small' ? (is80mm ? 64 : 42) : (is80mm ? 48 : 32);
     const type = options.type === 'kitchen' ? 'kitchen' : 'customer';
     const divider = '-'.repeat(cols);
 
@@ -180,14 +184,20 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     const LF = 0x0A;
 
     const CMD_INIT = new Uint8Array([ESC, 0x40]);
+    const CMD_FONT_A = new Uint8Array([ESC, 0x4D, 0x00]);
+    const CMD_FONT_B = new Uint8Array([ESC, 0x4D, 0x01]);
     const CMD_ALIGN_LEFT = new Uint8Array([ESC, 0x61, 0x00]);
     const CMD_ALIGN_CENTER = new Uint8Array([ESC, 0x61, 0x01]);
     const CMD_BOLD_ON = new Uint8Array([ESC, 0x45, 0x01]);
     const CMD_BOLD_OFF = new Uint8Array([ESC, 0x45, 0x00]);
     const CMD_SIZE_NORMAL = new Uint8Array([GS, 0x21, 0x00]);
     const CMD_SIZE_TALL = new Uint8Array([GS, 0x21, 0x01]);
+    const CMD_SIZE_DOUBLE = new Uint8Array([GS, 0x21, 0x11]);
     const CMD_CUT = new Uint8Array([GS, 0x56, 0x42, 0x00]);
     const CMD_DRAWER = new Uint8Array([ESC, 0x70, 0x00, 0x19, 0xFA]);
+
+    const CMD_BODY_FONT = fontSize === 'small' ? CMD_FONT_B : CMD_FONT_A;
+    const CMD_BODY_SIZE = fontSize === 'large' ? CMD_SIZE_TALL : CMD_SIZE_NORMAL;
 
     const chunks = [CMD_INIT];
     const pushLine = (text = '') => {
@@ -199,26 +209,26 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
         chunks.push(CMD_DRAWER);
     }
 
-    const shop = receiptData.shop || {};
-    const receiptSettings = receiptData.receipt_settings || shop.receipt_settings || {};
     const showLogo = receiptSettings.show_logo !== false;
     const showAddress = receiptSettings.show_address !== false;
     const showPhone = receiptSettings.show_phone !== false;
 
-    chunks.push(CMD_ALIGN_CENTER);
+    chunks.push(CMD_ALIGN_CENTER, CMD_BODY_FONT);
     if (type === 'customer' && showLogo && options.logoBitmapBytes instanceof Uint8Array && options.logoBitmapBytes.length > 0) {
         chunks.push(options.logoBitmapBytes, new Uint8Array([LF]));
     }
 
-    chunks.push(CMD_BOLD_ON, CMD_SIZE_TALL);
+    const titleSizeCmd = fontSize === 'large' ? CMD_SIZE_DOUBLE : CMD_SIZE_TALL;
+    const titleCols = fontSize === 'large' ? Math.max(16, Math.floor(cols / 2)) : cols;
+    chunks.push(CMD_BOLD_ON, titleSizeCmd);
     if (type === 'kitchen') {
         pushLine('TIKET DAPUR');
     } else {
-        for (const line of wrapText((shop.name || 'OQARI POS').toUpperCase(), cols)) {
+        for (const line of wrapText((shop.name || 'OQARI POS').toUpperCase(), titleCols)) {
             pushLine(line);
         }
     }
-    chunks.push(CMD_SIZE_NORMAL, CMD_BOLD_OFF);
+    chunks.push(CMD_BODY_SIZE, CMD_BOLD_OFF);
 
     if (type === 'customer') {
         if (shop.slogan) {
@@ -390,7 +400,7 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
         pushLine('--- SEGERA PROSES ---');
     }
 
-    chunks.push(new Uint8Array([LF, LF, LF]));
+    chunks.push(CMD_SIZE_NORMAL, CMD_FONT_A, new Uint8Array([LF, LF, LF]));
     if (settings.autoCut) {
         chunks.push(CMD_CUT);
     }

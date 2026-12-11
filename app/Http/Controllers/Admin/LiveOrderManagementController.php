@@ -169,6 +169,7 @@ class LiveOrderManagementController extends Controller
             ],
             'receipt_settings' => [
                 'paper_width' => $receiptSettings['paper_width'] ?? '58mm',
+                'font_size' => $receiptSettings['font_size'] ?? 'normal',
                 'show_logo' => (bool) ($receiptSettings['show_logo'] ?? true),
                 'show_address' => (bool) ($receiptSettings['show_address'] ?? true),
                 'show_phone' => (bool) ($receiptSettings['show_phone'] ?? true),

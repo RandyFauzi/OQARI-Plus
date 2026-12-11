@@ -1207,6 +1207,7 @@ const getCsrfToken = () =>
                         show_qr: false,
                         qr_type: 'menu',
                         paper_width: '58mm',
+                        font_size: 'normal',
                         kitchen_ticket_title: 'TIKET PESANAN DAPUR',
                         kitchen_show_prices: false,
                         kitchen_font_size: 'normal',

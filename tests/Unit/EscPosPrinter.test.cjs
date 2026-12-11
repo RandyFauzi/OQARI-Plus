@@ -106,3 +106,26 @@ test('saveSettings persists to localStorage and printReceipt invokes fallback wh
     assert.equal(res.method, 'browser');
     assert.equal(fallbackWidth, '80mm');
 });
+
+test('buildEscPosBytes applies Font B for small and tall GS ! for large font_size', () => {
+    const printer = createPrinter();
+    const smallBytes = printer.buildEscPosBytes({
+        shop: { name: 'TEST' },
+        receipt_settings: { font_size: 'small' },
+        items: [{ name: 'Kopi', qty: 1, subtotal: 10000 }],
+    }, { paperWidth: '58mm', type: 'customer' });
+
+    const smallBuf = Buffer.from(smallBytes);
+    assert.equal(smallBuf.includes(Buffer.from([0x1B, 0x4D, 0x01])), true); // ESC M 1 (Font B)
+    assert.equal(smallBuf.toString('latin1').includes('-'.repeat(42)), true);
+
+    const largeBytes = printer.buildEscPosBytes({
+        shop: { name: 'TEST' },
+        receipt_settings: { font_size: 'large' },
+        items: [{ name: 'Kopi', qty: 1, subtotal: 10000 }],
+    }, { paperWidth: '58mm', type: 'customer' });
+
+    const largeBuf = Buffer.from(largeBytes);
+    assert.equal(largeBuf.includes(Buffer.from([0x1D, 0x21, 0x11])), true); // GS ! 0x11 double size title
+    assert.equal(largeBuf.includes(Buffer.from([0x1D, 0x21, 0x01])), true); // GS ! 0x01 tall body
+});

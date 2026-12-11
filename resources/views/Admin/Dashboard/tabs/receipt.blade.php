@@ -267,6 +267,31 @@
                             </div>
                         </div>
 
+                        {{-- Font Size Selector --}}
+                        <div>
+                            <label class="block text-xs font-bold text-ink uppercase tracking-wider mb-2">Ukuran Font Struk</label>
+                            <div class="grid grid-cols-3 gap-2.5 max-w-lg">
+                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
+                                       :class="settings.receipt_settings.font_size === 'small' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
+                                    <input type="radio" value="small" x-model="settings.receipt_settings.font_size" class="sr-only">
+                                    <span class="text-[11px] font-bold text-ink">Kecil (Hemat)</span>
+                                    <span class="text-[10px] text-muted">Muat lebih banyak teks</span>
+                                </label>
+                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
+                                       :class="(settings.receipt_settings.font_size || 'normal') === 'normal' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
+                                    <input type="radio" value="normal" x-model="settings.receipt_settings.font_size" class="sr-only">
+                                    <span class="text-xs font-bold text-ink">Normal (Standar)</span>
+                                    <span class="text-[10px] text-muted">Seimbang &amp; jelas</span>
+                                </label>
+                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
+                                       :class="settings.receipt_settings.font_size === 'large' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
+                                    <input type="radio" value="large" x-model="settings.receipt_settings.font_size" class="sr-only">
+                                    <span class="text-sm font-bold text-ink leading-tight">Besar (Tegas)</span>
+                                    <span class="text-[10px] text-muted">Lebih mudah dibaca</span>
+                                </label>
+                            </div>
+                        </div>
+
                         <hr class="border-line">
 
                         {{-- Toggles --}}
@@ -641,7 +666,8 @@
             </div>
 
             <!-- Realistic Thermal Paper Container -->
-            <div class="relative mx-auto w-full max-w-[310px] bg-white shadow-[0_16px_40px_rgba(0,0,0,0.12)] overflow-hidden font-mono text-xs text-black border-x border-gray-200"
+            <div class="relative mx-auto w-full max-w-[310px] bg-white shadow-[0_16px_40px_rgba(0,0,0,0.12)] overflow-hidden font-mono text-black border-x border-gray-200 transition-all"
+                 :class="settings.receipt_settings.font_size === 'small' ? 'text-[10px] leading-snug' : (settings.receipt_settings.font_size === 'large' ? 'text-[13.5px] leading-snug' : 'text-xs')"
                  style="border-top: 5px dashed #bbb; border-bottom: 5px dashed #bbb;">
                 
                 <div class="p-5 flex flex-col">

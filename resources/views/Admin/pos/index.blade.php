@@ -1785,6 +1785,7 @@ window.POS_INITIAL_DATA = {
         'receipt_footer' => $shop->receipt_settings['footer_text'] ?? $shop->receipt_footer,
         'receipt_settings' => [
             'paper_width' => $shop->receipt_settings['paper_width'] ?? '58mm',
+            'font_size' => $shop->receipt_settings['font_size'] ?? 'normal',
             'show_logo' => (bool) ($shop->receipt_settings['show_logo'] ?? true),
             'show_address' => (bool) ($shop->receipt_settings['show_address'] ?? true),
             'show_phone' => (bool) ($shop->receipt_settings['show_phone'] ?? true),
