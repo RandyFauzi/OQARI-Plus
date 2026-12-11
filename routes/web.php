@@ -121,6 +121,7 @@ Route::middleware('auth')->controller(CustomDomainController::class)->group(func
 Route::middleware(['auth', 'schema:branches'])->prefix('admin/branches')->name('admin.branches.')->group(function () {
     Route::get('/', [BranchController::class, 'index'])->name('index');
     Route::post('/', [BranchController::class, 'store'])->name('store');
+    Route::put('/{branch}', [BranchController::class, 'update'])->whereNumber('branch')->name('update');
     Route::put('/{branch}/qris', [BranchController::class, 'updateStaticQris'])->whereNumber('branch')->middleware('schema:static_qris')->name('qris.update');
     Route::delete('/{branch}/qris', [BranchController::class, 'removeStaticQris'])->whereNumber('branch')->middleware('schema:static_qris')->name('qris.destroy');
     Route::get('/{branch}/staff', [BranchController::class, 'staff'])->name('staff');

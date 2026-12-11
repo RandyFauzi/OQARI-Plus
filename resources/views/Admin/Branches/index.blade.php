@@ -5,18 +5,44 @@
 @section('content')
 @php
     $isOwner = auth()->user()->role === 'owner';
-    $hasBranchErrors = $errors->hasAny(['name', 'address']) || old('name') !== null || old('address') !== null;
+    $hasEditErrors = old('edit_branch_id') !== null && $errors->any();
+    $hasAddErrors = ! $hasEditErrors && ($errors->hasAny(['name', 'address', 'outlet_email', 'outlet_password']) || old('name') !== null || old('address') !== null);
 @endphp
 
 <div x-data="{
     branchSearch: '',
-    addBranchModal: @js($hasBranchErrors),
+    addBranchModal: @js($hasAddErrors),
+    addShowPassword: false,
+    editBranchModal: {
+        show: @js($hasEditErrors),
+        id: @js(old('edit_branch_id', '')),
+        name: @js($hasEditErrors ? old('name', '') : ''),
+        address: @js($hasEditErrors ? old('address', '') : ''),
+        outlet_email: @js($hasEditErrors ? old('outlet_email', '') : ''),
+        outlet_password: '',
+        has_password: true,
+        showPassword: false,
+        actionUrl: @js($hasEditErrors ? route('admin.branches.update', (int) old('edit_branch_id')) : ''),
+    },
     submitting: false,
+    openEditBranch(branch) {
+        this.editBranchModal = {
+            show: true,
+            id: branch.id,
+            name: branch.name || '',
+            address: branch.address || '',
+            outlet_email: branch.outlet_email || '',
+            outlet_password: '',
+            has_password: Boolean(branch.has_password),
+            showPassword: false,
+            actionUrl: branch.actionUrl,
+        };
+    },
     matchesBranch(text) {
         const q = this.branchSearch.trim().toLowerCase();
         return !q || text.toLowerCase().includes(q);
     }
-}" @keydown.escape.window="addBranchModal = false" class="space-y-5">
+}" @keydown.escape.window="addBranchModal = false; editBranchModal.show = false" class="space-y-5">
 
     {{-- Page Header --}}
     <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -149,15 +175,28 @@
                         </span>
                     </div>
 
-                    @if($isOwner)
-                        <p class="flex items-center gap-2 rounded-[10px] border border-[#f1f3f5] bg-[#f8f9fa] px-3 py-2.5 text-[12px] font-semibold text-[#53565a]">
-                            <i class="fas fa-users text-[#a83c17]" aria-hidden="true"></i>
-                            {{ $branch->memberships_count }} penugasan staf
-                        </p>
-                    @endif
                     @php
+                        $outletAccount = $isOwner ? ($outletAccounts[$branch->id] ?? null) : null;
+                        $outletEmail = $outletAccount?->email;
                         $branchMenuUrl = auth()->user()?->shop?->storefrontBaseUrl($branch->slug);
                     @endphp
+                    @if($isOwner)
+                        <div class="flex items-center justify-between gap-2 rounded-[10px] border border-[#f1f3f5] bg-[#f8f9fa] px-3 py-2 text-[11.5px]" x-data="{ copiedEmail: false }">
+                            <div class="min-w-0">
+                                <span class="block text-[10px] font-semibold text-[#7f837e]">Akun Login Outlet</span>
+                                <span class="block truncate font-semibold {{ $outletEmail ? 'text-[#111827]' : 'text-[#9ca3af] italic' }}">
+                                    {{ $outletEmail ?: 'Email outlet belum diatur' }}
+                                </span>
+                            </div>
+                            @if($outletEmail)
+                                <button type="button"
+                                        @click="navigator.clipboard?.writeText('{{ $outletEmail }}'); copiedEmail = true; setTimeout(() => copiedEmail = false, 2000)"
+                                        class="shrink-0 rounded-lg border border-[#e9ebf0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#53565a] hover:text-[#df5826] cursor-pointer">
+                                    <span x-text="copiedEmail ? 'Tersalin!' : 'Salin'">Salin</span>
+                                </button>
+                            @endif
+                        </div>
+                    @endif
                     @if($branchMenuUrl)
                         <div class="flex items-center justify-between gap-2 rounded-[10px] border border-[#f1f3f5] bg-[#f8f9fa] px-3 py-2 text-[11.5px]" x-data="{ copied: false }">
                             <div class="min-w-0">
@@ -265,11 +304,19 @@
                         <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
                     </a>
                     @if($isOwner)
-                        <a class="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] transition hover:border-[#df5826] hover:text-[#df5826]"
-                           href="{{ route('admin.branches.staff', $branch) }}">
-                            <i class="fas fa-users text-[11px]" aria-hidden="true"></i>
-                            <span>Kelola staf</span>
-                        </a>
+                        <button type="button"
+                                @click="openEditBranch({
+                                    id: {{ $branch->id }},
+                                    name: @js($branch->name),
+                                    address: @js($branch->address ?? ''),
+                                    outlet_email: @js($outletEmail ?? ''),
+                                    has_password: @js((bool) ($outletAccount && $outletAccount->password && ! $outletAccount->outlet_password_pending)),
+                                    actionUrl: @js(route('admin.branches.update', $branch->id))
+                                })"
+                                class="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[12px] font-semibold text-[#111827] transition hover:border-[#df5826] hover:text-[#df5826] cursor-pointer">
+                            <i class="fas fa-pen text-[11px]" aria-hidden="true"></i>
+                            <span>Edit cabang</span>
+                        </button>
                     @endif
                 </div>
             </article>
@@ -295,7 +342,7 @@
                 <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
                     <div>
                         <h2 id="add-branch-title" class="text-[16px] font-bold text-[#111827]">Tambah cabang</h2>
-                        <p class="text-[12px] text-[#53565a]">Daftarkan outlet baru di bawah {{ auth()->user()->shop->name }}.</p>
+                        <p class="text-[12px] text-[#53565a]">Daftarkan outlet baru beserta akun loginnya.</p>
                     </div>
                     <button type="button" @click="addBranchModal = false"
                             class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#53565a] transition hover:bg-gray-100 hover:text-[#111827]"
@@ -306,7 +353,7 @@
 
                 <form action="{{ route('admin.branches.store') }}" method="POST" @submit="submitting = true" class="space-y-4 p-6">
                     @csrf
-                    @if($errors->any())
+                    @if($hasAddErrors && $errors->any())
                         <div role="alert" class="rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] text-rose-700">
                             @foreach($errors->all() as $error)
                                 <p>{{ $error }}</p>
@@ -318,7 +365,7 @@
                         <label for="branch-name-input" class="block text-[12px] font-semibold text-[#111827]">
                             Nama cabang <span class="text-rose-500">*</span>
                         </label>
-                        <input id="branch-name-input" name="name" value="{{ old('name') }}" required maxlength="120"
+                        <input id="branch-name-input" name="name" value="{{ $hasAddErrors ? old('name') : '' }}" required maxlength="120"
                                placeholder="Contoh: Outlet Kemang"
                                class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
                     </div>
@@ -327,9 +374,30 @@
                         <label for="branch-address-input" class="block text-[12px] font-semibold text-[#111827]">
                             Alamat (opsional)
                         </label>
-                        <input id="branch-address-input" name="address" value="{{ old('address') }}" maxlength="255"
+                        <input id="branch-address-input" name="address" value="{{ $hasAddErrors ? old('address') : '' }}" maxlength="255"
                                placeholder="Contoh: Jl. Kemang Raya No. 12"
                                class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                    </div>
+
+                    <div class="border-t border-[#f1f3f5] pt-3 space-y-3">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">Akun Login Outlet (Opsional)</p>
+                        <div class="space-y-1.5">
+                            <label for="branch-email-input" class="block text-[12px] font-semibold text-[#111827]">Email Login Outlet</label>
+                            <input id="branch-email-input" type="email" name="outlet_email" value="{{ $hasAddErrors ? old('outlet_email') : '' }}" maxlength="255"
+                                   placeholder="Contoh: kemang@tokoanda.com"
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="branch-password-input" class="block text-[12px] font-semibold text-[#111827]">Password Outlet</label>
+                            <div class="relative">
+                                <input id="branch-password-input" :type="addShowPassword ? 'text' : 'password'" name="outlet_password" minlength="8" maxlength="72"
+                                       placeholder="Minimal 8 karakter (wajib jika email diisi)"
+                                       class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white pl-3.5 pr-10 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                                <button type="button" @click="addShowPassword = !addShowPassword" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 cursor-pointer">
+                                    <i class="fas" :class="addShowPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -341,6 +409,92 @@
                                 class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
                             <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
                             <span x-text="submitting ? 'Menambahkan...' : 'Tambah'">Tambah</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- MODAL: EDIT CABANG & AKUN OUTLET --}}
+        <div x-show="editBranchModal.show" x-cloak
+             class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+             @click.self="editBranchModal.show = false">
+            <div role="dialog" aria-modal="true" aria-labelledby="edit-branch-title" class="w-full max-w-md overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
+                <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                    <div>
+                        <h2 id="edit-branch-title" class="text-[16px] font-bold text-[#111827]">Edit Cabang &amp; Akun Outlet</h2>
+                        <p class="text-[12px] text-[#53565a]">Perbarui data outlet, alamat, email login, dan password.</p>
+                    </div>
+                    <button type="button" @click="editBranchModal.show = false"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#53565a] transition hover:bg-gray-100 hover:text-[#111827]"
+                            aria-label="Tutup modal Edit cabang">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <form :action="editBranchModal.actionUrl" method="POST" @submit="submitting = true" class="space-y-4 p-6">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="edit_branch_id" :value="editBranchModal.id">
+
+                    @if($hasEditErrors && $errors->any())
+                        <div role="alert" class="rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] text-rose-700">
+                            @foreach($errors->all() as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="space-y-1.5">
+                        <label for="edit-branch-name" class="block text-[12px] font-semibold text-[#111827]">
+                            Nama cabang <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="edit-branch-name" name="name" x-model="editBranchModal.name" required maxlength="120"
+                               class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="edit-branch-address" class="block text-[12px] font-semibold text-[#111827]">
+                            Alamat cabang
+                        </label>
+                        <input id="edit-branch-address" name="address" x-model="editBranchModal.address" maxlength="255"
+                               placeholder="Contoh: Jl. Kemang Raya No. 12"
+                               class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                    </div>
+
+                    <div class="border-t border-[#f1f3f5] pt-3 space-y-3">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">Akun Login Outlet</p>
+                        <div class="space-y-1.5">
+                            <label for="edit-branch-email" class="block text-[12px] font-semibold text-[#111827]">Email Login Outlet</label>
+                            <input id="edit-branch-email" type="email" name="outlet_email" x-model="editBranchModal.outlet_email" maxlength="255"
+                                   placeholder="outlet@tokoanda.com"
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="edit-branch-password" class="block text-[12px] font-semibold text-[#111827]">
+                                Password Outlet
+                                <span x-show="editBranchModal.has_password" class="font-normal text-[#7f837e]">(kosongkan jika tidak diubah)</span>
+                            </label>
+                            <div class="relative">
+                                <input id="edit-branch-password" :type="editBranchModal.showPassword ? 'text' : 'password'" name="outlet_password" x-model="editBranchModal.outlet_password" minlength="8" maxlength="72"
+                                       :placeholder="editBranchModal.has_password ? 'Kosongkan jika tidak ingin mengganti password' : 'Buat password minimal 8 karakter'"
+                                       class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white pl-3.5 pr-10 text-[13px] text-[#111827] outline-none transition focus:border-[#df5826] focus:ring-2 focus:ring-[#df5826]/15">
+                                <button type="button" @click="editBranchModal.showPassword = !editBranchModal.showPassword" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 cursor-pointer">
+                                    <i class="fas" :class="editBranchModal.showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2.5 pt-2">
+                        <button type="button" @click="editBranchModal.show = false"
+                                class="h-[38px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#111827] transition hover:bg-gray-50">
+                            Batal
+                        </button>
+                        <button type="submit" :disabled="submitting"
+                                class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-5 text-[12px] font-semibold text-white shadow-[0px_2px_4px_rgba(223,88,38,0.25)] transition hover:bg-[#c94d00] disabled:cursor-not-allowed disabled:opacity-60">
+                            <i class="fas fa-check text-[11px]" aria-hidden="true"></i>
+                            <span x-text="submitting ? 'Menyimpan...' : 'Simpan Perubahan'">Simpan Perubahan</span>
                         </button>
                     </div>
                 </form>

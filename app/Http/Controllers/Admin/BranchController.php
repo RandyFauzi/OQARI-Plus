@@ -6,12 +6,14 @@ use App\Actions\Branch\ManageBranches;
 use App\Actions\Branch\ManageStaticQris;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\InventoryLocation;
 use App\Models\User;
 use App\Services\BranchContext;
 use App\Services\MediaService;
 use App\Services\SchemaCompatibility;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -29,8 +31,11 @@ class BranchController extends Controller
         $staticQrisUrls = $staticQrisReady
             ? $branches->mapWithKeys(fn (Branch $branch): array => [$branch->id => $media->url($branch->static_qris_path)])
             : [];
+        $outletAccounts = $user->role === 'owner'
+            ? User::where('shop_id', $user->shop_id)->where('role', 'outlet')->get()->keyBy('outlet_branch_id')
+            : collect();
 
-        return view('Admin.Branches.index', compact('branches', 'staticQrisUrls', 'staticQrisReady'));
+        return view('Admin.Branches.index', compact('branches', 'staticQrisUrls', 'staticQrisReady', 'outletAccounts'));
     }
 
     public function updateStaticQris(Request $request, int $branch, ManageStaticQris $action): RedirectResponse
@@ -59,10 +64,106 @@ class BranchController extends Controller
     public function store(Request $request, ManageBranches $branches): RedirectResponse
     {
         $shop = $this->owner($request)->shop;
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'address' => ['nullable', 'string', 'max:255']]);
-        $branches->create($shop, $data['name'], $data['address'] ?? null);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'outlet_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')],
+            'outlet_password' => ['nullable', 'required_with:outlet_email', 'string', 'min:8', 'max:72'],
+        ], [
+            'outlet_email.unique' => 'Email akun outlet sudah digunakan. Gunakan email lain.',
+            'outlet_password.required_with' => 'Password outlet wajib diisi jika email login outlet diisi.',
+            'outlet_password.min' => 'Password outlet minimal 8 karakter.',
+        ]);
+
+        DB::transaction(function () use ($shop, $branches, $data): void {
+            $branch = $branches->create($shop, $data['name'], $data['address'] ?? null);
+
+            if (! empty($data['outlet_email'])) {
+                $account = new User([
+                    'shop_id' => $shop->id,
+                    'role' => 'outlet',
+                    'name' => $branch->name,
+                    'email' => trim((string) $data['outlet_email']),
+                ]);
+                $account->forceFill([
+                    'outlet_branch_id' => $branch->id,
+                    'password' => $data['outlet_password'],
+                    'is_active' => true,
+                    'outlet_password_pending' => false,
+                ]);
+                $account->save();
+            }
+        });
 
         return redirect()->route('admin.branches.index')->with('success', 'Cabang ditambahkan.');
+    }
+
+    public function update(Request $request, int $branch): RedirectResponse
+    {
+        $owner = $this->owner($request);
+        $branchModel = $this->activeOwnedBranch($request, $branch);
+        $existingAccount = User::where('shop_id', $owner->shop_id)
+            ->where('role', 'outlet')
+            ->where('outlet_branch_id', $branchModel->id)
+            ->first();
+
+        $emailRule = Rule::unique('users', 'email');
+        if ($existingAccount) {
+            $emailRule->ignore($existingAccount->id);
+        }
+
+        $needsPassword = ! $existingAccount || ! $existingAccount->password;
+        $data = $request->validate([
+            'edit_branch_id' => ['nullable', 'integer'],
+            'name' => ['required', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'outlet_email' => ['nullable', 'email', 'max:255', $emailRule],
+            'outlet_password' => [$needsPassword ? 'required_with:outlet_email' : 'nullable', 'nullable', 'string', 'min:8', 'max:72'],
+        ], [
+            'outlet_email.unique' => 'Email akun outlet sudah digunakan. Gunakan email lain.',
+            'outlet_password.required_with' => 'Password outlet wajib diisi saat pertama kali membuat akun email outlet.',
+            'outlet_password.min' => 'Password outlet minimal 8 karakter.',
+        ]);
+
+        DB::transaction(function () use ($owner, $branchModel, $data): void {
+            $lockedBranch = Branch::where('shop_id', $owner->shop_id)->lockForUpdate()->findOrFail($branchModel->id);
+            $lockedBranch->update([
+                'name' => trim((string) $data['name']),
+                'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
+            ]);
+
+            InventoryLocation::where('shop_id', $owner->shop_id)
+                ->where('branch_id', $lockedBranch->id)
+                ->update(['name' => $lockedBranch->name]);
+
+            if (! empty($data['outlet_email'])) {
+                $account = User::where('shop_id', $owner->shop_id)
+                    ->where('outlet_branch_id', $lockedBranch->id)
+                    ->lockForUpdate()
+                    ->first()
+                    ?? new User(['shop_id' => $owner->shop_id, 'role' => 'outlet']);
+
+                $account->forceFill([
+                    'name' => $lockedBranch->name,
+                    'email' => trim((string) $data['outlet_email']),
+                    'outlet_branch_id' => $lockedBranch->id,
+                    'is_active' => true,
+                ]);
+                if (! empty($data['outlet_password'])) {
+                    $account->password = $data['outlet_password'];
+                    $account->outlet_password_pending = false;
+                }
+                if ($account->isDirty(['email', 'password'])) {
+                    $account->account_version = (int) $account->account_version + 1;
+                    $account->remember_token = null;
+                }
+                $account->save();
+            } elseif ($existing = User::where('shop_id', $owner->shop_id)->where('outlet_branch_id', $lockedBranch->id)->lockForUpdate()->first()) {
+                $existing->forceFill(['name' => $lockedBranch->name])->save();
+            }
+        });
+
+        return redirect()->route('admin.branches.index')->with('success', 'Data cabang dan akun outlet diperbarui.');
     }
 
     public function staff(Request $request, int $branch): View
