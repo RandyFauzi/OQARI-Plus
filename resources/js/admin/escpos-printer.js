@@ -200,7 +200,17 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     }
 
     const shop = receiptData.shop || {};
-    chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON, CMD_SIZE_TALL);
+    const receiptSettings = receiptData.receipt_settings || shop.receipt_settings || {};
+    const showLogo = receiptSettings.show_logo !== false;
+    const showAddress = receiptSettings.show_address !== false;
+    const showPhone = receiptSettings.show_phone !== false;
+
+    chunks.push(CMD_ALIGN_CENTER);
+    if (type === 'customer' && showLogo && options.logoBitmapBytes instanceof Uint8Array && options.logoBitmapBytes.length > 0) {
+        chunks.push(options.logoBitmapBytes, new Uint8Array([LF]));
+    }
+
+    chunks.push(CMD_BOLD_ON, CMD_SIZE_TALL);
     if (type === 'kitchen') {
         pushLine('TIKET DAPUR');
     } else {
@@ -211,14 +221,21 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     chunks.push(CMD_SIZE_NORMAL, CMD_BOLD_OFF);
 
     if (type === 'customer') {
-        if (shop.address) {
+        if (shop.slogan) {
+            for (const line of wrapText(shop.slogan, cols)) pushLine(line);
+        }
+        if (showAddress && shop.address) {
             for (const line of wrapText(shop.address, cols)) pushLine(line);
         }
-        if (shop.phone) {
-            pushLine('Telp: ' + shop.phone);
+        if (showPhone && shop.phone) {
+            pushLine('Telp/WA: ' + shop.phone);
         }
         if (shop.receipt_header) {
-            for (const line of wrapText(shop.receipt_header, cols)) pushLine(line);
+            for (const headerLine of String(shop.receipt_header).split(/\r?\n/)) {
+                if (headerLine.trim()) {
+                    for (const line of wrapText(headerLine, cols)) pushLine(line);
+                }
+            }
         }
     }
 
@@ -229,6 +246,12 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     pushLine('No   : ' + orderNo);
     if (receiptData.created_at) {
         pushLine('Tgl  : ' + receiptData.created_at);
+    }
+    if (receiptData.merchant_label) {
+        const mLine = receiptData.merchant_order_code
+            ? `${receiptData.merchant_label} (${receiptData.merchant_order_code})`
+            : receiptData.merchant_label;
+        for (const line of wrapText(mLine, cols)) pushLine(line);
     }
     if (receiptData.cashier_name) {
         pushLine('Kasir: ' + receiptData.cashier_name);
@@ -302,25 +325,65 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
         const change = Number(receiptData.change_amount ?? receiptData.change ?? Math.max(0, amountPaid - grandTotal));
 
         pushLine(padLine('Subtotal', formatNumber(subtotal), cols));
-        if (discount > 0) pushLine(padLine('Diskon', '-' + formatNumber(discount), cols));
-        if (tax > 0) pushLine(padLine('Pajak', formatNumber(tax), cols));
-        if (service > 0) pushLine(padLine('Service', formatNumber(service), cols));
+        if (discount > 0) {
+            const discLabel = receiptData.discount_reason ? `Diskon (${receiptData.discount_reason})` : 'Diskon';
+            pushLine(padLine(discLabel.slice(0, Math.max(10, cols - 12)), '-' + formatNumber(discount), cols));
+        }
+        if (service > 0) pushLine(padLine('Biaya Layanan', formatNumber(service), cols));
+        if (tax > 0) pushLine(padLine('Pajak Resto', formatNumber(tax), cols));
 
         chunks.push(CMD_BOLD_ON);
         pushLine(padLine('TOTAL', 'Rp ' + formatNumber(grandTotal), cols));
         chunks.push(CMD_BOLD_OFF);
 
         pushLine(divider);
-        pushLine(padLine('Metode Bayar', paymentMethod || 'CASH', cols));
-        pushLine(padLine('Bayar', 'Rp ' + formatNumber(amountPaid), cols));
-        if (change > 0) {
-            pushLine(padLine('Kembali', 'Rp ' + formatNumber(change), cols));
+        const orderStatus = String(receiptData.order_status || '').toUpperCase();
+        const payStatus = String(receiptData.payment_status || '').toUpperCase();
+        if (payStatus === 'UNPAID' || orderStatus === 'HOLD') {
+            chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON);
+            pushLine('*** TAGIHAN SEMENTARA ***');
+            chunks.push(CMD_BOLD_OFF);
+            pushLine('Belum Lunas - Bayar di Kasir');
+            chunks.push(CMD_ALIGN_LEFT);
+        } else {
+            const payLabel = receiptData.merchant_label && paymentMethod === 'OTHER'
+                ? 'Dibayar di aplikasi'
+                : (paymentMethod || 'TUNAI');
+            pushLine(padLine('Metode Bayar', payLabel, cols));
+            if (amountPaid > 0) {
+                pushLine(padLine('Bayar', 'Rp ' + formatNumber(amountPaid), cols));
+            }
+            if (change > 0) {
+                pushLine(padLine('Kembali', 'Rp ' + formatNumber(change), cols));
+            }
         }
 
         pushLine(divider);
+
+        if (receiptSettings.show_wifi && (receiptSettings.wifi_ssid || receiptSettings.wifi_password)) {
+            chunks.push(CMD_ALIGN_CENTER, CMD_BOLD_ON);
+            pushLine('WIFI CAFE');
+            chunks.push(CMD_BOLD_OFF);
+            if (receiptSettings.wifi_ssid) {
+                for (const l of wrapText('SSID: ' + receiptSettings.wifi_ssid, cols)) pushLine(l);
+            }
+            if (receiptSettings.wifi_password) {
+                for (const l of wrapText('Password: ' + receiptSettings.wifi_password, cols)) pushLine(l);
+            }
+            chunks.push(CMD_ALIGN_LEFT);
+            pushLine(divider);
+        }
+
         chunks.push(CMD_ALIGN_CENTER);
-        const footer = shop.receipt_footer || 'Terima kasih atas kunjungan Anda!';
-        for (const l of wrapText(footer, cols)) pushLine(l);
+        const footer = shop.receipt_footer || 'Terima Kasih Atas Kunjungan Anda!\nSilakan Datang Kembali';
+        for (const fLine of String(footer).split(/\r?\n/)) {
+            if (fLine.trim()) {
+                for (const l of wrapText(fLine, cols)) pushLine(l);
+            }
+        }
+        if (receiptSettings.show_social !== false && shop.instagram_link) {
+            for (const l of wrapText('IG: ' + shop.instagram_link, cols)) pushLine(l);
+        }
         pushLine('Powered by OQARI POS');
     } else {
         chunks.push(CMD_ALIGN_CENTER);
@@ -589,12 +652,102 @@ export async function printRaw(bytes) {
     throw new Error('Printer thermal belum terhubung.');
 }
 
+const logoBitmapCache = new Map();
+
+export async function prepareLogoBitmap(logoUrl, paperWidth = '58mm') {
+    if (!logoUrl || typeof document === 'undefined' || typeof Image === 'undefined') {
+        return null;
+    }
+
+    const maxWidthPx = paperWidth === '80mm' ? 224 : 160; // multiple of 8
+    const cacheKey = `${logoUrl}|${maxWidthPx}`;
+    if (logoBitmapCache.has(cacheKey)) {
+        return logoBitmapCache.get(cacheKey);
+    }
+
+    try {
+        const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.crossOrigin = 'anonymous';
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error('Logo load failed'));
+            el.src = logoUrl;
+        });
+
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) return null;
+
+        const maxHeightPx = 120;
+        const scale = Math.min(maxWidthPx / srcW, maxHeightPx / srcH, 1);
+        const rawW = Math.max(8, Math.round(srcW * scale));
+        const widthPx = Math.max(8, Math.ceil(rawW / 8) * 8);
+        const heightPx = Math.max(8, Math.round(srcH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = widthPx;
+        canvas.height = heightPx;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, widthPx, heightPx);
+        const drawX = Math.floor((widthPx - rawW) / 2);
+        ctx.drawImage(img, drawX, 0, rawW, heightPx);
+
+        const imgData = ctx.getImageData(0, 0, widthPx, heightPx).data;
+        const widthBytes = widthPx / 8;
+        const raster = new Uint8Array(8 + widthBytes * heightPx);
+        // GS v 0 m xL xH yL yH
+        raster[0] = 0x1D;
+        raster[1] = 0x76;
+        raster[2] = 0x30;
+        raster[3] = 0x00;
+        raster[4] = widthBytes & 0xff;
+        raster[5] = (widthBytes >> 8) & 0xff;
+        raster[6] = heightPx & 0xff;
+        raster[7] = (heightPx >> 8) & 0xff;
+
+        let offset = 8;
+        for (let y = 0; y < heightPx; y += 1) {
+            for (let xb = 0; xb < widthBytes; xb += 1) {
+                let byte = 0;
+                for (let bit = 0; bit < 8; bit += 1) {
+                    const x = xb * 8 + bit;
+                    const idx = (y * widthPx + x) * 4;
+                    const r = imgData[idx];
+                    const g = imgData[idx + 1];
+                    const b = imgData[idx + 2];
+                    const a = imgData[idx + 3];
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    if (a > 128 && lum < 165) {
+                        byte |= (0x80 >> bit);
+                    }
+                }
+                raster[offset++] = byte;
+            }
+        }
+
+        logoBitmapCache.set(cacheKey, raster);
+        return raster;
+    } catch {
+        return null;
+    }
+}
+
 export async function printReceipt(receiptData, options = {}) {
     const settings = loadSettings();
     const status = getStatus();
 
     if (settings.mode !== 'browser' && status.connected) {
-        const bytes = buildEscPosBytes(receiptData, { ...settings, ...options });
+        const type = options.type || 'customer';
+        const shop = receiptData?.shop || {};
+        const receiptSettings = receiptData?.receipt_settings || shop.receipt_settings || {};
+        let logoBitmapBytes = options.logoBitmapBytes || null;
+        if (!logoBitmapBytes && type === 'customer' && receiptSettings.show_logo !== false && shop.logo_url) {
+            logoBitmapBytes = await prepareLogoBitmap(shop.logo_url, settings.paperWidth);
+        }
+        const bytes = buildEscPosBytes(receiptData, { ...settings, ...options, logoBitmapBytes });
         return await printRaw(bytes);
     }
 
@@ -607,6 +760,13 @@ export async function printReceipt(receiptData, options = {}) {
 }
 
 export async function testPrint(shopInfo = {}) {
+    const settings = loadSettings();
+    const receiptSettings = shopInfo.receipt_settings || {};
+    let logoBitmapBytes = null;
+    if (receiptSettings.show_logo !== false && shopInfo.logo_url) {
+        logoBitmapBytes = await prepareLogoBitmap(shopInfo.logo_url, settings.paperWidth);
+    }
+
     const sample = {
         order_number: 'TEST-0001',
         created_at: new Date().toLocaleString('id-ID'),
@@ -620,15 +780,21 @@ export async function testPrint(shopInfo = {}) {
         change_amount: 25000,
         shop: {
             name: shopInfo.name || 'OQARI POS',
+            slogan: shopInfo.slogan || '',
             address: shopInfo.address || '',
+            phone: shopInfo.phone || '',
+            instagram_link: shopInfo.instagram_link || '',
+            logo_url: shopInfo.logo_url || '',
+            receipt_header: shopInfo.receipt_header || '',
             receipt_footer: shopInfo.receipt_footer || 'Koneksi Direct Thermal Printer Berhasil!',
         },
+        receipt_settings: receiptSettings,
         items: [
             { name: 'Menu Uji Cetak', qty: 1, subtotal: 25000, notes: 'Tanpa dialog Print Spooler' },
         ],
     };
 
-    const bytes = buildEscPosBytes(sample, { type: 'customer' });
+    const bytes = buildEscPosBytes(sample, { type: 'customer', logoBitmapBytes });
     return await printRaw(bytes);
 }
 
