@@ -41,7 +41,9 @@ class ChecklistController extends Controller
         ]);
         $date = $validated['date'] ?? CarbonImmutable::now($tz)->toDateString();
         $statusFilter = $validated['status'] ?? 'all';
-        $filterBranchId = $activeBranch?->id ?? (isset($validated['branch_id']) ? (int) $validated['branch_id'] : null);
+        $filterBranchId = $isOwner
+            ? ($request->has('branch_id') ? (isset($validated['branch_id']) ? (int) $validated['branch_id'] : null) : $activeBranch?->id)
+            : $activeBranch?->id;
 
         $allBranches = $isOwner && $shop->branches_enabled
             ? Branch::where('shop_id', $shop->id)->where('is_active', true)->orderBy('name')->get(['id', 'name'])

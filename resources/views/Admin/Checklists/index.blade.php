@@ -91,34 +91,76 @@
 
             {{-- TAB 1: OWNER DAILY REPORT & PER-ITEM HISTORY --}}
             <div x-show="activeTab === 'report'" class="space-y-5">
-                <form method="GET" action="{{ route('admin.checklists.index') }}" class="bg-white border border-[#e6e5e0] rounded-2xl p-4 flex flex-wrap items-end gap-3">
+                @php
+                    $todayDate = \Carbon\CarbonImmutable::now($tz)->toDateString();
+                    $yesterdayDate = \Carbon\CarbonImmutable::now($tz)->subDay()->toDateString();
+                    $parsedDate = \Carbon\CarbonImmutable::parse($date, $tz);
+                    $prevDate = $parsedDate->subDay()->toDateString();
+                    $nextDate = $parsedDate->addDay()->toDateString();
+                @endphp
+                <form method="GET" action="{{ route('admin.checklists.index') }}" class="bg-white border border-[#e6e5e0] rounded-2xl p-4 space-y-3.5 shadow-[0px_2px_4px_rgba(38,39,35,0.03)]">
                     <input type="hidden" name="tab" value="report">
-                    <div>
-                        <label for="chk-date" class="block text-[11px] font-semibold text-[#71717a] mb-1">Tanggal</label>
-                        <input id="chk-date" type="date" name="date" value="{{ $date }}" class="h-10 rounded-xl border-[#e6e5e0] text-xs">
+
+                    {{-- Quick Date Pills & Date Stepper --}}
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#f1f3f5]">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <a href="{{ route('admin.checklists.index', array_filter(['tab' => 'report', 'date' => $todayDate, 'branch_id' => $filterBranchId, 'status' => $statusFilter])) }}"
+                               class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $date === $todayDate ? 'bg-[#fff6f0] border-[#df5826] text-[#df5826]' : 'bg-white border-[#e6e5e0] text-[#53565a] hover:border-[#df5826]/50' }}">
+                                Hari Ini
+                            </a>
+                            <a href="{{ route('admin.checklists.index', array_filter(['tab' => 'report', 'date' => $yesterdayDate, 'branch_id' => $filterBranchId, 'status' => $statusFilter])) }}"
+                               class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ $date === $yesterdayDate ? 'bg-[#fff6f0] border-[#df5826] text-[#df5826]' : 'bg-white border-[#e6e5e0] text-[#53565a] hover:border-[#df5826]/50' }}">
+                                Kemarin
+                            </a>
+                            <div class="inline-flex items-center rounded-lg border border-[#e6e5e0] bg-[#fafaf8] p-0.5 ml-1">
+                                <a href="{{ route('admin.checklists.index', array_filter(['tab' => 'report', 'date' => $prevDate, 'branch_id' => $filterBranchId, 'status' => $statusFilter])) }}"
+                                   class="w-7 h-7 flex items-center justify-center rounded-md text-xs text-[#53565a] hover:bg-white hover:text-[#df5826] transition" title="Hari sebelumnya">
+                                    <i class="fas fa-chevron-left text-[10px]"></i>
+                                </a>
+                                <span class="px-2.5 text-xs font-bold text-[#18181b]">{{ $parsedDate->locale('id')->translatedFormat('D, d M Y') }}</span>
+                                <a href="{{ route('admin.checklists.index', array_filter(['tab' => 'report', 'date' => $nextDate, 'branch_id' => $filterBranchId, 'status' => $statusFilter])) }}"
+                                   class="w-7 h-7 flex items-center justify-center rounded-md text-xs text-[#53565a] hover:bg-white hover:text-[#df5826] transition" title="Hari berikutnya">
+                                    <i class="fas fa-chevron-right text-[10px]"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        @if($filterBranchId && $allBranches->isNotEmpty())
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#fff6f0] border border-[#ffe0cb] px-2.5 py-1 text-[11px] font-semibold text-[#df5826]">
+                                <i class="fas fa-store text-[10px]"></i>
+                                {{ $allBranches->firstWhere('id', $filterBranchId)?->name ?? 'Cabang Terpilih' }}
+                            </span>
+                        @endif
                     </div>
-                    @if($allBranches->isNotEmpty() && !$activeBranch)
+
+                    <div class="flex flex-wrap items-end gap-3">
                         <div>
-                            <label for="chk-branch" class="block text-[11px] font-semibold text-[#71717a] mb-1">Outlet</label>
-                            <select id="chk-branch" name="branch_id" class="h-10 rounded-xl border-[#e6e5e0] text-xs bg-white">
-                                <option value="">Semua Outlet</option>
-                                @foreach($allBranches as $b)
-                                    <option value="{{ $b->id }}" @selected((int) $filterBranchId === (int) $b->id)>{{ $b->name }}</option>
-                                @endforeach
+                            <label for="chk-date" class="block text-[11px] font-semibold text-[#71717a] mb-1">Pilih Tanggal</label>
+                            <input id="chk-date" type="date" name="date" value="{{ $date }}" onchange="this.form.submit()" class="h-10 rounded-xl border-[#e6e5e0] text-xs focus:border-[#df5826] focus:ring-[#df5826]">
+                        </div>
+                        @if($allBranches->isNotEmpty())
+                            <div>
+                                <label for="chk-branch" class="block text-[11px] font-semibold text-[#71717a] mb-1">Outlet / Cabang</label>
+                                <select id="chk-branch" name="branch_id" onchange="this.form.submit()" class="h-10 rounded-xl border-[#e6e5e0] text-xs bg-white focus:border-[#df5826] focus:ring-[#df5826]">
+                                    <option value="">Semua Outlet</option>
+                                    @foreach($allBranches as $b)
+                                        <option value="{{ $b->id }}" @selected((int) $filterBranchId === (int) $b->id)>{{ $b->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                        <div>
+                            <label for="chk-status" class="block text-[11px] font-semibold text-[#71717a] mb-1">Status Item</label>
+                            <select id="chk-status" name="status" onchange="this.form.submit()" class="h-10 rounded-xl border-[#e6e5e0] text-xs bg-white focus:border-[#df5826] focus:ring-[#df5826]">
+                                <option value="all" @selected($statusFilter === 'all')>Semua</option>
+                                <option value="done" @selected($statusFilter === 'done')>Sudah Dikerjakan</option>
+                                <option value="pending" @selected($statusFilter === 'pending')>Belum Dikerjakan</option>
                             </select>
                         </div>
-                    @endif
-                    <div>
-                        <label for="chk-status" class="block text-[11px] font-semibold text-[#71717a] mb-1">Status Item</label>
-                        <select id="chk-status" name="status" class="h-10 rounded-xl border-[#e6e5e0] text-xs bg-white">
-                            <option value="all" @selected($statusFilter === 'all')>Semua</option>
-                            <option value="done" @selected($statusFilter === 'done')>Sudah Dikerjakan</option>
-                            <option value="pending" @selected($statusFilter === 'pending')>Belum Dikerjakan</option>
-                        </select>
+                        <button type="submit" class="h-10 px-4 rounded-xl bg-[#df5826] text-white text-xs font-bold hover:bg-[#c84a1d] shadow-2xs transition cursor-pointer">
+                            Tampilkan
+                        </button>
                     </div>
-                    <button type="submit" class="h-10 px-4 rounded-xl bg-[#18181b] text-white text-xs font-semibold hover:bg-black transition cursor-pointer">
-                        Tampilkan
-                    </button>
                 </form>
 
                 @if($templates->where('is_active', true)->isEmpty())
