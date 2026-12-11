@@ -34,6 +34,10 @@ const connectionState = {
     usbEndpointNumber: null,
 };
 
+let manualDisconnect = false;
+let reconnectInFlight = null;
+const bleDisconnectWired = typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+
 const listeners = new Set();
 
 function notifyListeners() {
@@ -421,6 +425,86 @@ async function findWritableBleCharacteristic(server) {
     return null;
 }
 
+async function waitForBleAdvertisement(device, timeoutMs = 4000) {
+    if (typeof device?.watchAdvertisements !== 'function') {
+        return false;
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    try {
+        return await new Promise((resolve) => {
+            let settled = false;
+            const cleanup = (result) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                try {
+                    device.removeEventListener?.('advertisementreceived', onAdv);
+                } catch {}
+                try {
+                    controller?.abort();
+                } catch {}
+                resolve(result);
+            };
+            const onAdv = () => cleanup(true);
+            const timer = setTimeout(() => cleanup(false), timeoutMs);
+            device.addEventListener?.('advertisementreceived', onAdv, { once: true });
+            Promise.resolve(device.watchAdvertisements(controller ? { signal: controller.signal } : undefined))
+                .catch(() => cleanup(false));
+        });
+    } catch {
+        return false;
+    }
+}
+
+async function connectBleDevice(device, { useWatchFallback = false } = {}) {
+    let server;
+    try {
+        server = await device.gatt.connect();
+    } catch (err) {
+        if (!useWatchFallback) {
+            throw err;
+        }
+        await waitForBleAdvertisement(device, 4000);
+        server = await device.gatt.connect();
+    }
+
+    const characteristic = await findWritableBleCharacteristic(server);
+    if (!characteristic) {
+        try {
+            device.gatt.disconnect();
+        } catch {}
+        throw new Error('Printer terhubung tetapi tidak memiliki layanan cetak BLE GATT (kemungkinan Bluetooth Classic SPP). Silakan gunakan koneksi USB OTG (WebUSB) atau Browser Print.');
+    }
+
+    manualDisconnect = false;
+    connectionState.bleDevice = device;
+    connectionState.bleCharacteristic = characteristic;
+    connectionState.transport = 'bluetooth';
+    connectionState.deviceName = device.name || 'Bluetooth Printer';
+
+    if (!bleDisconnectWired || !bleDisconnectWired.has(device)) {
+        bleDisconnectWired?.add(device);
+        device.addEventListener('gattserverdisconnected', () => {
+            connectionState.bleCharacteristic = null;
+            if (connectionState.transport === 'bluetooth') {
+                connectionState.transport = null;
+            }
+            notifyListeners();
+            if (!manualDisconnect && loadSettings().mode !== 'browser') {
+                setTimeout(() => {
+                    if (!manualDisconnect && !getStatus().connected) {
+                        reconnectKnownPrinter().catch(() => {});
+                    }
+                }, 1500);
+            }
+        });
+    }
+
+    saveSettings({ deviceName: connectionState.deviceName, preferredTransport: 'bluetooth' });
+    notifyListeners();
+    return getStatus();
+}
+
 export async function connectBluetooth() {
     if (typeof navigator === 'undefined' || !navigator.bluetooth) {
         throw new Error('Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome di Android/Desktop atau sambungkan via kabel USB OTG.');
@@ -439,31 +523,7 @@ export async function connectBluetooth() {
         throw err;
     }
 
-    const server = await device.gatt.connect();
-    const characteristic = await findWritableBleCharacteristic(server);
-    if (!characteristic) {
-        try {
-            device.gatt.disconnect();
-        } catch {}
-        throw new Error('Printer terhubung tetapi tidak memiliki layanan cetak BLE GATT (kemungkinan Bluetooth Classic SPP). Silakan gunakan koneksi USB OTG (WebUSB) atau Browser Print.');
-    }
-
-    connectionState.bleDevice = device;
-    connectionState.bleCharacteristic = characteristic;
-    connectionState.transport = 'bluetooth';
-    connectionState.deviceName = device.name || 'Bluetooth Printer';
-
-    device.addEventListener('gattserverdisconnected', () => {
-        connectionState.bleCharacteristic = null;
-        if (connectionState.transport === 'bluetooth') {
-            connectionState.transport = null;
-        }
-        notifyListeners();
-    });
-
-    saveSettings({ deviceName: connectionState.deviceName, preferredTransport: 'bluetooth' });
-    notifyListeners();
-    return getStatus();
+    return await connectBleDevice(device, { useWatchFallback: false });
 }
 
 async function openUsbDevice(device) {
@@ -495,6 +555,7 @@ async function openUsbDevice(device) {
         throw new Error('Endpoint cetak USB tidak ditemukan pada perangkat ini.');
     }
 
+    manualDisconnect = false;
     connectionState.usbDevice = device;
     connectionState.usbInterfaceNumber = claimedInterface;
     connectionState.usbEndpointNumber = outEndpoint;
@@ -530,70 +591,78 @@ export async function reconnectKnownPrinter() {
     if (current.connected) {
         return current;
     }
+    if (manualDisconnect) {
+        return current;
+    }
 
     const settings = loadSettings();
     if (settings.mode === 'browser') {
         return current;
     }
 
-    // 1. Try WebUSB previously-authorized devices (works silently across tabs/reloads)
-    if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport !== 'bluetooth') {
-        try {
-            const devices = await navigator.usb.getDevices();
-            const preferred = devices.find((d) => settings.deviceName && d.productName === settings.deviceName) || devices[0];
-            if (preferred) {
-                return await openUsbDevice(preferred);
-            }
-        } catch {
-            // ignore silent reconnect failure
-        }
+    if (reconnectInFlight) {
+        return await reconnectInFlight;
     }
 
-    // 2. Try Web Bluetooth getDevices() if supported by the browser
-    if (typeof navigator !== 'undefined' && typeof navigator.bluetooth?.getDevices === 'function') {
-        try {
-            const bleDevices = await navigator.bluetooth.getDevices();
-            const preferredBle = bleDevices.find((d) => settings.deviceName && d.name === settings.deviceName) || bleDevices[0];
-            if (preferredBle?.gatt) {
-                const server = await preferredBle.gatt.connect();
-                const characteristic = await findWritableBleCharacteristic(server);
-                if (characteristic) {
-                    connectionState.bleDevice = preferredBle;
-                    connectionState.bleCharacteristic = characteristic;
-                    connectionState.transport = 'bluetooth';
-                    connectionState.deviceName = preferredBle.name || 'Bluetooth Printer';
-                    preferredBle.addEventListener('gattserverdisconnected', () => {
-                        connectionState.bleCharacteristic = null;
-                        if (connectionState.transport === 'bluetooth') {
-                            connectionState.transport = null;
-                        }
-                        notifyListeners();
-                    });
-                    notifyListeners();
-                    return getStatus();
+    reconnectInFlight = (async () => {
+        // 1. Try WebUSB previously-authorized devices (works silently across tabs/reloads)
+        if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport !== 'bluetooth') {
+            try {
+                const devices = await navigator.usb.getDevices();
+                const preferred = devices.find((d) => settings.deviceName && d.productName === settings.deviceName) || devices[0];
+                if (preferred) {
+                    return await openUsbDevice(preferred);
                 }
+            } catch {
+                // ignore silent reconnect failure
             }
-        } catch {
-            // ignore silent reconnect failure
         }
-    }
 
-    // 3. Fallback to USB even if preferredTransport was bluetooth, if a USB printer is plugged in
-    if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport === 'bluetooth') {
-        try {
-            const devices = await navigator.usb.getDevices();
-            if (devices[0]) {
-                return await openUsbDevice(devices[0]);
+        // 2. Try already-cached bleDevice in this tab first, then navigator.bluetooth.getDevices()
+        if (connectionState.bleDevice?.gatt) {
+            try {
+                return await connectBleDevice(connectionState.bleDevice, { useWatchFallback: true });
+            } catch {
+                // fall through to getDevices
             }
-        } catch {
-            // ignore
         }
-    }
 
-    return getStatus();
+        if (typeof navigator !== 'undefined' && typeof navigator.bluetooth?.getDevices === 'function') {
+            try {
+                const bleDevices = await navigator.bluetooth.getDevices();
+                const preferredBle = bleDevices.find((d) => settings.deviceName && d.name === settings.deviceName) || bleDevices[0];
+                if (preferredBle?.gatt) {
+                    return await connectBleDevice(preferredBle, { useWatchFallback: true });
+                }
+            } catch {
+                // ignore silent reconnect failure
+            }
+        }
+
+        // 3. Fallback to USB even if preferredTransport was bluetooth, if a USB printer is plugged in
+        if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport === 'bluetooth') {
+            try {
+                const devices = await navigator.usb.getDevices();
+                if (devices[0]) {
+                    return await openUsbDevice(devices[0]);
+                }
+            } catch {
+                // ignore
+            }
+        }
+
+        return getStatus();
+    })();
+
+    try {
+        return await reconnectInFlight;
+    } finally {
+        reconnectInFlight = null;
+    }
 }
 
 export async function disconnect() {
+    manualDisconnect = true;
     try {
         if (connectionState.bleDevice?.gatt?.connected) {
             connectionState.bleDevice.gatt.disconnect();
@@ -614,6 +683,14 @@ export async function disconnect() {
     connectionState.usbEndpointNumber = null;
     notifyListeners();
     return getStatus();
+}
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !manualDisconnect && !getStatus().connected && loadSettings().deviceName) {
+            reconnectKnownPrinter().catch(() => {});
+        }
+    });
 }
 
 async function writeBleBytes(bytes) {
