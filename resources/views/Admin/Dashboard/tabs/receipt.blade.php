@@ -169,6 +169,18 @@
             } catch {
                 this.directPrinter.notice = 'Salin manual: ' + flagUrl;
             }
+        },
+        clampedFontPx() {
+            const raw = this.settings?.receipt_settings?.font_size;
+            if (raw === 'small') return 10;
+            if (raw === 'large') return 14;
+            const n = Number(raw);
+            if (!Number.isFinite(n) || n <= 0) return 12;
+            return Math.min(16, Math.max(9, Math.round(n)));
+        },
+        setFontPx(val) {
+            const clamped = Math.min(16, Math.max(9, Math.round(Number(val) || 12)));
+            this.settings.receipt_settings.font_size = clamped;
         }
      }">
 
@@ -267,28 +279,41 @@
                             </div>
                         </div>
 
-                        {{-- Font Size Selector --}}
+                        {{-- Dynamic Font Size Selector (Bounded 9px - 16px) --}}
                         <div>
-                            <label class="block text-xs font-bold text-ink uppercase tracking-wider mb-2">Ukuran Font Struk</label>
-                            <div class="grid grid-cols-3 gap-2.5 max-w-lg">
-                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
-                                       :class="settings.receipt_settings.font_size === 'small' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
-                                    <input type="radio" value="small" x-model="settings.receipt_settings.font_size" class="sr-only">
-                                    <span class="text-[11px] font-bold text-ink">Kecil (Hemat)</span>
-                                    <span class="text-[10px] text-muted">Muat lebih banyak teks</span>
-                                </label>
-                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
-                                       :class="(settings.receipt_settings.font_size || 'normal') === 'normal' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
-                                    <input type="radio" value="normal" x-model="settings.receipt_settings.font_size" class="sr-only">
-                                    <span class="text-xs font-bold text-ink">Normal (Standar)</span>
-                                    <span class="text-[10px] text-muted">Seimbang &amp; jelas</span>
-                                </label>
-                                <label class="flex flex-col gap-0.5 p-3 rounded-xl border cursor-pointer transition"
-                                       :class="settings.receipt_settings.font_size === 'large' ? 'border-[#df5826] bg-[#fff6f0]' : 'border-line hover:border-gray-400'">
-                                    <input type="radio" value="large" x-model="settings.receipt_settings.font_size" class="sr-only">
-                                    <span class="text-sm font-bold text-ink leading-tight">Besar (Tegas)</span>
-                                    <span class="text-[10px] text-muted">Lebih mudah dibaca</span>
-                                </label>
+                            <div class="flex items-center justify-between gap-2 mb-2 max-w-lg">
+                                <label class="block text-xs font-bold text-ink uppercase tracking-wider">Ukuran Font Struk</label>
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#fff6f0] text-[#df5826] border border-[#f5d5c6]"
+                                      x-text="clampedFontPx() + ' px'"></span>
+                            </div>
+                            <div class="max-w-lg rounded-xl border border-line bg-[#fafaf8] p-3.5 space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <button type="button" @click="setFontPx(clampedFontPx() - 1)" :disabled="clampedFontPx() <= 9"
+                                            class="w-8 h-8 rounded-lg border border-line bg-white hover:bg-gray-50 text-ink font-bold text-sm flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+                                            title="Perkecil font">
+                                        -
+                                    </button>
+                                    <input type="range" min="9" max="16" step="1"
+                                           :value="clampedFontPx()"
+                                           @input="setFontPx($event.target.value)"
+                                           class="w-full accent-[#df5826] cursor-pointer">
+                                    <button type="button" @click="setFontPx(clampedFontPx() + 1)" :disabled="clampedFontPx() >= 16"
+                                            class="w-8 h-8 rounded-lg border border-line bg-white hover:bg-gray-50 text-ink font-bold text-sm flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+                                            title="Perbesar font">
+                                        +
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <template x-for="preset in [{px: 10, label: '10px Kecil'}, {px: 12, label: '12px Standar'}, {px: 14, label: '14px Besar'}, {px: 16, label: '16px Maks'}]" :key="preset.px">
+                                            <button type="button" @click="setFontPx(preset.px)"
+                                                    :class="clampedFontPx() === preset.px ? 'border-[#df5826] bg-[#fff6f0] text-[#df5826] font-bold' : 'border-line bg-white text-muted hover:text-ink'"
+                                                    class="px-2.5 py-1 rounded-lg border text-[11px] transition cursor-pointer"
+                                                    x-text="preset.label"></button>
+                                        </template>
+                                    </div>
+                                    <span class="text-[10.5px] text-muted">Batas aman: 9px – 16px</span>
+                                </div>
                             </div>
                         </div>
 
@@ -667,7 +692,7 @@
 
             <!-- Realistic Thermal Paper Container -->
             <div class="relative mx-auto w-full max-w-[310px] bg-white shadow-[0_16px_40px_rgba(0,0,0,0.12)] overflow-hidden font-mono text-black border-x border-gray-200 transition-all"
-                 :class="settings.receipt_settings.font_size === 'small' ? 'text-[10px] leading-snug' : (settings.receipt_settings.font_size === 'large' ? 'text-[13.5px] leading-snug' : 'text-xs')"
+                 :style="'font-size:' + clampedFontPx() + 'px; line-height: 1.3;'"
                  style="border-top: 5px dashed #bbb; border-bottom: 5px dashed #bbb;">
                 
                 <div class="p-5 flex flex-col">

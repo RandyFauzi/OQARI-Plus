@@ -1207,7 +1207,14 @@ const getCsrfToken = () =>
                         show_qr: false,
                         qr_type: 'menu',
                         paper_width: '58mm',
-                        font_size: 'normal',
+                        font_size: (() => {
+                            const raw = window.INITIAL_DATA.shop?.receipt_settings?.font_size;
+                            if (raw === 'small') return 10;
+                            if (raw === 'large') return 14;
+                            if (raw === 'normal' || raw === undefined || raw === null || raw === '') return 12;
+                            const num = Number(raw);
+                            return Number.isFinite(num) ? Math.min(16, Math.max(9, Math.round(num))) : 12;
+                        })(),
                         kitchen_ticket_title: 'TIKET PESANAN DAPUR',
                         kitchen_show_prices: false,
                         kitchen_font_size: 'normal',

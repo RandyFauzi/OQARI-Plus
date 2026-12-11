@@ -177,7 +177,14 @@ export function buildEscPosBytes(receiptData = {}, options = {}) {
     const settings = { ...loadSettings(), ...options };
     const shop = receiptData.shop || {};
     const receiptSettings = receiptData.receipt_settings || shop.receipt_settings || {};
-    const fontSize = String(options.fontSize || receiptSettings.font_size || 'normal').toLowerCase();
+    const rawFontSize = options.fontSize ?? receiptSettings.font_size ?? 12;
+    let fontSize = 'normal';
+    if (rawFontSize === 'small' || rawFontSize === 'large' || rawFontSize === 'normal') {
+        fontSize = rawFontSize;
+    } else {
+        const px = Math.min(16, Math.max(9, Math.round(Number(rawFontSize) || 12)));
+        fontSize = px <= 10 ? 'small' : (px >= 14 ? 'large' : 'normal');
+    }
     const is80mm = settings.paperWidth === '80mm';
     const cols = fontSize === 'small' ? (is80mm ? 64 : 42) : (is80mm ? 48 : 32);
     const type = options.type === 'kitchen' ? 'kitchen' : 'customer';

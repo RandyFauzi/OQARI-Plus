@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/js/admin/dashboard-app.js": {
-    "file": "assets/dashboard-app-DfYivlqh.js",
+    "file": "assets/dashboard-app-DO64XlsM.js",
     "name": "dashboard-app",
     "src": "resources/js/admin/dashboard-app.js",
     "isEntry": true,
@@ -22,7 +22,7 @@
     ]
   },
   "resources/js/admin/escpos-printer.js": {
-    "file": "assets/escpos-printer-w5R8SnfD.js",
+    "file": "assets/escpos-printer-B6YLKtZS.js",
     "name": "escpos-printer",
     "src": "resources/js/admin/escpos-printer.js",
     "isEntry": true

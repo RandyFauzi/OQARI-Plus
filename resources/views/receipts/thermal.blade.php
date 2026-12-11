@@ -7,12 +7,14 @@
     $width = $paperWidth ?? ($shop->receipt_settings['paper_width'] ?? '58mm');
     $is80mm = ($width === '80mm');
     $receiptSettings = $shop->receipt_settings ?? [];
-    $fontSize = $receiptSettings['font_size'] ?? 'normal';
-    $thermalFontSize = match ($fontSize) {
-        'small' => $is80mm ? '11px' : '10px',
-        'large' => $is80mm ? '15px' : '13.5px',
-        default => $is80mm ? '13px' : '11.5px',
+    $rawFontSize = $receiptSettings['font_size'] ?? 12;
+    $fontSizePx = match ($rawFontSize) {
+        'small' => 10,
+        'normal', '', null => 12,
+        'large' => 14,
+        default => max(9, min(16, (int) $rawFontSize)),
     };
+    $thermalFontSize = ($is80mm ? min(16, $fontSizePx + 1) : $fontSizePx).'px';
     $showLogo = $receiptSettings['show_logo'] ?? true;
     $showAddress = $receiptSettings['show_address'] ?? true;
     $showPhone = $receiptSettings['show_phone'] ?? true;
