@@ -730,38 +730,38 @@
                             </template>
 
                             {{-- Shop Name --}}
-                            <h2 class="font-bold text-sm uppercase text-center" x-text="settings.name || 'NAMA CAFE'"></h2>
+                            <h2 class="font-bold text-[1.2em] uppercase text-center" x-text="settings.name || 'NAMA CAFE'"></h2>
                             
                             {{-- Slogan --}}
                             <template x-if="settings.slogan">
-                                <p class="text-[9.5px] text-center mt-0.5" x-text="settings.slogan"></p>
+                                <p class="text-[0.82em] text-center mt-0.5" x-text="settings.slogan"></p>
                             </template>
 
                             {{-- Address & Phone --}}
                             <template x-if="settings.receipt_settings.show_address">
-                                <p class="text-[9.5px] text-center mt-1 leading-tight">{{ $shop->address ?? 'Jl. Utama Kopi No. 12, Jakarta' }}</p>
+                                <p class="text-[0.82em] text-center mt-1 leading-tight">{{ $shop->address ?? 'Jl. Utama Kopi No. 12, Jakarta' }}</p>
                             </template>
                             <template x-if="settings.receipt_settings.show_phone">
-                                <p class="text-[9.5px] text-center">Telp/WA: <span x-text="settings.whatsapp_number || '0812-3456-7890'"></span></p>
+                                <p class="text-[0.82em] text-center">Telp/WA: <span x-text="settings.whatsapp_number || '0812-3456-7890'"></span></p>
                             </template>
 
                             {{-- Custom Header --}}
                             <template x-if="settings.receipt_header">
-                                <p class="text-[9.5px] text-center mt-1.5 whitespace-pre-wrap" x-text="settings.receipt_header"></p>
+                                <p class="text-[0.82em] text-center mt-1.5 whitespace-pre-wrap" x-text="settings.receipt_header"></p>
                             </template>
 
                             <div class="w-full border-b border-dashed border-gray-400 my-2.5"></div>
 
                             {{-- Metadata --}}
-                            <div class="w-full text-[10.5px] flex justify-between">
+                            <div class="w-full text-[0.9em] flex justify-between">
                                 <span>No: TRX-9921</span>
                                 <span>06 Nov 2026 13:40</span>
                             </div>
-                            <div class="w-full text-[10.5px] flex justify-between">
+                            <div class="w-full text-[0.9em] flex justify-between">
                                 <span>Plg: Budi Santoso</span>
                                 <span>Kasir: Admin</span>
                             </div>
-                            <div class="w-full text-[10.5px] flex justify-between">
+                            <div class="w-full text-[0.9em] flex justify-between">
                                 <span>Tipe: Dine-in</span>
                                 <span class="font-bold">Meja: 04</span>
                             </div>
@@ -769,18 +769,18 @@
                             <div class="w-full border-b border-dashed border-gray-400 my-2"></div>
 
                             {{-- Dummy Items --}}
-                            <div class="w-full text-[11px] flex flex-col gap-1.5">
+                            <div class="w-full text-[1em] flex flex-col gap-1.5">
                                 <div class="flex justify-between items-start">
                                     <div class="flex-1 pr-2">
                                         <span class="font-bold">2x Americano (Ice)</span>
-                                        <span class="block text-[9.5px] text-gray-600">Less Sugar</span>
+                                        <span class="block text-[0.85em] text-gray-600">Less Sugar</span>
                                     </div>
                                     <span class="shrink-0 font-semibold">50.000</span>
                                 </div>
                                 <div class="flex justify-between items-start">
                                     <div class="flex-1 pr-2">
                                         <span class="font-bold">1x Sate Kambing Mix Tahu</span>
-                                        <span class="block text-[9.5px] text-gray-600">* Bumbu dipisah</span>
+                                        <span class="block text-[0.85em] text-gray-600">* Bumbu dipisah</span>
                                     </div>
                                     <span class="shrink-0 font-semibold">55.000</span>
                                 </div>
@@ -789,7 +789,7 @@
                             <div class="w-full border-b border-dashed border-gray-400 my-2"></div>
 
                             {{-- Totals --}}
-                            <div class="w-full text-[11px] flex flex-col gap-1">
+                            <div class="w-full text-[1em] flex flex-col gap-1">
                                 <div class="flex justify-between text-gray-700">
                                     <span>Subtotal</span>
                                     <span>105.000</span>
@@ -798,15 +798,15 @@
                                     <span>Pajak Resto (10%)</span>
                                     <span>10.500</span>
                                 </div>
-                                <div class="flex justify-between font-bold text-xs pt-1 border-t border-dashed border-gray-400">
+                                <div class="flex justify-between font-bold text-[1.12em] pt-1 border-t border-dashed border-gray-400">
                                     <span>TOTAL</span>
                                     <span>Rp 115.500</span>
                                 </div>
-                                <div class="flex justify-between text-[10.5px] mt-0.5">
+                                <div class="flex justify-between text-[0.9em] mt-0.5">
                                     <span>Tunai</span>
                                     <span>150.000</span>
                                 </div>
-                                <div class="flex justify-between text-[10.5px] font-bold">
+                                <div class="flex justify-between text-[0.9em] font-bold">
                                     <span>Kembali</span>
                                     <span>34.500</span>
                                 </div>
@@ -814,7 +814,7 @@
 
                             {{-- WiFi Box if enabled --}}
                             <template x-if="settings.receipt_settings.show_wifi">
-                                <div class="w-full border border-dashed border-black p-2 my-2 text-center text-[10px]">
+                                <div class="w-full border border-dashed border-black p-2 my-2 text-center text-[0.88em]">
                                     <p class="font-bold">WIFI CAFE</p>
                                     <p>SSID: <span x-text="settings.receipt_settings.wifi_ssid || 'KopiSenja_FreeWiFi'"></span></p>
                                     <p>Password: <span x-text="settings.receipt_settings.wifi_password || 'kopienak123'"></span></p>
@@ -824,7 +824,7 @@
                             <div class="w-full border-b border-dashed border-gray-400 my-2"></div>
 
                             {{-- Footer text --}}
-                            <div class="text-center text-[9.5px] mt-1">
+                            <div class="text-center text-[0.82em] mt-1">
                                 <p class="whitespace-pre-wrap" x-text="settings.receipt_footer || 'Terima kasih atas kunjungan Anda!\nSilakan datang kembali.'"></p>
                                 <template x-if="settings.receipt_settings.show_social && settings.instagram_link">
                                     <p class="mt-1">IG: <span x-text="settings.instagram_link"></span></p>
