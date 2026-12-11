@@ -12,9 +12,15 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
         pending: false,
         loading: false,
         error: '',
+        printNotice: '',
         amount: '',
         reference: '',
         request: null,
+        printerConnected: false,
+        printerName: '',
+        printerTransport: null,
+        printerBusy: false,
+        printerUnsub: null,
         voidReasons: [],
         voidPanel: {
             open: false,
@@ -70,14 +76,33 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             return { CASH: 'Tunai', CARD: 'Kartu', OTHER: 'Nontunai' }[method] || method || '—';
         },
 
+        syncPrinterState() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer) return;
+            const status = printer.getStatus();
+            this.printerConnected = Boolean(status?.connected);
+            this.printerName = status?.deviceName || '';
+            this.printerTransport = status?.transport || null;
+            if (!this.printerUnsub && typeof printer.onStatusChange === 'function') {
+                this.printerUnsub = printer.onStatusChange((next) => {
+                    this.printerConnected = Boolean(next?.connected);
+                    this.printerName = next?.deviceName || '';
+                    this.printerTransport = next?.transport || null;
+                });
+            }
+        },
+
         async open(order) {
             if (!order?.id || this.pending) return;
             this.order = null;
             this.error = '';
+            this.printNotice = '';
             this.amount = '';
             this.reference = '';
             this.voidPanel.open = false;
+            this.syncPrinterState();
             if (!this.$refs.dialog.open) this.$refs.dialog.showModal();
+            window.oqariEscPosPrinter?.reconnectKnownPrinter?.().then(() => this.syncPrinterState()).catch(() => {});
             await this.load(order.id);
         },
         close() {
@@ -168,18 +193,63 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             }
         },
 
+        async connectOrderPrinterBluetooth() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerBusy) return;
+            this.printerBusy = true;
+            this.error = '';
+            this.printNotice = '';
+            try {
+                await printer.connectBluetooth();
+                this.syncPrinterState();
+                this.printNotice = 'Printer Bluetooth terhubung: ' + (this.printerName || 'Printer');
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.error = err?.message || 'Gagal menghubungkan printer Bluetooth.';
+                }
+            } finally {
+                this.printerBusy = false;
+            }
+        },
+
+        async connectOrderPrinterUsb() {
+            const printer = window.oqariEscPosPrinter;
+            if (!printer || this.printerBusy) return;
+            this.printerBusy = true;
+            this.error = '';
+            this.printNotice = '';
+            try {
+                await printer.connectUsb();
+                this.syncPrinterState();
+                this.printNotice = 'Printer USB terhubung: ' + (this.printerName || 'Printer');
+            } catch (err) {
+                if (err?.name !== 'NotFoundError') {
+                    this.error = err?.message || 'Gagal menghubungkan printer USB.';
+                }
+            } finally {
+                this.printerBusy = false;
+            }
+        },
+
         async printOrderReceipt() {
             if (!this.order?.id || this.pending) return;
             const printer = window.oqariEscPosPrinter;
-            const status = printer?.getStatus?.();
+            let status = printer?.getStatus?.();
             const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && !status?.connected && status?.settings?.mode !== 'browser') {
+                status = (await printer.reconnectKnownPrinter?.().catch(() => null)) || status;
+                this.syncPrinterState();
+            }
 
             if (printer && status?.connected && status.settings?.mode !== 'browser') {
                 this.pending = true;
                 this.error = '';
+                this.printNotice = '';
                 try {
                     const receiptData = await this.send('/admin/api/orders/' + this.order.id + '/receipt-data');
                     await printer.printReceipt(receiptData, { type: 'customer' });
+                    this.printNotice = 'Struk berhasil dicetak langsung ke printer thermal!';
                     return;
                 } catch (err) {
                     this.error = err?.message || 'Direct print gagal, membuka browser print...';

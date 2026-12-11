@@ -181,21 +181,44 @@
             </template>
         </div>
 
-        <footer x-show="order" class="flex shrink-0 flex-wrap gap-2.5 border-t border-[#e9ebf0] p-4 sm:px-6">
-            <button type="button" :disabled="pending" @click="printOrderReceipt()"
-                class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] cursor-pointer">
-                <img src="{{ asset('images/sparta/order-detail-print.svg') }}" class="h-4 w-4" alt=""> Cetak Struk
-            </button>
-            <button type="button" x-show="canVoidOrder && !voidPanel.open" :disabled="pending" @click="openVoidOrder()"
-                class="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
-                <i class="fas fa-ban text-xs" aria-hidden="true"></i> Void Pesanan
-            </button>
-            <template x-for="batch in readyBatches" :key="batch">
-                <button type="button" @click="confirmBatch(batch)" :disabled="pending || loading" class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl bg-[#c94d00] px-3 text-sm font-semibold text-white hover:bg-[#b84218] disabled:opacity-50">
-                    <span x-text="readyBatches.length > 1 ? 'Konfirmasi Batch ' + batch : 'Konfirmasi Pesanan'"></span>
-                    <img src="{{ asset('images/sparta/order-detail-next.svg') }}" class="h-4 w-4" alt="">
+        <footer x-show="order" class="flex shrink-0 flex-col gap-2.5 border-t border-[#e9ebf0] p-4 sm:px-6">
+            <p x-show="printNotice" x-cloak class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800" x-text="printNotice"></p>
+
+            <div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs"
+                 :class="printerConnected ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-[#e9ebf0] bg-[#fafaf8] text-[#53565a]'">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0" :class="printerConnected ? 'bg-emerald-500' : 'bg-gray-400'"></span>
+                    <span class="truncate font-semibold"
+                          x-text="printerConnected ? ('Printer: ' + (printerName || 'Terhubung') + (printerTransport === 'bluetooth' ? ' (BLE)' : ' (USB)')) : 'Direct Print belum terhubung di halaman ini'"></span>
+                </div>
+                <div x-show="!printerConnected" class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" @click="connectOrderPrinterBluetooth()" :disabled="printerBusy"
+                            class="cursor-pointer rounded-lg border border-[#df5826] bg-[#fff6f0] px-2 py-1 text-[11px] font-bold text-[#df5826] hover:bg-[#ffecdf] disabled:opacity-50">
+                        <i class="fab fa-bluetooth-b mr-0.5"></i> BLE
+                    </button>
+                    <button type="button" @click="connectOrderPrinterUsb()" :disabled="printerBusy"
+                            class="cursor-pointer rounded-lg border border-[#d8dce2] bg-white px-2 py-1 text-[11px] font-bold text-[#111827] hover:bg-gray-50 disabled:opacity-50">
+                        <i class="fas fa-usb mr-0.5"></i> USB
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5">
+                <button type="button" :disabled="pending" @click="printOrderReceipt()"
+                    class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] cursor-pointer disabled:opacity-50">
+                    <img src="{{ asset('images/sparta/order-detail-print.svg') }}" class="h-4 w-4" alt=""> Cetak Struk
                 </button>
-            </template>
+                <button type="button" x-show="canVoidOrder && !voidPanel.open" :disabled="pending" @click="openVoidOrder()"
+                    class="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 hover:bg-red-100 cursor-pointer">
+                    <i class="fas fa-ban text-xs" aria-hidden="true"></i> Void Pesanan
+                </button>
+                <template x-for="batch in readyBatches" :key="batch">
+                    <button type="button" @click="confirmBatch(batch)" :disabled="pending || loading" class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl bg-[#c94d00] px-3 text-sm font-semibold text-white hover:bg-[#b84218] disabled:opacity-50">
+                        <span x-text="readyBatches.length > 1 ? 'Konfirmasi Batch ' + batch : 'Konfirmasi Pesanan'"></span>
+                        <img src="{{ asset('images/sparta/order-detail-next.svg') }}" class="h-4 w-4" alt="">
+                    </button>
+                </template>
+            </div>
         </footer>
     </div>
 </dialog>

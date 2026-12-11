@@ -120,6 +120,11 @@ export function posApp(customerScreen = null) {
             printer.onStatusChange((next) => {
                 this.printerStatus = next;
             });
+            printer.reconnectKnownPrinter?.()
+                .then((next) => {
+                    if (next) this.printerStatus = next;
+                })
+                .catch(() => {});
         },
 
         async connectBluetoothPrinter() {
@@ -1346,8 +1351,12 @@ export function posApp(customerScreen = null) {
             if (!this.successScreen.orderId) return;
 
             const printer = window.oqariEscPosPrinter;
-            const status = printer?.getStatus?.();
+            let status = printer?.getStatus?.();
             const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && !status?.connected && status?.settings?.mode !== 'browser') {
+                status = (await printer.reconnectKnownPrinter?.().catch(() => null)) || status;
+            }
 
             if (printer && status?.connected && status.settings?.mode !== 'browser') {
                 try {
@@ -1357,6 +1366,7 @@ export function posApp(customerScreen = null) {
                     if (res.ok) {
                         const data = await res.json();
                         await printer.printReceipt(data, { type });
+                        this.notify('Struk berhasil dicetak ke printer thermal!', 'success');
                         return;
                     }
                 } catch (err) {
@@ -1369,13 +1379,17 @@ export function posApp(customerScreen = null) {
         async printOfflineReceipt(receipt, type = 'customer') {
             if (!receipt) return;
             const printer = window.oqariEscPosPrinter;
-            const status = printer?.getStatus?.();
+            let status = printer?.getStatus?.();
+            if (printer && !status?.connected && status?.settings?.mode !== 'browser') {
+                status = (await printer.reconnectKnownPrinter?.().catch(() => null)) || status;
+            }
             if (printer && status?.connected && status.settings?.mode !== 'browser') {
                 try {
                     await printer.printReceipt({
                         ...receipt,
                         shop: window.POS_INITIAL_DATA?.shopInfo || {},
                     }, { type });
+                    this.notify('Struk offline berhasil dicetak ke printer thermal!', 'success');
                     return;
                 } catch (err) {
                     this.notify(err?.message || 'Direct print offline gagal, beralih ke Browser Print.', 'error');
@@ -1405,8 +1419,12 @@ export function posApp(customerScreen = null) {
             }
             if (!this.successScreen.orderId) return;
             const printer = window.oqariEscPosPrinter;
-            const status = printer?.getStatus?.();
+            let status = printer?.getStatus?.();
             const width = status?.settings?.paperWidth || '58mm';
+
+            if (printer && !status?.connected && status?.settings?.mode !== 'browser') {
+                status = (await printer.reconnectKnownPrinter?.().catch(() => null)) || status;
+            }
 
             if (printer && status?.connected && status.settings?.mode !== 'browser') {
                 await this.printReceipt('customer');

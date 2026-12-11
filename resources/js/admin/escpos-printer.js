@@ -388,7 +388,47 @@ export async function connectBluetooth() {
         notifyListeners();
     });
 
-    saveSettings({ deviceName: connectionState.deviceName });
+    saveSettings({ deviceName: connectionState.deviceName, preferredTransport: 'bluetooth' });
+    notifyListeners();
+    return getStatus();
+}
+
+async function openUsbDevice(device) {
+    if (!device.opened) {
+        await device.open();
+    }
+    if (device.configuration === null) {
+        await device.selectConfiguration(1);
+    }
+
+    let claimedInterface = null;
+    let outEndpoint = null;
+    for (const iface of device.configuration.interfaces) {
+        const alt = iface.alternate;
+        const ep = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk')
+            || alt.endpoints.find((e) => e.direction === 'out');
+        if (ep) {
+            await device.claimInterface(iface.interfaceNumber);
+            claimedInterface = iface.interfaceNumber;
+            outEndpoint = ep.endpointNumber;
+            break;
+        }
+    }
+
+    if (claimedInterface === null || outEndpoint === null) {
+        try {
+            await device.close();
+        } catch {}
+        throw new Error('Endpoint cetak USB tidak ditemukan pada perangkat ini.');
+    }
+
+    connectionState.usbDevice = device;
+    connectionState.usbInterfaceNumber = claimedInterface;
+    connectionState.usbEndpointNumber = outEndpoint;
+    connectionState.transport = 'usb';
+    connectionState.deviceName = device.productName || 'USB Thermal Printer';
+
+    saveSettings({ deviceName: connectionState.deviceName, preferredTransport: 'usb' });
     notifyListeners();
     return getStatus();
 }
@@ -409,38 +449,74 @@ export async function connectUsb() {
         }
     }
 
-    await device.open();
-    if (device.configuration === null) {
-        await device.selectConfiguration(1);
+    return await openUsbDevice(device);
+}
+
+export async function reconnectKnownPrinter() {
+    const current = getStatus();
+    if (current.connected) {
+        return current;
     }
 
-    let claimedInterface = null;
-    let outEndpoint = null;
-    for (const iface of device.configuration.interfaces) {
-        const alt = iface.alternate;
-        const ep = alt.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk')
-            || alt.endpoints.find((e) => e.direction === 'out');
-        if (ep) {
-            await device.claimInterface(iface.interfaceNumber);
-            claimedInterface = iface.interfaceNumber;
-            outEndpoint = ep.endpointNumber;
-            break;
+    const settings = loadSettings();
+    if (settings.mode === 'browser') {
+        return current;
+    }
+
+    // 1. Try WebUSB previously-authorized devices (works silently across tabs/reloads)
+    if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport !== 'bluetooth') {
+        try {
+            const devices = await navigator.usb.getDevices();
+            const preferred = devices.find((d) => settings.deviceName && d.productName === settings.deviceName) || devices[0];
+            if (preferred) {
+                return await openUsbDevice(preferred);
+            }
+        } catch {
+            // ignore silent reconnect failure
         }
     }
 
-    if (claimedInterface === null || outEndpoint === null) {
-        await device.close();
-        throw new Error('Endpoint cetak USB tidak ditemukan pada perangkat ini.');
+    // 2. Try Web Bluetooth getDevices() if supported by the browser
+    if (typeof navigator !== 'undefined' && typeof navigator.bluetooth?.getDevices === 'function') {
+        try {
+            const bleDevices = await navigator.bluetooth.getDevices();
+            const preferredBle = bleDevices.find((d) => settings.deviceName && d.name === settings.deviceName) || bleDevices[0];
+            if (preferredBle?.gatt) {
+                const server = await preferredBle.gatt.connect();
+                const characteristic = await findWritableBleCharacteristic(server);
+                if (characteristic) {
+                    connectionState.bleDevice = preferredBle;
+                    connectionState.bleCharacteristic = characteristic;
+                    connectionState.transport = 'bluetooth';
+                    connectionState.deviceName = preferredBle.name || 'Bluetooth Printer';
+                    preferredBle.addEventListener('gattserverdisconnected', () => {
+                        connectionState.bleCharacteristic = null;
+                        if (connectionState.transport === 'bluetooth') {
+                            connectionState.transport = null;
+                        }
+                        notifyListeners();
+                    });
+                    notifyListeners();
+                    return getStatus();
+                }
+            }
+        } catch {
+            // ignore silent reconnect failure
+        }
     }
 
-    connectionState.usbDevice = device;
-    connectionState.usbInterfaceNumber = claimedInterface;
-    connectionState.usbEndpointNumber = outEndpoint;
-    connectionState.transport = 'usb';
-    connectionState.deviceName = device.productName || 'USB Thermal Printer';
+    // 3. Fallback to USB even if preferredTransport was bluetooth, if a USB printer is plugged in
+    if (typeof navigator !== 'undefined' && navigator.usb?.getDevices && settings.preferredTransport === 'bluetooth') {
+        try {
+            const devices = await navigator.usb.getDevices();
+            if (devices[0]) {
+                return await openUsbDevice(devices[0]);
+            }
+        } catch {
+            // ignore
+        }
+    }
 
-    saveSettings({ deviceName: connectionState.deviceName });
-    notifyListeners();
     return getStatus();
 }
 
@@ -565,6 +641,7 @@ if (typeof window !== 'undefined') {
         buildEscPosBytes,
         connectBluetooth,
         connectUsb,
+        reconnectKnownPrinter,
         disconnect,
         printRaw,
         printReceipt,
