@@ -3,7 +3,7 @@
 @section('title', 'Edit Pengguna - Oqari Super Admin')
 
 @section('content')
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="mx-auto max-w-3xl space-y-6" x-data="{ role: @js(old('role', $user->role)) }">
     <!-- Header Navigation -->
     <header class="flex items-center gap-3.5">
         <a href="{{ request('redirect_to', route('superadmin.users.index')) }}"
@@ -42,14 +42,14 @@
 
                 <div>
                     <label for="user-email" class="mb-1.5 block text-xs font-semibold text-[#374151]">
-                        Email <span class="text-red-500">*</span>
+                        Email <span class="text-red-500" x-show="!['cashier', 'barista', 'kitchen', 'crew'].includes(role)">*</span>
                     </label>
                     <input
                         id="user-email"
                         type="email"
                         name="email"
                         value="{{ old('email', $user->email) }}"
-                        required
+                        :required="!['cashier', 'barista', 'kitchen', 'crew'].includes(role)"
                         class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
                     >
                 </div>
@@ -74,28 +74,34 @@
                     <select
                         id="user-role"
                         name="role"
+                        x-model="role"
                         required
                         class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
                     >
-                        <option value="superadmin" @selected(old('role', $user->role) === 'superadmin')>Super Admin (Platform)</option>
-                        <option value="owner" @selected(old('role', $user->role) === 'owner')>Owner (Pemilik Toko)</option>
-                        <option value="admin" @selected(old('role', $user->role) === 'admin')>Admin (Manajer Toko)</option>
-                        <option value="crew" @selected(old('role', $user->role) === 'crew')>Crew / Pelayan</option>
-                        <option value="kitchen" @selected(old('role', $user->role) === 'kitchen')>Kitchen / Dapur</option>
-                        <option value="cashier" @selected(old('role', $user->role) === 'cashier')>Cashier / Kasir</option>
-                        <option value="barista" @selected(old('role', $user->role) === 'barista')>Barista</option>
+                        <option value="superadmin">Super Admin (Platform)</option>
+                        <option value="owner">Owner (Pemilik Toko)</option>
+                        <option value="manager">Manager</option>
+                        <option value="warehouse">Warehouse (Gudang)</option>
+                        <option value="central_kitchen">Central Kitchen</option>
+                        <option value="admin">Admin (Manajer Toko)</option>
+                        <option value="outlet">Outlet (Terminal)</option>
+                        <option value="cashier">Cashier / Kasir</option>
+                        <option value="barista">Barista</option>
+                        <option value="kitchen">Kitchen / Dapur</option>
+                        <option value="crew">Crew / Pelayan</option>
                     </select>
                 </div>
             </div>
 
-            <div>
+            <div x-show="role !== 'superadmin'" x-cloak>
                 <label for="user-shop" class="mb-1.5 block text-xs font-semibold text-[#374151]">Toko Terkait</label>
                 <select
                     id="user-shop"
                     name="shop_id"
+                    :disabled="role === 'superadmin'"
                     class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
                 >
-                    <option value="">-- Tidak ada (Khusus Super Admin) --</option>
+                    <option value="">-- Pilih Toko --</option>
                     @foreach($shops as $shopOption)
                         <option value="{{ $shopOption->id }}" @selected(old('shop_id', $user->shop_id) == $shopOption->id)>
                             {{ $shopOption->name }}
@@ -103,6 +109,11 @@
                     @endforeach
                 </select>
                 <p class="mt-1.5 text-xs text-[#7f837e]">Penting agar user dapat mengakses dashboard tokonya.</p>
+            </div>
+
+            <div x-show="role === 'superadmin'" x-cloak class="flex items-center gap-2.5 rounded-[12px] border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-medium text-purple-800">
+                <i class="fas fa-user-shield text-sm text-purple-600" aria-hidden="true"></i>
+                <span>Akun Super Admin memiliki akses penuh ke seluruh platform dan tidak terikat ke toko tertentu.</span>
             </div>
 
             <div class="flex justify-end gap-2.5 border-t border-[#e9ebf0] pt-4">

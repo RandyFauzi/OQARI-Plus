@@ -11,15 +11,44 @@
                 Akses &amp; Akun
             </span>
             <h1 class="mt-2 text-[24px] font-bold leading-tight tracking-tight text-[#111827]">Manajemen Pengguna</h1>
-            <p class="mt-0.5 text-[13px] text-[#7f837e]">Kelola akun Super Admin, pemilik toko, outlet, dan staf lintas bisnis.</p>
+            <p class="mt-0.5 text-[13px] text-[#7f837e]">Kelola akun Super Admin, pemilik toko, outlet, back-office, dan crew lintas bisnis.</p>
         </div>
 
-        <a href="{{ route('superadmin.users.create') }}"
-           class="inline-flex h-10 w-fit items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#c94d00]">
-            <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
-            <span>Tambah Pengguna</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('superadmin.users.create', ['role' => 'superadmin']) }}"
+               class="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-xs font-semibold text-[#111827] transition hover:border-[#df5826] hover:text-[#df5826]">
+                <i class="fas fa-user-shield text-xs text-[#df5826]" aria-hidden="true"></i>
+                <span>Tambah Super Admin</span>
+            </a>
+            <a href="{{ route('superadmin.users.create') }}"
+               class="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#c94d00]">
+                <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
+                <span>Tambah Pengguna</span>
+            </a>
+        </div>
     </header>
+
+    {{-- Category Filter Tabs --}}
+    <div class="flex flex-wrap gap-2">
+        @php
+            $categoryTabs = [
+                'all' => 'Semua',
+                'superadmin' => 'Super Admin',
+                'owner' => 'Owner',
+                'outlet' => 'Outlet',
+                'backoffice' => 'Back-Office',
+                'crew' => 'Crew',
+            ];
+            $searchQuery = request('user_search') ? ['user_search' => request('user_search')] : [];
+        @endphp
+        @foreach($categoryTabs as $key => $label)
+            <a href="{{ route('superadmin.users.index', array_merge($searchQuery, $key === 'all' ? [] : ['category' => $key])) }}"
+               class="inline-flex items-center gap-2 rounded-[10px] border px-3.5 py-2 text-xs font-bold transition {{ $category === $key ? 'border-[#df5826] bg-[#fff6f0] text-[#c94d00]' : 'border-[#e9ebf0] bg-white text-[#53565a] hover:border-[#df5826] hover:text-[#df5826]' }}">
+                <span>{{ $label }}</span>
+                <span class="rounded-full border border-[#e9ebf0] bg-white px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#111827]">{{ $counts[$key] ?? 0 }}</span>
+            </a>
+        @endforeach
+    </div>
 
     <section class="overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-[0px_2px_6px_rgba(38,39,35,0.04)]">
         <div class="flex flex-col justify-between gap-4 border-b border-[#e9ebf0] bg-[#fbfaf8] px-5 py-4 sm:flex-row sm:items-center">
@@ -27,17 +56,22 @@
                 <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#fff6f0] text-[#df5826]">
                     <i class="fas fa-users text-xs" aria-hidden="true"></i>
                 </span>
-                <h2 class="text-sm font-bold text-[#111827]">Daftar Pengguna</h2>
+                <h2 class="text-sm font-bold text-[#111827]">
+                    Daftar {{ $categoryTabs[$category] ?? 'Pengguna' }}
+                </h2>
             </div>
 
             <form method="GET" class="flex items-center gap-2">
+                @if($category !== 'all')
+                    <input type="hidden" name="category" value="{{ $category }}">
+                @endif
                 <div class="relative flex-1 sm:flex-none">
                     <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#9ca3af]" aria-hidden="true"></i>
                     <input
                         type="text"
                         name="user_search"
                         value="{{ request('user_search') }}"
-                        placeholder="Cari nama / email..."
+                        placeholder="Cari nama, email, atau ID staff..."
                         class="h-10 w-full rounded-[10px] border border-[#e9ebf0] bg-white pl-8 pr-3 text-xs text-[#111827] placeholder:text-[#9ca3af] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15 sm:w-64"
                     >
                 </div>
@@ -69,15 +103,21 @@
                                 ->take(2)
                                 ->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))
                                 ->implode('') ?: 'U';
+                            $isSelf = auth()->id() === $user->id;
                         @endphp
                         <tr class="transition hover:bg-[#fbfaf8]">
                             <td class="px-5 py-3.5">
                                 <div class="flex items-center gap-3">
-                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#ffe0cb] bg-[#fff6f0] text-xs font-bold text-[#c94d00]">
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border {{ $user->role === 'superadmin' ? 'border-purple-200 bg-purple-50 text-purple-700' : 'border-[#ffe0cb] bg-[#fff6f0] text-[#c94d00]' }} text-xs font-bold">
                                         {{ $initials }}
                                     </span>
                                     <div class="min-w-0">
-                                        <div class="truncate font-bold text-[#111827]">{{ $user->name }}</div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="truncate font-bold text-[#111827]">{{ $user->name }}</span>
+                                            @if($isSelf)
+                                                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Anda</span>
+                                            @endif
+                                        </div>
                                         <div class="mt-0.5 truncate text-xs text-[#7f837e]">{{ $user->email ?: ($user->staff_code ? 'ID Staff: ' . $user->staff_code : '-') }}</div>
                                     </div>
                                 </div>
@@ -99,7 +139,7 @@
                                         <span>{{ $user->shop->name }}</span>
                                     </a>
                                 @else
-                                    <span class="text-xs italic text-[#9ca3af]">-</span>
+                                    <span class="text-xs italic text-[#9ca3af]">Platform</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3.5 text-xs text-[#7f837e]">{{ $user->created_at->format('d M Y') }}</td>
@@ -110,7 +150,7 @@
                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#e9ebf0] bg-white text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
                                         <i class="fas fa-pen text-xs" aria-hidden="true"></i>
                                     </a>
-                                    @if($user->role !== 'superadmin' || App\Models\User::where('role', 'superadmin')->count() > 1)
+                                    @if(! $isSelf && ($user->role !== 'superadmin' || ($counts['superadmin'] ?? 0) > 1))
                                         <form method="POST" action="{{ route('superadmin.users.destroy', $user) }}" class="inline" onsubmit="return confirm('Yakin hapus akun {{ $user->name }} permanen?');">
                                             @csrf
                                             @method('DELETE')
@@ -129,7 +169,7 @@
                                 <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#fbfaf8] text-[#9ca3af]">
                                     <i class="fas fa-users-slash text-lg" aria-hidden="true"></i>
                                 </div>
-                                <p class="text-xs font-medium text-[#7f837e]">Belum ada pengguna yang terdaftar.</p>
+                                <p class="text-xs font-medium text-[#7f837e]">Tidak ada pengguna pada kategori ini.</p>
                             </td>
                         </tr>
                     @endforelse
