@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Shop extends Model
@@ -341,12 +342,39 @@ class Shop extends Model
         return $this->status === 'suspended';
     }
 
+    public function lastActivityAt(): ?Carbon
+    {
+        if ($this->last_active_at !== null) {
+            return $this->last_active_at;
+        }
+
+        if (array_key_exists('orders_max_created_at', $this->attributes)) {
+            return $this->attributes['orders_max_created_at']
+                ? Carbon::parse($this->attributes['orders_max_created_at'])
+                : null;
+        }
+
+        $latestOrderAt = $this->orders()->max('created_at');
+
+        return $latestOrderAt ? Carbon::parse($latestOrderAt) : null;
+    }
+
     // "Dormant" = tidak ada aktivitas order 14 hari terakhir — sinyal churn risk
     // untuk owner platform, bukan status resmi di database.
     public function isDormant(): bool
     {
-        return $this->isActive()
-            && (! $this->last_active_at || $this->last_active_at->lt(now()->subDays(14)));
+        if (! $this->isActive()) {
+            return false;
+        }
+
+        $cutoff = now()->subDays(14);
+        $lastActivity = $this->lastActivityAt();
+
+        if ($lastActivity !== null) {
+            return $lastActivity->lt($cutoff);
+        }
+
+        return $this->created_at !== null && $this->created_at->lt($cutoff);
     }
 
     public function getInstagramUrlAttribute()

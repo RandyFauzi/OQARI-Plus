@@ -84,6 +84,24 @@ class Order extends Model
         'refund_due_amount' => 'decimal:2',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (Order $order): void {
+            if (! $order->shop_id) {
+                return;
+            }
+
+            $timestamp = $order->created_at ?? now();
+
+            Shop::whereKey($order->shop_id)
+                ->where(function ($query) use ($timestamp): void {
+                    $query->whereNull('last_active_at')
+                        ->orWhere('last_active_at', '<', $timestamp);
+                })
+                ->update(['last_active_at' => $timestamp]);
+        });
+    }
+
     public function isVoided(): bool
     {
         return strtoupper((string) $this->order_status) === 'VOIDED';

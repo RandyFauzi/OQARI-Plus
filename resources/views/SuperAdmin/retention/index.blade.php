@@ -93,7 +93,8 @@
                                         Dormant 14+ Hari
                                     </span>
                                     <div class="mt-1 text-[11px] text-[#7f837e]">
-                                        Aktif terakhir: {{ $shop->last_active_at ? $shop->last_active_at->diffForHumans() : 'Belum ada transaksi' }}
+                                        @php($lastActivity = $shop->lastActivityAt())
+                                        Aktif terakhir: {{ $lastActivity ? $lastActivity->diffForHumans() : 'Belum ada transaksi' }}
                                     </div>
                                 @endif
                             </td>

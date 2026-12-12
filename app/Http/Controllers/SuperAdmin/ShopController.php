@@ -15,6 +15,7 @@ class ShopController extends Controller
     public function index(Request $request)
     {
         $shops = Shop::withCount(['users', 'orders'])
+            ->withMax('orders', 'created_at')
             ->search($request->query('search'))
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest()

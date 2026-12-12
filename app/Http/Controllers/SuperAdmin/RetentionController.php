@@ -36,11 +36,15 @@ class RetentionController extends Controller
 
         $dormantQuery = fn (): Builder => Shop::query()
             ->where('status', 'active')
+            ->whereDoesntHave('orders', fn (Builder $q) => $q->where('created_at', '>', $dormantCutoff))
             ->where(function (Builder $query) use ($dormantCutoff): void {
                 $query->where('last_active_at', '<=', $dormantCutoff)
                     ->orWhere(function (Builder $sub) use ($dormantCutoff): void {
                         $sub->whereNull('last_active_at')
-                            ->where('created_at', '<=', $dormantCutoff);
+                            ->where(function (Builder $inner) use ($dormantCutoff): void {
+                                $inner->whereHas('orders')
+                                    ->orWhere('created_at', '<=', $dormantCutoff);
+                            });
                     });
             });
 
@@ -58,6 +62,7 @@ class RetentionController extends Controller
 
         $shops = $activeQuery
             ->withCount(['users', 'orders'])
+            ->withMax('orders', 'created_at')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")

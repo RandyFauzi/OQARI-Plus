@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\McpConnection;
+use App\Models\Order;
 use App\Models\PlatformAnnouncement;
 use App\Models\Shop;
 use App\Models\SuperAdminAuditLog;
@@ -190,5 +191,44 @@ class SuperAdminPlatformModulesTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertFalse($announcement->fresh()->is_active);
+    }
+
+    public function test_recent_order_updates_last_active_at_and_prevents_false_dormant_flag(): void
+    {
+        $superadmin = User::factory()->create(['role' => 'superadmin', 'shop_id' => null]);
+
+        $activeShop = Shop::factory()->create([
+            'name' => 'Burgerkat Demo Aktif',
+            'onboarding_status' => 'completed',
+            'status' => 'active',
+            'last_active_at' => null,
+            'created_at' => now()->subDays(25),
+        ]);
+
+        Order::create([
+            'shop_id' => $activeShop->id,
+            'customer_name' => 'Pelanggan Kemarin',
+            'payment_method' => 'CASH',
+            'fulfillment_type' => 'TAKEAWAY',
+            'order_status' => 'COMPLETED',
+            'payment_status' => 'PAID',
+            'subtotal' => 25000,
+            'grand_total' => 25000,
+            'amount_paid' => 25000,
+        ]);
+
+        $activeShop->refresh();
+        $this->assertNotNull($activeShop->last_active_at);
+        $this->assertFalse($activeShop->isDormant());
+
+        $this->actingAs($superadmin)
+            ->get(route('superadmin.retention.index', ['tab' => 'dormant']))
+            ->assertOk()
+            ->assertDontSee('Burgerkat Demo Aktif');
+
+        $this->get(route('superadmin.shops.index'))
+            ->assertOk()
+            ->assertSee('Burgerkat Demo Aktif')
+            ->assertDontSee('Tidak ada order 14 hari+');
     }
 }
