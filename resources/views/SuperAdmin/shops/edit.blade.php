@@ -3,56 +3,87 @@
 @section('title', 'Edit Toko - Oqari Super Admin')
 
 @section('content')
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="mx-auto max-w-3xl space-y-6">
     <!-- Header Navigation -->
-    <div class="flex items-center gap-4">
-        <a href="{{ route('superadmin.shops.show', $shop) }}" class="w-10 h-10 bg-white border border-line rounded-xl flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
-            <i class="fas fa-arrow-left"></i>
+    <header class="flex items-center gap-3.5">
+        <a href="{{ route('superadmin.shops.show', $shop) }}"
+           aria-label="Kembali ke detail toko"
+           class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#e9ebf0] bg-white text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
+            <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
         </a>
         <div>
-            <h1 class="text-2xl font-black text-gray-800">Edit Profil Toko</h1>
-            <p class="text-sm text-gray-500">{{ $shop->name }}</p>
+            <h1 class="text-[24px] font-bold leading-tight tracking-tight text-[#111827]">Edit Profil Toko</h1>
+            <p class="mt-0.5 text-[13px] text-[#7f837e]">{{ $shop->name }}</p>
         </div>
-    </div>
+    </header>
 
     <!-- Edit Form -->
-    <div class="bg-white rounded-2xl shadow-sm border border-line overflow-hidden">
-        <form action="{{ route('superadmin.shops.update', $shop) }}" method="POST" class="p-6 space-y-6">
+    <div class="overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-[0px_2px_6px_rgba(38,39,35,0.04)]">
+        <form action="{{ route('superadmin.shops.update', $shop) }}" method="POST" class="space-y-5 p-6">
             @csrf
             @method('PUT')
 
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Nama Toko <span class="text-red-500">*</span></label>
-                <input type="text" name="name" value="{{ old('name', $shop->name) }}" required
-                       class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                <label for="shop-name" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                    Nama Toko <span class="text-red-500">*</span>
+                </label>
+                <input
+                    id="shop-name"
+                    type="text"
+                    name="name"
+                    value="{{ old('name', $shop->name) }}"
+                    required
+                    class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm font-medium text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                >
             </div>
 
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Slug URL <span class="text-red-500">*</span></label>
+                <label for="shop-slug" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                    Slug URL <span class="text-red-500">*</span>
+                </label>
                 <div class="flex">
-                    <span class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-200 bg-gray-50 text-gray-500 text-sm">
+                    <span class="inline-flex items-center rounded-l-[12px] border border-r-0 border-[#e9ebf0] bg-[#fbfaf8] px-3.5 text-xs font-medium text-[#7f837e]">
                         appku.site/
                     </span>
-                    <input type="text" name="slug" value="{{ old('slug', $shop->slug) }}" required
-                           class="flex-1 px-4 py-2 border border-gray-200 rounded-r-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                    <input
+                        id="shop-slug"
+                        type="text"
+                        name="slug"
+                        value="{{ old('slug', $shop->slug) }}"
+                        required
+                        class="h-11 flex-1 rounded-r-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm font-medium text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                    >
                 </div>
-                <p class="text-xs text-gray-500 mt-1">Gunakan huruf kecil, angka, dan strip (-). Contoh: mada-coffee</p>
+                <p class="mt-1.5 text-xs text-[#7f837e]">Gunakan huruf kecil, angka, dan strip (-). Contoh: mada-coffee</p>
             </div>
 
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Nomor WhatsApp</label>
-                <input type="text" name="whatsapp_number" value="{{ old('whatsapp_number', $shop->whatsapp_number) }}"
-                       class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                <label for="shop-whatsapp" class="mb-1.5 block text-xs font-semibold text-[#374151]">Nomor WhatsApp</label>
+                <input
+                    id="shop-whatsapp"
+                    type="text"
+                    name="whatsapp_number"
+                    value="{{ old('whatsapp_number', $shop->whatsapp_number) }}"
+                    class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                >
             </div>
 
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Slogan</label>
-                <input type="text" name="slogan" value="{{ old('slogan', $shop->slogan) }}"
-                       class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                <label for="shop-slogan" class="mb-1.5 block text-xs font-semibold text-[#374151]">Slogan</label>
+                <input
+                    id="shop-slogan"
+                    type="text"
+                    name="slogan"
+                    value="{{ old('slogan', $shop->slogan) }}"
+                    class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                >
             </div>
 
-            <div class="pt-4 border-t border-gray-100 flex justify-end">
-                <button type="submit" class="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark transition">
+            <div class="flex justify-end gap-2.5 border-t border-[#e9ebf0] pt-4">
+                <a href="{{ route('superadmin.shops.show', $shop) }}" class="inline-flex h-10 items-center rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-xs font-semibold text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
+                    Batal
+                </a>
+                <button type="submit" class="inline-flex h-10 cursor-pointer items-center rounded-[10px] bg-[#df5826] px-5 text-xs font-bold text-white shadow-xs transition hover:bg-[#c94d00]">
                     Simpan Perubahan
                 </button>
             </div>

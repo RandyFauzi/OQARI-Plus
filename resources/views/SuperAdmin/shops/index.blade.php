@@ -4,77 +4,132 @@
 
 @section('content')
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
-        <h1 class="text-2xl font-black text-gray-800">Manajemen Toko</h1>
-    </div>
+    <header class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-[#ffe0cb] bg-[#fff6f0] px-2.5 py-0.5 text-[11px] font-semibold text-[#df5826]">
+                <i class="fas fa-store text-[10px]" aria-hidden="true"></i>
+                Tenant &amp; Bisnis
+            </span>
+            <h1 class="mt-2 text-[24px] font-bold leading-tight tracking-tight text-[#111827]">Manajemen Toko</h1>
+            <p class="mt-0.5 text-[13px] text-[#7f837e]">Pantau status toko terdaftar, jumlah karyawan, dan volume transaksi.</p>
+        </div>
+    </header>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-line overflow-hidden flex flex-col">
-        <div class="p-4 border-b border-line bg-gray-50 flex flex-col sm:flex-row justify-between gap-4 sm:items-center">
-            <h3 class="font-bold text-gray-800"><i class="fas fa-store mr-2"></i> Daftar toko terdaftar</h3>
-            
-            <form method="GET" class="flex flex-wrap gap-2">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama / slug..."
-                       class="flex-1 min-w-[140px] px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
-                <select name="status" class="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+    <section class="flex flex-col overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-[0px_2px_6px_rgba(38,39,35,0.04)]">
+        <div class="flex flex-col justify-between gap-4 border-b border-[#e9ebf0] bg-[#fbfaf8] px-5 py-4 sm:flex-row sm:items-center">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#fff6f0] text-[#df5826]">
+                    <i class="fas fa-store text-xs" aria-hidden="true"></i>
+                </span>
+                <h2 class="text-sm font-bold text-[#111827]">Daftar Toko Terdaftar</h2>
+            </div>
+
+            <form method="GET" class="flex flex-wrap items-center gap-2">
+                <div class="relative flex-1 sm:flex-none">
+                    <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#9ca3af]" aria-hidden="true"></i>
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ request('search') }}"
+                        placeholder="Cari nama / slug..."
+                        class="h-10 w-full min-w-[180px] rounded-[10px] border border-[#e9ebf0] bg-white pl-8 pr-3 text-xs text-[#111827] placeholder:text-[#9ca3af] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15 sm:w-56"
+                    >
+                </div>
+                <select
+                    name="status"
+                    class="h-10 rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-xs font-medium text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                >
                     <option value="">Semua status</option>
                     <option value="active" @selected(request('status') === 'active')>Active</option>
                     <option value="trial" @selected(request('status') === 'trial')>Trial</option>
                     <option value="suspended" @selected(request('status') === 'suspended')>Suspended</option>
                 </select>
-                <button class="px-4 py-2 text-sm bg-primary text-white rounded-lg font-bold hover:bg-primary-dark transition">Filter</button>
+                <button
+                    type="submit"
+                    class="inline-flex h-10 cursor-pointer items-center justify-center rounded-[10px] bg-[#df5826] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#c94d00]"
+                >
+                    Filter
+                </button>
             </form>
         </div>
+
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm relative">
-                <thead class="bg-white sticky top-0 shadow-sm text-xs uppercase text-gray-500 z-10">
+            <table class="w-full min-w-[680px] text-left text-sm">
+                <thead class="border-b border-[#e9ebf0] bg-[#fbfaf8] text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">
                     <tr>
-                        <th class="p-4">Toko</th>
-                        <th class="p-4">Status</th>
-                        <th class="p-4">Karyawan</th>
-                        <th class="p-4">Total Order</th>
-                        <th class="p-4">Terdaftar</th>
-                        <th class="p-4 text-right">Aksi</th>
+                        <th class="px-5 py-3.5">Toko</th>
+                        <th class="px-4 py-3.5">Status</th>
+                        <th class="px-4 py-3.5">Karyawan</th>
+                        <th class="px-4 py-3.5">Total Order</th>
+                        <th class="px-4 py-3.5">Terdaftar</th>
+                        <th class="px-5 py-3.5 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-[#e9ebf0]/70">
                     @forelse($shops as $shop)
-                    <tr class="hover:bg-gray-50 transition">
-                        <td class="p-4">
-                            <div class="font-bold text-base text-gray-800">{{ $shop->name }}</div>
-                            <a href="/{{ $shop->slug }}" target="_blank" class="text-blue-500 hover:underline text-xs flex items-center gap-1 mt-1">
-                                {{ $shop->slug }} <i class="fas fa-external-link-alt text-[10px]"></i>
-                            </a>
-                            @if($shop->isDormant())
-                                <div class="text-[10px] text-amber-600 font-bold mt-1"><i class="fas fa-triangle-exclamation"></i> Tidak ada order 14 hari+</div>
-                            @endif
-                        </td>
-                        <td class="p-4">
-                            @if($shop->status === 'active')
-                                <span class="px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-green-100 text-green-700">Active</span>
-                            @elseif($shop->status === 'trial')
-                                <span class="px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-blue-100 text-blue-700">Trial</span>
-                            @else
-                                <span class="px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-red-100 text-red-700">Suspended</span>
-                            @endif
-                        </td>
-                        <td class="p-4"><span class="bg-gray-100 px-2 py-1 rounded-md text-xs font-bold">{{ $shop->users_count }}</span></td>
-                        <td class="p-4 text-gray-600 font-medium">{{ number_format($shop->orders_count) }}</td>
-                        <td class="p-4 text-gray-500 text-xs">{{ $shop->created_at->format('d M Y') }}</td>
-                        <td class="p-4 text-right space-x-1 whitespace-nowrap">
-                            <a href="{{ route('superadmin.shops.show', $shop) }}" class="inline-block px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg font-medium transition text-xs">
-                                <i class="fas fa-eye mr-1"></i> Detail
-                            </a>
-                        </td>
-                    </tr>
+                        <tr class="transition hover:bg-[#fbfaf8]">
+                            <td class="px-5 py-4">
+                                <div class="font-bold text-[#111827]">{{ $shop->name }}</div>
+                                <a href="/{{ $shop->slug }}" target="_blank" class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#df5826] hover:underline">
+                                    <span>{{ $shop->slug }}</span>
+                                    <i class="fas fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                                </a>
+                                @if($shop->isDormant())
+                                    <div class="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                                        <span>Tidak ada order 14 hari+</span>
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="px-4 py-4">
+                                @if($shop->status === 'active')
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                        Active
+                                    </span>
+                                @elseif($shop->status === 'trial')
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
+                                        Trial
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
+                                        Suspended
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex rounded-lg border border-[#e9ebf0] bg-[#fbfaf8] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[#111827]">
+                                    {{ $shop->users_count }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-4 font-semibold tabular-nums text-[#53565a]">{{ number_format($shop->orders_count) }}</td>
+                            <td class="px-4 py-4 text-xs text-[#7f837e]">{{ $shop->created_at->format('d M Y') }}</td>
+                            <td class="px-5 py-4 text-right whitespace-nowrap">
+                                <a href="{{ route('superadmin.shops.show', $shop) }}"
+                                   class="inline-flex items-center gap-1.5 rounded-[10px] border border-[#e9ebf0] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] transition hover:border-[#df5826] hover:text-[#df5826]">
+                                    <i class="fas fa-eye text-[11px]" aria-hidden="true"></i>
+                                    <span>Detail</span>
+                                </a>
+                            </td>
+                        </tr>
                     @empty
-                    <tr><td colspan="6" class="p-8 text-center text-gray-500">Tidak ada toko yang cocok dengan pencarian Anda</td></tr>
+                        <tr>
+                            <td colspan="6" class="px-5 py-12 text-center text-xs text-[#7f837e]">
+                                Tidak ada toko yang cocok dengan pencarian Anda.
+                            </td>
+                        </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="p-4 border-t border-line">
-            {{ $shops->links() }}
-        </div>
-    </div>
+
+        @if($shops->hasPages())
+            <div class="border-t border-[#e9ebf0] bg-white px-5 py-4">
+                {{ $shops->links() }}
+            </div>
+        @endif
+    </section>
 </div>
 @endsection

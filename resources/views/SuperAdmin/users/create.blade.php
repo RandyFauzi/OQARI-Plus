@@ -3,46 +3,79 @@
 @section('title', 'Tambah Pengguna Baru - Oqari Super Admin')
 
 @section('content')
-<div class="max-w-3xl mx-auto space-y-6">
+<div class="mx-auto max-w-3xl space-y-6">
     <!-- Header Navigation -->
-    <div class="flex items-center gap-4">
-        <a href="{{ url()->previous() }}" class="w-10 h-10 bg-white border border-line rounded-xl flex items-center justify-center text-gray-500 hover:bg-gray-50 transition">
-            <i class="fas fa-arrow-left"></i>
+    <header class="flex items-center gap-3.5">
+        <a href="{{ route('superadmin.users.index') }}"
+           aria-label="Kembali ke daftar pengguna"
+           class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#e9ebf0] bg-white text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
+            <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
         </a>
         <div>
-            <h1 class="text-2xl font-black text-gray-800">Tambah Pengguna Baru</h1>
-            <p class="text-sm text-gray-500">Buat akun untuk super admin, pemilik toko, atau staf</p>
+            <h1 class="text-[24px] font-bold leading-tight tracking-tight text-[#111827]">Tambah Pengguna Baru</h1>
+            <p class="mt-0.5 text-[13px] text-[#7f837e]">Buat akun untuk Super Admin, pemilik toko, atau staf.</p>
         </div>
-    </div>
+    </header>
 
     <!-- Create Form -->
-    <div class="bg-white rounded-2xl shadow-sm border border-line overflow-hidden">
-        <form action="{{ route('superadmin.users.store') }}" method="POST" class="p-6 space-y-6">
+    <div class="overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-[0px_2px_6px_rgba(38,39,35,0.04)]">
+        <form action="{{ route('superadmin.users.store') }}" method="POST" class="space-y-5 p-6">
             @csrf
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div>
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Nama Lengkap <span class="text-red-500">*</span></label>
-                    <input type="text" name="name" value="{{ old('name') }}" required
-                           class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                    <label for="user-name" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                        Nama Lengkap <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        id="user-name"
+                        type="text"
+                        name="name"
+                        value="{{ old('name') }}"
+                        required
+                        class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                    >
                 </div>
 
                 <div>
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Email <span class="text-red-500">*</span></label>
-                    <input type="email" name="email" value="{{ old('email') }}" required
-                           class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                    <label for="user-email" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                        Email <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        id="user-email"
+                        type="email"
+                        name="email"
+                        value="{{ old('email') }}"
+                        required
+                        class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                    >
                 </div>
 
                 <div>
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Password <span class="text-red-500">*</span></label>
-                    <input type="password" name="password" required minlength="8"
-                           class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
-                    <p class="text-xs text-gray-500 mt-1">Minimal 8 karakter.</p>
+                    <label for="user-password" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                        Password <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                        id="user-password"
+                        type="password"
+                        name="password"
+                        required
+                        minlength="8"
+                        class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                    >
+                    <p class="mt-1.5 text-xs text-[#7f837e]">Minimal 8 karakter.</p>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Role <span class="text-red-500">*</span></label>
-                    <select name="role" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                    <label for="user-role" class="mb-1.5 block text-xs font-semibold text-[#374151]">
+                        Role <span class="text-red-500">*</span>
+                    </label>
+                    <select
+                        id="user-role"
+                        name="role"
+                        required
+                        class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                    >
                         <option value="">-- Pilih Role --</option>
                         <option value="superadmin" @selected(old('role') === 'superadmin')>Super Admin (Platform)</option>
                         <option value="owner" @selected(old('role') === 'owner')>Owner (Pemilik Toko)</option>
@@ -56,8 +89,12 @@
             </div>
 
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-2">Pilih Toko Terkait</label>
-                <select name="shop_id" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+                <label for="user-shop" class="mb-1.5 block text-xs font-semibold text-[#374151]">Pilih Toko Terkait</label>
+                <select
+                    id="user-shop"
+                    name="shop_id"
+                    class="h-11 w-full rounded-[12px] border border-[#e9ebf0] bg-white px-3.5 text-sm text-[#111827] focus:border-[#df5826] focus:outline-none focus:ring-2 focus:ring-[#df5826]/15"
+                >
                     <option value="">-- Tidak ada (Khusus Super Admin) --</option>
                     @foreach($shops as $shopOption)
                         <option value="{{ $shopOption->id }}" @selected(old('shop_id', request('shop_id')) == $shopOption->id)>
@@ -65,11 +102,14 @@
                         </option>
                     @endforeach
                 </select>
-                <p class="text-xs text-gray-500 mt-1">Biarkan kosong jika role adalah Super Admin.</p>
+                <p class="mt-1.5 text-xs text-[#7f837e]">Biarkan kosong jika role adalah Super Admin.</p>
             </div>
 
-            <div class="pt-4 border-t border-gray-100 flex justify-end">
-                <button type="submit" class="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark transition">
+            <div class="flex justify-end gap-2.5 border-t border-[#e9ebf0] pt-4">
+                <a href="{{ route('superadmin.users.index') }}" class="inline-flex h-10 items-center rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-xs font-semibold text-[#53565a] transition hover:border-[#df5826] hover:text-[#df5826]">
+                    Batal
+                </a>
+                <button type="submit" class="inline-flex h-10 cursor-pointer items-center rounded-[10px] bg-[#df5826] px-5 text-xs font-bold text-white shadow-xs transition hover:bg-[#c94d00]">
                     Buat Pengguna
                 </button>
             </div>
