@@ -171,5 +171,76 @@
             <div class="border-t border-[#e9ebf0] px-5 py-4">{{ $failedJobs->links() }}</div>
         @endif
     </section>
+
+    {{-- System Error Logs --}}
+    <section class="overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-[0px_2px_6px_rgba(38,39,35,0.04)]">
+        <div class="flex items-center justify-between border-b border-[#e9ebf0] bg-[#fbfaf8] px-5 py-4">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#fff6f0] text-[#df5826]">
+                    <i class="fas fa-bug text-xs" aria-hidden="true"></i>
+                </span>
+                <div>
+                    <h2 class="text-sm font-bold text-[#111827]">Log Error Sistem (Deduplikasi)</h2>
+                    <p class="text-[11px] text-[#7f837e]">Error yang tertahan oleh anti-spam email tetap tercatat di sini secara otomatis.</p>
+                </div>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left text-sm">
+                <thead class="border-b border-[#e9ebf0] bg-[#fbfaf8] text-[11px] font-bold uppercase tracking-wider text-[#7f837e]">
+                    <tr>
+                        <th class="px-5 py-3.5">Error &amp; Lokasi</th>
+                        <th class="px-4 py-3.5">Toko &amp; Endpoint</th>
+                        <th class="px-4 py-3.5">Kejadian</th>
+                        <th class="px-4 py-3.5">Status</th>
+                        <th class="px-5 py-3.5 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#e9ebf0]/70">
+                    @forelse($errorLogs as $err)
+                        <tr class="transition hover:bg-[#fbfaf8]">
+                            <td class="px-5 py-3.5 text-xs">
+                                <div class="font-bold text-[#111827]">{{ class_basename($err->exception_class) }}</div>
+                                <div class="mt-0.5 text-red-600">{{ \Illuminate\Support\Str::limit($err->message, 100) }}</div>
+                                <div class="mt-0.5 font-mono text-[11px] text-[#7f837e]">{{ $err->app_frame ?: $err->file.':'.$err->line }}</div>
+                            </td>
+                            <td class="px-4 py-3.5 text-xs">
+                                <div class="font-semibold text-[#111827]">{{ $err->shop_name ?: 'Platform / Guest' }}</div>
+                                <div class="mt-0.5 font-mono text-[11px] text-[#7f837e]">{{ $err->method ?: 'CLI' }} {{ \Illuminate\Support\Str::limit((string) $err->url, 50) }}</div>
+                            </td>
+                            <td class="px-4 py-3.5 text-xs">
+                                <span class="inline-flex rounded-md border border-[#e9ebf0] bg-[#fbfaf8] px-2 py-0.5 font-bold tabular-nums text-[#111827]">{{ $err->occurrences }}x</span>
+                                <div class="mt-1 text-[11px] text-[#7f837e]">{{ $err->last_seen_at?->diffForHumans() }}</div>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                @if($err->resolved_at)
+                                    <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Selesai</span>
+                                @else
+                                    <span class="inline-flex rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700">Aktif</span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                <form method="POST" action="{{ route('superadmin.system.error-logs.resolve', $err) }}">
+                                    @csrf
+                                    <button type="submit" class="inline-flex h-8 cursor-pointer items-center rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-xs font-semibold text-[#111827] transition hover:border-[#df5826] hover:text-[#df5826]">
+                                        {{ $err->resolved_at ? 'Buka Lagi' : 'Tandai Selesai' }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="px-5 py-10 text-center text-xs text-[#7f837e]">
+                                Belum ada error sistem tercatat.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($errorLogs->hasPages())
+            <div class="border-t border-[#e9ebf0] px-5 py-4">{{ $errorLogs->links() }}</div>
+        @endif
+    </section>
 </div>
 @endsection

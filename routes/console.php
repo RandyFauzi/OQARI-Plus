@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Register\ExpireRegisterShifts;
+use App\Models\SystemErrorLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -14,3 +15,4 @@ Artisan::command('register:close-expired', function (ExpireRegisterShifts $expir
 })->purpose('Close expired cashier shifts for later cash reconciliation');
 
 Schedule::command('register:close-expired')->everyMinute()->withoutOverlapping(5);
+Schedule::command('model:prune', ['--model' => [SystemErrorLog::class]])->daily();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\PlatformAnnouncement;
 use App\Models\SuperAdminAuditLog;
+use App\Models\SystemErrorLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -30,7 +31,11 @@ class SystemController extends Controller
             ? DB::table('jobs')->count()
             : 0;
 
-        return view('SuperAdmin.system.index', compact('announcements', 'failedJobs', 'pendingJobsCount'));
+        $errorLogs = Schema::hasTable('system_error_logs')
+            ? SystemErrorLog::orderByRaw('resolved_at IS NOT NULL')->orderByDesc('last_seen_at')->paginate(15, ['*'], 'errors_page')->withQueryString()
+            : new LengthAwarePaginator([], 0, 15);
+
+        return view('SuperAdmin.system.index', compact('announcements', 'failedJobs', 'pendingJobsCount', 'errorLogs'));
     }
 
     public function storeAnnouncement(Request $request): RedirectResponse
@@ -128,5 +133,21 @@ class SystemController extends Controller
         );
 
         return back()->with('success', 'Failed job berhasil dihapus.');
+    }
+
+    public function resolveErrorLog(SystemErrorLog $errorLog): RedirectResponse
+    {
+        $errorLog->update([
+            'resolved_at' => $errorLog->resolved_at ? null : now(),
+        ]);
+
+        SuperAdminAuditLog::record(
+            action: $errorLog->resolved_at ? 'error_log.resolved' : 'error_log.reopened',
+            targetType: 'SystemErrorLog',
+            targetId: $errorLog->id,
+            targetLabel: class_basename($errorLog->exception_class).' @ '.($errorLog->app_frame ?: $errorLog->file.':'.$errorLog->line),
+        );
+
+        return back()->with('success', $errorLog->resolved_at ? 'Error ditandai selesai.' : 'Error dibuka kembali.');
     }
 }

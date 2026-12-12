@@ -452,6 +452,7 @@ Route::middleware(['auth', 'superadmin', 'schema:platform'])->prefix('superadmin
     Route::delete('/system/announcements/{announcement}', [SystemController::class, 'destroyAnnouncement'])->whereNumber('announcement')->name('system.announcements.destroy');
     Route::post('/system/failed-jobs/{uuid}/retry', [SystemController::class, 'retryFailedJob'])->name('system.failed-jobs.retry');
     Route::delete('/system/failed-jobs/{uuid}', [SystemController::class, 'deleteFailedJob'])->name('system.failed-jobs.delete');
+    Route::post('/system/error-logs/{errorLog}/resolve', [SystemController::class, 'resolveErrorLog'])->whereNumber('errorLog')->name('system.error-logs.resolve');
 });
 
 // Customer Receipt (Signed URLs)

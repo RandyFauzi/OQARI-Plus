@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('platform_announcements')) {
+            return;
+        }
+
         Schema::create('platform_announcements', function (Blueprint $table): void {
             $table->id();
             $table->string('title');
