@@ -26,7 +26,10 @@ class LocationInventoryController extends Controller
         $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
         $outlet = $inventory->location($shop->id, InventoryLocation::Outlet);
         $kitchen = $inventory->location($shop->id, InventoryLocation::Kitchen);
-        $showCentralBalances = ! $shop->branches_enabled || $request->user()->role === 'owner';
+        $showCentralBalances = ! $shop->branches_enabled
+            || $request->user()->role === 'owner'
+            || $request->user()->can('dispatch-stock')
+            || $request->user()->can('manage-purchases');
         $kitchenBalances = $showCentralBalances ? $kitchen->balances()->pluck('quantity', 'raw_material_id') : collect();
         $locations = collect([InventoryLocation::Warehouse => $warehouse, InventoryLocation::Kitchen => $kitchen, InventoryLocation::Outlet => $outlet]);
         $materials = RawMaterial::where('shop_id', $shop->id)->orderBy('name')->get();

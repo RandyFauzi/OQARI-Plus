@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\MediaService;
 use App\Traits\BelongsToBranch;
 use App\Traits\BelongsToShop;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class Attendance extends Model
 {
@@ -46,7 +46,7 @@ class Attendance extends Model
             return $this->check_in_photo_path;
         }
 
-        return Storage::disk('public')->url($this->check_in_photo_path);
+        return app(MediaService::class)->url($this->check_in_photo_path);
     }
 
     public function getCheckOutPhotoUrlAttribute(): ?string
@@ -58,7 +58,7 @@ class Attendance extends Model
             return $this->check_out_photo_path;
         }
 
-        return Storage::disk('public')->url($this->check_out_photo_path);
+        return app(MediaService::class)->url($this->check_out_photo_path);
     }
 
     public function user(): BelongsTo

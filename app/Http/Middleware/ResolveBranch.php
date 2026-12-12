@@ -21,6 +21,7 @@ class ResolveBranch
         $context->clear();
         $shop = $user?->shop;
         if ($user?->role === 'outlet') {
+            abort_unless($shop, 403);
             $branch = $shop->branches()->where('is_active', true)->findOrFail($user->outlet_branch_id);
             abort_if($slug !== null && $slug !== $branch->slug, 404);
             $context->select($branch, 'outlet', $user->id);
@@ -39,7 +40,7 @@ class ResolveBranch
 
         if ($slug === null && $user->role === 'owner' && $request->routeIs(
             'admin.purchases.*', 'admin.production.*', 'admin.menu.*', 'admin.addons.*', 'admin.hpp.*',
-            'admin.users.*', 'admin.settings.*', 'admin.vouchers.*', 'admin.receipt-settings.*', 'admin.operating-hours.*',
+            'admin.users.*', 'admin.settings.*', 'admin.vouchers.*', 'admin.receipt-settings.*', 'admin.operating-hours.*', 'admin.attendance.*',
         )) {
             return $next($request);
         }

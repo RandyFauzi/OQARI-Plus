@@ -81,7 +81,7 @@ class ManagePurchasing
     }
 
     /**
-     * @param  array{request_id: string, delivery_reference: string, notes?: ?string, items: array<array{purchase_order_item_id: int, accepted_quantity: numeric, rejected_quantity: numeric, rejection_reason?: ?string}>}  $data
+     * @param  array{request_id: string, delivery_reference?: ?string, notes?: ?string, items: array<array{purchase_order_item_id: int, accepted_quantity: numeric, rejected_quantity: numeric, rejection_reason?: ?string}>}  $data
      */
     public function receive(User $actor, int $orderId, array $data): GoodsReceipt
     {
@@ -94,8 +94,9 @@ class ManagePurchasing
                 'rejection_reason' => $item['rejection_reason'] ?? null,
             ])->filter(fn (array $item) => $item['accepted_quantity'] > 0 || $item['rejected_quantity'] > 0)
                 ->sortBy('purchase_order_item_id')->keyBy('purchase_order_item_id');
-            $reference = mb_strtoupper($data['delivery_reference']);
-            $hash = hash('sha256', json_encode([$reference, $data['notes'] ?? null, $lines->values()], JSON_THROW_ON_ERROR));
+            $rawReference = trim((string) ($data['delivery_reference'] ?? ''));
+            $normalizedInputRef = $rawReference !== '' ? mb_strtoupper($rawReference) : '';
+            $hash = hash('sha256', json_encode([$normalizedInputRef, $data['notes'] ?? null, $lines->values()], JSON_THROW_ON_ERROR));
 
             $existing = $order->receipts()->where('request_id', $data['request_id'])->first();
             if ($existing) {
@@ -103,6 +104,10 @@ class ManagePurchasing
 
                 return $existing;
             }
+
+            $reference = $normalizedInputRef !== ''
+                ? $normalizedInputRef
+                : $this->generateDeliveryReference($order);
             if ($order->receipts()->where('delivery_reference', $reference)->exists()) {
                 throw ValidationException::withMessages(['delivery_reference' => 'Surat jalan ini sudah dicatat untuk PO tersebut.']);
             }
@@ -171,6 +176,19 @@ class ManagePurchasing
         if (! hash_equals($storedHash, $hash)) {
             throw ValidationException::withMessages(['request_id' => 'Permintaan ini sudah dipakai untuk data berbeda.']);
         }
+    }
+
+    private function generateDeliveryReference(PurchaseOrder $order): string
+    {
+        $prefix = 'SJ-'.now()->format('Ymd').'-PO'.$order->id.'-';
+        $sequence = $order->receipts()->count() + 1;
+
+        do {
+            $candidate = $prefix.str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
+            $sequence++;
+        } while ($order->receipts()->where('delivery_reference', $candidate)->exists());
+
+        return $candidate;
     }
 
     private function log(User $actor, string $action, string $entityType, int $id, string $description): void

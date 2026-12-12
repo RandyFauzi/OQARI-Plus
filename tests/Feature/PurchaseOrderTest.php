@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Branch\ManageBranches;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryLocation;
 use App\Models\PurchaseOrder;
@@ -173,6 +174,65 @@ class PurchaseOrderTest extends TestCase
         $this->assertDatabaseCount('goods_receipts', 2);
         $latestReceipt = $po->receipts()->latest('id')->first();
         $this->assertStringEndsWith('-PO'.$po->id.'-002', $latestReceipt->delivery_reference);
+    }
+
+    public function test_warehouse_admin_can_create_and_receive_purchase_orders_in_multi_branch_shop(): void
+    {
+        [$owner, $patty] = $this->buyer();
+        $shop = $owner->shop;
+        $branches = app(ManageBranches::class);
+        $primaryBranch = $branches->enable($shop, 'Outlet Utama');
+
+        $warehouseAdmin = User::factory()->create([
+            'shop_id' => $shop->id,
+            'role' => 'admin',
+            'email' => 'gudang@example.com',
+        ]);
+        $primaryBranch->memberships()->create(['user_id' => $warehouseAdmin->id, 'role' => 'admin']);
+
+        $supplier = Supplier::factory()->create(['shop_id' => $shop->id, 'name' => 'Supplier Gudang']);
+
+        // Warehouse admin can open purchasing & create PO
+        $this->actingAs($warehouseAdmin)
+            ->get(route('admin.purchases.index'))
+            ->assertOk();
+
+        $this->actingAs($warehouseAdmin)
+            ->postJson(route('admin.purchases.store'), [
+                'supplier_id' => $supplier->id,
+                'request_id' => (string) Str::uuid(),
+                'items' => [['raw_material_id' => $patty->id, 'quantity' => 10, 'unit_cost' => 5600]],
+            ])
+            ->assertRedirect();
+
+        $po = $supplier->purchaseOrders()->sole();
+        $this->assertSame($warehouseAdmin->id, $po->created_by);
+
+        // Separation of duties: warehouse admin cannot self-approve by default, owner approves
+        $this->actingAs($warehouseAdmin)
+            ->postJson(route('admin.purchases.approve', $po->id))
+            ->assertForbidden();
+
+        $this->actingAs($owner)
+            ->postJson(route('admin.purchases.approve', $po->id))
+            ->assertRedirect();
+
+        // Warehouse admin can receive goods at central warehouse
+        $item = $po->items()->sole();
+        $this->actingAs($warehouseAdmin)
+            ->postJson(route('admin.purchases.receive', $po->id), [
+                'request_id' => (string) Str::uuid(),
+                'items' => [$this->line($item->id, 10)],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(PurchaseOrder::Received, $po->fresh()->status);
+
+        // Warehouse admin can view central warehouse balances
+        $this->actingAs($warehouseAdmin)
+            ->get(route('admin.inventory.locations.index'))
+            ->assertOk()
+            ->assertSee('Gudang Pusat');
     }
 
     public function test_purchase_page_can_dynamically_add_and_delete_raw_material_types(): void
