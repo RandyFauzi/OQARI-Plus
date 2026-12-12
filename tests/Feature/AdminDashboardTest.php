@@ -64,7 +64,7 @@ class AdminDashboardTest extends TestCase
             dump(session('errors')->getBag('default')->getMessages());
         }
 
-        $response->assertRedirect('/admin/dashboard');
+        $response->assertRedirect('/admin/onboarding');
         $this->assertAuthenticated();
     }
 

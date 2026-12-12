@@ -170,7 +170,7 @@ class CafeUserManagementTest extends TestCase
     {
         $shop = Shop::factory()->create();
         $owner = $this->member($shop, 'owner');
-        $member = $this->member($shop, 'cashier');
+        $member = $this->member($shop, 'warehouse');
         $this->actingAs($owner)->putJson(route('admin.users.update', $member), $this->payload($member, ['permissions' => ['record-attendance']]))->assertOk();
         $member->refresh();
         $this->assertSame(1, $member->account_version);

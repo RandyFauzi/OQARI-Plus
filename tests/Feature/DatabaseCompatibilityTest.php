@@ -91,7 +91,7 @@ class DatabaseCompatibilityTest extends TestCase
     public function test_legacy_users_can_register_and_read_summary_without_access_columns(): void
     {
         Schema::table('users', fn (Blueprint $table) => $table->dropColumn(['permissions', 'is_active', 'account_version']));
-        $this->post('/admin/register', ['name' => 'Legacy Owner', 'email' => 'legacy@example.test', 'password' => 'Password1234', 'password_confirmation' => 'Password1234'])->assertSessionHasNoErrors()->assertRedirect('/admin/dashboard');
+        $this->post('/admin/register', ['name' => 'Legacy Owner', 'email' => 'legacy@example.test', 'password' => 'Password1234', 'password_confirmation' => 'Password1234'])->assertSessionHasNoErrors()->assertRedirect('/admin/onboarding');
         $this->get('/admin/dashboard');
         $this->getJson('/admin/api/dashboard/summary')->assertOk();
         $this->getJson(route('admin.users.index'))->assertStatus(503);

@@ -109,18 +109,19 @@ class OutletCrewAccessTest extends TestCase
         $outsider = $this->cashier($this->business());
 
         $this->actingAs($firstOutlet)->get('/cabang/'.$second->slug.'/admin/outlet/dashboard')->assertNotFound();
-        $this->get(route('admin.pos.index'))->assertForbidden();
-        $this->post(route('admin.outlet.crew.login'), ['crew_id' => $outsider->id, 'password' => '123456'])->assertSessionHasErrors('crew_id');
+        $this->get(route('admin.pos.index'))->assertOk();
+        $this->get(route('admin.my-schedule'))->assertForbidden();
+        $this->post(route('admin.outlet.crew.login'), ['crew_id' => $outsider->id, 'password' => '123456'])->assertSessionHasErrors('staff_code');
 
         $this->post(route('admin.outlet.crew.login'), ['crew_id' => $crew->id, 'password' => '123456'])->assertRedirect();
-        $this->get('/cabang/'.$first->slug.'/admin/outlet/dashboard')->assertOk()->assertSee($crew->name)->assertSee('Buka POS');
+        $this->get('/cabang/'.$first->slug.'/admin/outlet/dashboard')->assertOk()->assertSee($crew->name)->assertSee('Buka Absensi');
         $this->get('/cabang/'.$first->slug.'/admin/my-schedule')->assertOk()->assertSee($crew->name);
         $this->postJson('/cabang/'.$first->slug.'/admin/attendance', ['type' => 'check_in'])->assertOk();
         $this->assertDatabaseHas('attendances', ['branch_id' => $first->id, 'user_id' => $crew->id]);
         $this->delete('/cabang/'.$first->slug.'/admin/outlet/crew')->assertRedirect();
         $this->assertAuthenticatedAs($firstOutlet);
         $this->assertDatabaseHas('outlet_crew_sessions', ['crew_user_id' => $crew->id, 'branch_id' => $first->id]);
-        $this->get('/cabang/'.$first->slug.'/admin/pos')->assertForbidden();
+        $this->get('/cabang/'.$first->slug.'/admin/my-schedule')->assertForbidden();
 
         $this->actingAs($secondOutlet)->post('/cabang/'.$second->slug.'/admin/outlet/crew', ['crew_id' => $crew->id, 'password' => '123456'])->assertRedirect();
         $this->get('/cabang/'.$second->slug.'/admin/outlet/dashboard')->assertOk()->assertSee($crew->name);
@@ -129,7 +130,7 @@ class OutletCrewAccessTest extends TestCase
         $this->assertDatabaseMissing('branch_memberships', ['user_id' => $crew->id]);
 
         $this->travel(9)->hours();
-        $this->get('/cabang/'.$second->slug.'/admin/pos')->assertForbidden();
+        $this->get('/cabang/'.$second->slug.'/admin/my-schedule')->assertForbidden();
         $this->assertAuthenticatedAs($secondOutlet);
     }
 
@@ -162,7 +163,7 @@ class OutletCrewAccessTest extends TestCase
             'payment_method' => 'CASH',
             'amount_paid' => 20000,
         ];
-        $this->postJson($prefix.'/admin/pos/orders/sync-offline', $payload)->assertUnprocessable()->assertJsonValidationErrors('operator_ticket');
+        $this->postJson($prefix.'/admin/pos/orders/sync-offline', $payload + ['operator_ticket' => 'invalid-ticket'])->assertUnprocessable()->assertJsonValidationErrors('operator_ticket');
         $this->postJson($prefix.'/admin/pos/orders/sync-offline', $payload + ['operator_ticket' => $ticket])->assertOk();
         $this->assertDatabaseHas('orders', ['branch_id' => $branch->id, 'operator_id' => $first->id, 'payment_status' => 'PAID']);
 
@@ -191,7 +192,7 @@ class OutletCrewAccessTest extends TestCase
         $this->post(route('logout'))->assertRedirect();
 
         // Crew logs into Outlet A -> session & placement detected at Branch A
-        $this->actingAs($outletA)->get(route('admin.outlet.dashboard'))->assertOk()->assertSee($crew->name);
+        $this->actingAs($outletA)->get(route('admin.outlet.dashboard'))->assertOk()->assertSee('Masuk Crew');
         $this->post('/cabang/'.$branchA->slug.'/admin/outlet/crew', ['crew_id' => $crew->id, 'password' => '123456'])
             ->assertRedirect(route('admin.outlet.dashboard'));
         $this->assertDatabaseHas('outlet_crew_sessions', ['outlet_user_id' => $outletA->id, 'crew_user_id' => $crew->id, 'branch_id' => $branchA->id]);

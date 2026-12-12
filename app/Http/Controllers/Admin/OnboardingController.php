@@ -48,9 +48,8 @@ class OnboardingController extends Controller
             'step' => ['required', 'in:business_profile,sales_mode,menu,payment,receipt'],
             'data' => ['sometimes', 'array'],
             'data.address' => ['nullable', 'string', 'max:1000'],
-            'data.sales_modes' => ['sometimes', 'array', 'min:1'],
-            'data.sales_modes.*' => ['in:DINE_IN,TAKEAWAY,DELIVERY'],
             'data.slogan' => ['nullable', 'string', 'max:255'],
+            'data.enable_qris' => ['sometimes', 'boolean'],
         ]);
         $step = $validated['step'];
         $data = $validated['data'] ?? [];
@@ -58,15 +57,17 @@ class OnboardingController extends Controller
         // Logic per step
         switch ($step) {
             case 'business_profile':
-                $request->validate([
-                    'data.name' => 'required|string|max:255',
-                    'data.business_type' => 'required|string|max:255',
-                ]);
-                $shop->name = $data['name'];
-                $shop->business_type = $data['business_type'];
+                $profileData = $request->validate([
+                    'data.name' => ['required', 'string', 'max:255'],
+                    'data.business_type' => ['required', 'string', 'max:255'],
+                    'data.address' => ['nullable', 'string', 'max:1000'],
+                ])['data'];
 
-                if (isset($data['address'])) {
-                    $shop->address = $data['address'];
+                $shop->name = $profileData['name'];
+                $shop->business_type = $profileData['business_type'];
+
+                if (array_key_exists('address', $profileData)) {
+                    $shop->address = $profileData['address'];
                 }
 
                 $shop->onboarding_status = 'in_progress';
@@ -74,8 +75,12 @@ class OnboardingController extends Controller
                 break;
 
             case 'sales_mode':
-                $modes = $data['sales_modes'] ?? [];
-                $shop->sales_modes = $modes;
+                $salesData = $request->validate([
+                    'data.sales_modes' => ['required', 'array', 'min:1'],
+                    'data.sales_modes.*' => ['in:DINE_IN,TAKEAWAY,DELIVERY'],
+                ])['data'];
+
+                $shop->sales_modes = array_values(array_unique($salesData['sales_modes']));
                 $shop->onboarding_step = 'menu';
                 break;
 
@@ -84,6 +89,18 @@ class OnboardingController extends Controller
                 break;
 
             case 'payment':
+                PaymentMethod::firstOrCreate(
+                    ['shop_id' => $shop->id, 'code' => 'CASH'],
+                    ['name' => 'Tunai (Cash)', 'type' => 'cash', 'is_active' => true],
+                );
+
+                if (! empty($data['enable_qris'])) {
+                    PaymentMethod::updateOrCreate(
+                        ['shop_id' => $shop->id, 'code' => 'QRIS'],
+                        ['name' => 'QRIS / E-Wallet', 'type' => 'qris', 'is_active' => true],
+                    );
+                }
+
                 $shop->onboarding_step = 'receipt';
                 break;
 

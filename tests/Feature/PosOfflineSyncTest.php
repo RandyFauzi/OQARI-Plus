@@ -143,10 +143,10 @@ class PosOfflineSyncTest extends TestCase
 
         $otherShop = Shop::factory()->create(['onboarding_status' => 'completed']);
         $otherCashier = User::factory()->create(['shop_id' => $otherShop->id, 'role' => 'cashier']);
+        $this->actingAs($otherCashier);
         $this->openRegister($otherCashier);
 
-        $this->actingAs($otherCashier)
-            ->postJson(route('admin.pos.orders.sync-offline'), $payload)
+        $this->postJson(route('admin.pos.orders.sync-offline'), $payload)
             ->assertUnprocessable();
 
         $this->assertDatabaseCount('orders', 0);

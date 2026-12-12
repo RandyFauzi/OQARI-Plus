@@ -55,7 +55,7 @@ class ManageCafeUser
             }
             $staffCode = array_key_exists('staff_code', $data) ? $data['staff_code'] : $target->staff_code;
             $staffCode = $staffCode !== null && trim((string) $staffCode) !== '' ? strtoupper(trim((string) $staffCode)) : null;
-            if ($isStaffIdRole && $staffCode === null) {
+            if ($isStaffIdRole && $staffCode === null && (! $targetId || $role !== $target->role || array_key_exists('staff_code', $data))) {
                 $staffCode = User::generateNextStaffCode((int) $actor->shop_id);
             }
 

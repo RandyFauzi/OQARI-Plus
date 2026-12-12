@@ -104,8 +104,8 @@ class PosCustomerDisplayTest extends TestCase
     public function test_kiosk_rejects_invalid_actions_and_products_from_other_shops(): void
     {
         Event::fake([PosCustomerAction::class]);
-        $this->actingAs($this->cashier());
         $otherProduct = Product::factory()->create(['is_sold_out' => false]);
+        $this->actingAs($this->cashier());
         $this->postJson(route('admin.pos.customer-kiosk.action'), ['action_id' => 'invalid', 'action' => 'add_item'])
             ->assertUnprocessable()->assertJsonValidationErrors(['action_id', 'item']);
         $this->postJson(route('admin.pos.customer-kiosk.action'), [

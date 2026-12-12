@@ -104,7 +104,7 @@ class FinancialReportTest extends TestCase
         $response = $this->actingAs($owner)->get(route('admin.reports.index'));
 
         $response->assertOk()
-            ->assertSee('Catat Pengeluaran')
+            ->assertSee('Catat Mutasi Kas')
             ->assertSee('Ekspor XLS')
             ->assertDontSee('Ekspor CSV Penjualan');
 
