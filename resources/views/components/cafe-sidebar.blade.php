@@ -66,8 +66,12 @@ if ($member?->role === 'superadmin') {
     $groups = ['Administrasi Platform' => [
         [null, 'Dashboard', 'fa-chart-pie', 'superadmin.dashboard', null],
         [null, 'Manajemen Toko', 'fa-store', 'superadmin.shops.index', null],
+        [null, 'Onboarding & Retensi', 'fa-seedling', 'superadmin.retention.index', null],
         [null, 'Domain Kustom', 'fa-globe', 'superadmin.custom-domains.index', null],
+        [null, 'Integrasi WA & MCP', 'fa-plug', 'superadmin.integrations.index', null],
         [null, 'Manajemen Pengguna', 'fa-users', 'superadmin.users.index', null],
+        [null, 'Audit Log Platform', 'fa-clock-rotate-left', 'superadmin.audit-logs.index', null],
+        [null, 'Pengumuman & Sistem', 'fa-bullhorn', 'superadmin.system.index', null],
     ]];
 }
 @endphp

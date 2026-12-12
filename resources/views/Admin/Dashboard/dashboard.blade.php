@@ -137,6 +137,12 @@
             </div>
         </header>
 
+        @if(auth()->user()?->role === 'owner')
+            <div class="px-4 pt-3 md:px-7">
+                <x-platform-announcement-banner />
+            </div>
+        @endif
+
         @include($pageView)
 
         <!-- MODAL: ADD CATEGORY -->

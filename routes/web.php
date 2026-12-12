@@ -39,6 +39,10 @@ use App\Http\Controllers\Admin\WhatsappIntegrationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\SuperAdmin\AuditLogController;
+use App\Http\Controllers\SuperAdmin\IntegrationMonitorController;
+use App\Http\Controllers\SuperAdmin\RetentionController;
+use App\Http\Controllers\SuperAdmin\SystemController;
 use App\Http\Controllers\SuperAdmin\UserController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Middleware\ResolveBranch;
@@ -438,6 +442,16 @@ Route::middleware(['auth', 'superadmin', 'schema:platform'])->prefix('superadmin
     Route::post('/custom-domains/{domain}/approve', [App\Http\Controllers\SuperAdmin\CustomDomainController::class, 'approve'])->whereNumber('domain')->name('custom-domains.approve');
     Route::post('/custom-domains/{domain}/reject', [App\Http\Controllers\SuperAdmin\CustomDomainController::class, 'reject'])->whereNumber('domain')->name('custom-domains.reject');
     Route::resource('users', UserController::class);
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/retention', [RetentionController::class, 'index'])->name('retention.index');
+    Route::get('/integrations', [IntegrationMonitorController::class, 'index'])->name('integrations.index');
+    Route::post('/integrations/mcp/{connection}/revoke', [IntegrationMonitorController::class, 'revokeMcp'])->name('integrations.mcp.revoke');
+    Route::get('/system', [SystemController::class, 'index'])->name('system.index');
+    Route::post('/system/announcements', [SystemController::class, 'storeAnnouncement'])->name('system.announcements.store');
+    Route::post('/system/announcements/{announcement}/toggle', [SystemController::class, 'toggleAnnouncement'])->whereNumber('announcement')->name('system.announcements.toggle');
+    Route::delete('/system/announcements/{announcement}', [SystemController::class, 'destroyAnnouncement'])->whereNumber('announcement')->name('system.announcements.destroy');
+    Route::post('/system/failed-jobs/{uuid}/retry', [SystemController::class, 'retryFailedJob'])->name('system.failed-jobs.retry');
+    Route::delete('/system/failed-jobs/{uuid}', [SystemController::class, 'deleteFailedJob'])->name('system.failed-jobs.delete');
 });
 
 // Customer Receipt (Signed URLs)
