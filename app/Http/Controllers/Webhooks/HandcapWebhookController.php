@@ -84,18 +84,14 @@ class HandcapWebhookController extends Controller
         }
 
         $shopId = $this->resolveShopId($tenantId);
-        if ($shopId !== null) {
-            WhatsappConnection::updateOrCreate(
-                ['shop_id' => $shopId, 'session_id' => $sessionId],
-                ['tenant_id' => $tenantId] + $updates,
-            );
-
+        if ($shopId === null) {
             return;
         }
 
-        WhatsappConnection::where('tenant_id', $tenantId)
-            ->where('session_id', $sessionId)
-            ->update($updates);
+        WhatsappConnection::updateOrCreate(
+            ['shop_id' => $shopId, 'session_id' => $sessionId],
+            ['tenant_id' => $tenantId] + $updates,
+        );
     }
 
     /**
@@ -117,7 +113,8 @@ class HandcapWebhookController extends Controller
             ]);
         }
 
-        if (! Schema::hasTable('whatsapp_message_logs') || $jobId === '') {
+        $shopId = $tenantId !== '' ? $this->resolveShopId($tenantId) : null;
+        if (! Schema::hasTable('whatsapp_message_logs') || $jobId === '' || $shopId === null) {
             return;
         }
 
@@ -130,8 +127,9 @@ class HandcapWebhookController extends Controller
             $updates['sent_at'] = now();
         }
 
-        WhatsappMessageLog::where('job_id', $jobId)
-            ->when($tenantId !== '', fn ($q) => $q->where('tenant_id', $tenantId))
+        WhatsappMessageLog::where('shop_id', $shopId)
+            ->where('job_id', $jobId)
+            ->where('tenant_id', $tenantId)
             ->update($updates);
     }
 
