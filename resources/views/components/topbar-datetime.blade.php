@@ -13,7 +13,7 @@
     $initialDate = $currentDate->translatedFormat('d M Y');
 @endphp
 
-<div class="flex items-center gap-2 select-none" x-data="{
+<div class="flex shrink-0 items-center gap-2 select-none" x-data="{
     timezone: '{{ $resolvedTimezone }}',
     time: '{{ $initialTime }}',
     date: '{{ $initialDate }}',
@@ -46,16 +46,16 @@
 
     @if($showClock)
         <!-- Unified Clock Pill -->
-        <div class="hidden sm:flex items-center gap-1.5 bg-[#f1f0ec] border border-[#e6e5e0] h-[34px] px-[10px] rounded-[9px] text-[11px] font-medium text-[#53565a] transition-colors"
+        <div class="hidden sm:flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-[#f1f0ec] border border-[#e6e5e0] h-[34px] px-[10px] rounded-[9px] text-[11px] font-medium text-[#53565a] transition-colors"
              title="Waktu Operasional ({{ $resolvedTimezone }})">
-            <img src="{{ asset('images/sparta/clock.svg') }}" alt="" class="w-3.5 h-3.5 opacity-75">
+            <img src="{{ asset('images/sparta/clock.svg') }}" alt="" class="w-3.5 h-3.5 shrink-0 opacity-75">
             <span x-text="time">{{ $initialTime }}</span>
         </div>
     @endif
 
     @if($showDate)
         <!-- Unified Date Pill -->
-        <div class="bg-[#f1f0ec] border border-[#e6e5e0] h-[34px] px-[10px] rounded-[9px] flex items-center text-[11px] font-medium text-[#53565a] tracking-tight transition-colors">
+        <div class="shrink-0 whitespace-nowrap bg-[#f1f0ec] border border-[#e6e5e0] h-[34px] px-[10px] rounded-[9px] flex items-center text-[11px] font-medium text-[#53565a] tracking-tight transition-colors">
             <span x-text="date">{{ $initialDate }}</span>
         </div>
     @endif

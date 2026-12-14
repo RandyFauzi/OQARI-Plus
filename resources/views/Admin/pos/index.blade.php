@@ -123,21 +123,21 @@
         </button>
         <span class="text-[13px] font-semibold text-[#1e211f] truncate">Kasir</span>
         @if($activeSession)
-        <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#eaf7ef] text-[#289e5c] text-[10.5px] font-semibold">
+        <span class="hidden lg:inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#eaf7ef] text-[#289e5c] text-[10.5px] font-semibold">
             <span class="w-1.5 h-1.5 rounded-full bg-[#289e5c]"></span> Shift Aktif
         </span>
         @endif
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-[8px]">
+    <div class="flex min-w-0 items-center gap-1.5 sm:gap-2">
         {{-- Top Search Box --}}
-        <div class="hidden md:flex items-center justify-between bg-[#f8f9fa] border border-[#e6e5e0] h-[34px] w-[220px] px-[10px] rounded-[9px]">
+        <div class="hidden md:flex items-center justify-between bg-[#f8f9fa] border border-[#e6e5e0] h-[34px] w-36 lg:w-48 xl:w-[220px] min-w-0 px-2.5 rounded-[9px]">
             <div class="flex items-center gap-[7px] flex-1 min-w-0">
                 <img src="{{ asset('images/sparta/search-icon.svg') }}" alt="" class="w-[14px] h-[14px] shrink-0">
                 <input type="text" x-model="search" placeholder="Cari menu atau pesanan…"
-                    class="bg-transparent border-none outline-none text-[11.5px] text-[#1e211f] placeholder-[#8b8e93] w-full p-0 focus:ring-0">
+                    class="bg-transparent border-none outline-none text-[11.5px] text-[#1e211f] placeholder-[#8b8e93] w-full min-w-0 p-0 focus:ring-0">
             </div>
-            <span class="bg-white border border-[#e6e5e0] rounded-[4px] px-[5px] py-[1px] text-[10px] font-medium text-[#8b8e93] shrink-0">⌘K</span>
+            <span class="hidden xl:inline-block bg-white border border-[#e6e5e0] rounded-[4px] px-[5px] py-[1px] text-[10px] font-medium text-[#8b8e93] shrink-0">⌘K</span>
         </div>
 
         {{-- Topbar Datetime (Standardized Sparta Component) --}}
@@ -514,7 +514,7 @@
 
     {{-- RIGHT SIDEBAR: CURRENT ORDER / Pesanan Baru (Figma 45:12496) --}}
     <aside :class="showMobileCart ? 'translate-x-0' : (isCartMinimized ? 'translate-x-full lg:hidden' : 'translate-x-full lg:translate-x-0')"
-        class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:sticky lg:top-[68px] lg:right-auto lg:bottom-auto lg:z-10 lg:w-[290px] xl:w-[330px] 2xl:w-[374px] shrink-0 transition-transform duration-300 ease-in-out bg-white border border-[#e6e5e0] lg:rounded-[16px] flex flex-col overflow-hidden shadow-2xl lg:shadow-none h-[100dvh] max-h-[100dvh] lg:h-[calc(100dvh-84px)] lg:max-h-[calc(100dvh-84px)]">
+        class="fixed inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:sticky lg:top-[68px] lg:right-auto lg:bottom-auto lg:z-10 lg:w-[290px] xl:w-[330px] 2xl:w-[374px] shrink-0 transition-transform duration-300 ease-in-out bg-white border border-[#e6e5e0] lg:rounded-[16px] flex flex-col overflow-y-auto overscroll-contain shadow-2xl lg:shadow-none h-[100dvh] max-h-[100dvh] lg:h-[calc(100dvh-84px)] lg:max-h-[calc(100dvh-84px)]">
 
         {{-- Mobile Close Bar --}}
         <div class="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-[#e6e5e0] shrink-0">
@@ -526,7 +526,7 @@
         </div>
 
         {{-- Order Header + Mode Tabs + Customer/Table Inputs (Ultra-Compact for Tablet & Medium Displays) --}}
-        <div class="p-2.5 sm:p-3 border-b border-[#e6e5e0] flex flex-col gap-2 shrink-0 bg-white">
+        <div class="p-2.5 border-b border-[#e6e5e0] flex flex-col gap-1.5 shrink-0 bg-white">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <button type="button" @click="isCartMinimized = true"
@@ -558,13 +558,13 @@
             {{-- Customer Name & Table Number (Side by Side matching layout) --}}
             <div class="grid gap-2 pt-0.5" :class="fulfillmentType === 'DINE_IN' ? 'grid-cols-2' : 'grid-cols-1'">
                 <div>
-                    <label for="pos-customer-name" class="block text-[10.5px] font-semibold text-[#53565a] mb-1">Nama pelanggan</label>
+                    <label for="pos-customer-name" class="block text-[10.5px] font-semibold text-[#53565a] mb-0.5">Nama pelanggan</label>
                     <div class="relative">
                         <input id="pos-customer-name" 
                                type="text" 
                                x-model="customerName" 
                                placeholder="Pelanggan umum"
-                               class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#111827] placeholder-[#8b8e93] outline-none transition">
+                               class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1 text-[11.5px] font-semibold text-[#111827] placeholder-[#8b8e93] outline-none transition">
                         <button type="button" x-show="customerName" x-cloak @click="customerName = ''"
                                 class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-gray-600 p-0.5 cursor-pointer">
                             <i class="fas fa-times-circle"></i>
@@ -573,7 +573,7 @@
                 </div>
 
                 <div x-show="fulfillmentType === 'DINE_IN'" x-cloak>
-                    <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center justify-between mb-0.5">
                         <label for="pos-table-select" class="block text-[10.5px] font-semibold text-[#53565a]">Nomor meja</label>
                         @can('manage-branch-tables')
                             <button type="button" @click="tableSetupModal.show = true" class="text-[10px] font-bold text-[#df5826] hover:underline cursor-pointer" title="Tambah Meja Baru">+ Meja</button>
@@ -582,7 +582,7 @@
                     <div class="relative">
                         <select id="pos-table-select" 
                                 x-model="selectedTable"
-                                class="w-full appearance-none bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] pl-2.5 pr-6 py-1.5 text-[11.5px] font-semibold text-[#111827] outline-none transition truncate cursor-pointer">
+                                class="w-full appearance-none bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] pl-2.5 pr-6 py-1 text-[11.5px] font-semibold text-[#111827] outline-none transition truncate cursor-pointer">
                             <option value="">Pilih Meja</option>
                             @foreach($tables as $table)
                                 <option value="{{ $table->name }}">{{ $table->name }}</option>
@@ -593,25 +593,26 @@
                 </div>
             </div>
 
-            <div role="group" aria-label="Kanal pesanan" class="flex flex-wrap gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
+            <div role="group" aria-label="Kanal pesanan" class="grid grid-cols-3 gap-1 rounded-[10px] bg-[#f3f4f6] p-1">
                 @foreach(['DINE_IN' => 'Dine In', 'TAKEAWAY' => 'Takeaway', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab', 'DELIVERY' => 'Delivery'] as $channel => $label)
                     <button type="button" x-show="isChannelEnabled(@js($channel))" x-cloak @click="setOrderChannel(@js($channel))" :aria-pressed="orderChannel === @js($channel)" :disabled="paymentPending"
                         :class="orderChannel === @js($channel) ? 'bg-white text-[#df5826] font-bold shadow-xs' : 'text-[#53565a] font-medium hover:text-[#111827]'"
-                        class="min-h-8 grow rounded-lg px-1.5 py-1.5 text-center text-[10.5px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#df5826]">
+                        class="min-h-[28px] rounded-lg px-1.5 py-1 text-center text-[10.5px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#df5826]">
                         {{ $label }}
                     </button>
                 @endforeach
             </div>
 
             <div x-show="isMerchantOrder" x-cloak>
-                <label for="pos-merchant-code" class="mb-1 block text-[10.5px] font-semibold text-[#53565a]" x-text="'Kode pesanan ' + channelMeta().label + ' (opsional)'"></label>
+                <label for="pos-merchant-code" class="mb-0.5 block text-[10.5px] font-semibold text-[#53565a]" x-text="'Kode pesanan ' + channelMeta().label + ' (opsional)'"></label>
                 <input id="pos-merchant-code" type="text" x-model="merchantOrderCode" maxlength="64" autocomplete="off" :disabled="paymentPending"
-                       class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1.5 text-[11px] font-medium text-[#111827] placeholder-[#8b8e93] outline-none transition">
+                       placeholder="Contoh: GK-123"
+                       class="w-full bg-[#f8f9fa] border border-[#d8dce2] focus:border-[#df5826] focus:bg-white rounded-[8px] px-2.5 py-1 text-[11px] font-medium text-[#111827] placeholder-[#8b8e93] outline-none transition">
             </div>
         </div>
 
         {{-- Cart Items List (Single unified list matching Figma) --}}
-        <div class="p-2.5 sm:p-3 flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 overscroll-contain pb-3">
+        <div class="p-2.5 sm:p-3 flex-1 min-h-[150px] overflow-y-auto flex flex-col gap-2.5 overscroll-contain pb-3">
             <template x-if="cart.length === 0">
                 <div class="py-10 px-4 text-center flex flex-col items-center justify-center border border-dashed border-[#d8dce2] rounded-[10px] bg-[#f8f9fa]/60">
                     <div class="w-9 h-9 rounded-full bg-[#fff6f0] border border-[#f5d5c6] flex items-center justify-center mb-2">
@@ -741,7 +742,7 @@
         </div>
 
         {{-- Order Summary & CTA Footer (Figma Screen 1 & Screen 3) --}}
-        <div class="border-t border-[#e6e5e0] bg-[#fcfcfd] flex flex-col shrink-0 sticky bottom-0 z-10 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(14px,env(safe-area-inset-bottom))]">
+        <div class="border-t border-[#e6e5e0] bg-[#fcfcfd] flex flex-col shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[max(14px,env(safe-area-inset-bottom))]">
 
             {{-- Applied Discount Banner (Figma Screen 3: full width, rounded top corners only, flush with summary below) --}}
             <div x-show="discountAmount > 0" x-cloak
