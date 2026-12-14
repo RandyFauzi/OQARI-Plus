@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ReportingService
@@ -196,22 +197,9 @@ class ReportingService
             ->pluck('identifier')
             ->toArray();
 
-        $todayReturningCount = 0;
-        if (! empty($todayCustomers)) {
-            $placeholders = implode(',', array_fill(0, count($todayCustomers), '?'));
-            $todayLifetimeCounts = Order::query()->toBase()
-                ->where('shop_id', $shopId)
-                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
-                ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IN ($placeholders)", $todayCustomers)
-                ->select(
-                    DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"),
-                    DB::raw('COUNT(id) as total_orders')
-                )
-                ->groupBy(DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, ''))"))
-                ->pluck('total_orders', 'identifier');
-
-            $todayReturningCount = $todayLifetimeCounts->filter(fn ($cnt) => (int) $cnt > 1)->count();
-        }
+        $todayReturningCount = $this->customerLifetimeOrderCounts($shopId, $todayCustomers)
+            ->filter(fn ($cnt) => (int) $cnt > 1)
+            ->count();
         $todayVisitors = max(count($todayCustomers), $ordersToday);
 
         // Monthly Retention ("Perbandingan bulan ini")
@@ -228,25 +216,9 @@ class ReportingService
             ->pluck('identifier')
             ->toArray();
 
-        $monthlyReturningCount = 0;
-        $identifiedMonthlyNewCount = 0;
-
-        if (! empty($monthlyCustomerIds)) {
-            $placeholders = implode(',', array_fill(0, count($monthlyCustomerIds), '?'));
-            $monthlyLifetimeCounts = Order::query()->toBase()
-                ->where('shop_id', $shopId)
-                ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
-                ->whereRaw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) IN ($placeholders)", $monthlyCustomerIds)
-                ->select(
-                    DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, '')) as identifier"),
-                    DB::raw('COUNT(id) as total_orders')
-                )
-                ->groupBy(DB::raw("COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, ''))"))
-                ->pluck('total_orders', 'identifier');
-
-            $monthlyReturningCount = $monthlyLifetimeCounts->filter(fn ($cnt) => (int) $cnt > 1)->count();
-            $identifiedMonthlyNewCount = $monthlyLifetimeCounts->filter(fn ($cnt) => (int) $cnt === 1)->count();
-        }
+        $monthlyLifetimeCounts = $this->customerLifetimeOrderCounts($shopId, $monthlyCustomerIds);
+        $monthlyReturningCount = $monthlyLifetimeCounts->filter(fn ($cnt) => (int) $cnt > 1)->count();
+        $identifiedMonthlyNewCount = $monthlyLifetimeCounts->filter(fn ($cnt) => (int) $cnt === 1)->count();
 
         $anonymousMonthlyOrders = Order::query()->toBase()
             ->where('shop_id', $shopId)
@@ -379,5 +351,31 @@ class ReportingService
                 'hasData' => $maxMonthRev > 0,
             ],
         ];
+    }
+
+    /**
+     * @param  list<string>  $customerIdentifiers
+     * @return Collection<string, int>
+     */
+    private function customerLifetimeOrderCounts(int $shopId, array $customerIdentifiers): Collection
+    {
+        if ($customerIdentifiers === []) {
+            return collect();
+        }
+
+        $identifierExpression = "COALESCE(NULLIF(customer_phone, ''), NULLIF(customer_name, ''))";
+        $placeholders = implode(',', array_fill(0, count($customerIdentifiers), '?'));
+
+        $subquery = Order::query()
+            ->where('shop_id', $shopId)
+            ->whereNotIn('order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
+            ->whereRaw("{$identifierExpression} IN ({$placeholders})", $customerIdentifiers)
+            ->selectRaw("id, {$identifierExpression} as identifier");
+
+        return DB::query()
+            ->fromSub($subquery, 'customer_orders')
+            ->select('identifier', DB::raw('COUNT(id) as total_orders'))
+            ->groupBy('identifier')
+            ->pluck('total_orders', 'identifier');
     }
 }
