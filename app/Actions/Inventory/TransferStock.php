@@ -2,6 +2,7 @@
 
 namespace App\Actions\Inventory;
 
+use App\Models\ActivityLog;
 use App\Models\InventoryLocation;
 use App\Models\RawMaterial;
 use App\Models\Shop;
@@ -62,12 +63,34 @@ class TransferStock
             if ($this->inventory->quantity($material, $source) < $quantity) {
                 throw ValidationException::withMessages(['quantity' => 'Jumlah kirim melebihi stok '.$source->name.'.']);
             }
+            $isImmediateInternal = in_array($route, ['kitchen-warehouse', 'warehouse-kitchen'], true);
+
             $transfer = StockTransfer::create([
-                'shop_id' => $shopId, 'request_id' => $requestId, 'raw_material_id' => $material->id,
-                'from_location_id' => $source->id, 'to_location_id' => $destination->id,
-                'sent_quantity' => $quantity, 'sent_by' => $user->id,
+                'shop_id' => $shopId,
+                'request_id' => $requestId,
+                'raw_material_id' => $material->id,
+                'from_location_id' => $source->id,
+                'to_location_id' => $destination->id,
+                'sent_quantity' => $quantity,
+                'received_quantity' => $isImmediateInternal ? $quantity : 0,
+                'sent_by' => $user->id,
+                'received_by' => $isImmediateInternal ? $user->id : null,
+                'received_at' => $isImmediateInternal ? now() : null,
             ]);
             $this->inventory->move($material, $source, -$quantity, 'adjustment', 'StockTransfer', $transfer->id, 'Dikirim ke '.$destination->name, $user->id);
+
+            if ($isImmediateInternal) {
+                $this->inventory->move($material, $destination, $quantity, 'in', 'StockTransfer', $transfer->id, 'Diterima langsung dari '.$source->name, $user->id);
+
+                ActivityLog::create([
+                    'shop_id' => $shopId,
+                    'user_id' => $user->id,
+                    'action' => $route === 'kitchen-warehouse' ? 'kitchen.returned_to_warehouse' : 'warehouse.dispatched_to_kitchen',
+                    'entity_type' => StockTransfer::class,
+                    'entity_id' => $transfer->id,
+                    'description' => "Memindahkan {$quantity} {$material->unit_label} {$material->name} dari {$source->name} ke {$destination->name}",
+                ]);
+            }
 
             return $transfer->refresh();
         }, 3);

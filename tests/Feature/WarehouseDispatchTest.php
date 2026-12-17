@@ -299,30 +299,48 @@ class WarehouseDispatchTest extends TestCase
         $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
         $inventory->move($patty, $kitchen, 25, 'in', 'ProductionWorkOrder', 1, 'Hasil produksi', $adminGudang->id);
 
-        // Kirim via /admin/inventory/locations/transfers (kitchen-warehouse)
+        // 1. Kirim via /admin/inventory/locations/transfers (kitchen-warehouse) -> langsung masuk ke Gudang Utama + tercatat di ActivityLog
         $this->actingAs($adminGudang)->post(route('admin.inventory.locations.send'), [
             'raw_material_id' => $patty->id,
-            'quantity' => 25,
+            'quantity' => 15,
             'request_id' => (string) Str::uuid(),
             'route' => 'kitchen-warehouse',
         ])->assertRedirect();
 
-        $transfer = StockTransfer::where('shop_id', $shop->id)->sole();
-        $this->assertSame(0.0, (float) $kitchen->balances()->where('raw_material_id', $patty->id)->value('quantity'));
-        $this->assertSame(0.0, (float) ($warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity') ?? 0));
+        $immediateTransfer = StockTransfer::where('shop_id', $shop->id)->latest('id')->firstOrFail();
+        $this->assertSame(10.0, (float) $kitchen->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(15.0, (float) $warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(15.0, (float) $immediateTransfer->received_quantity);
+        $this->assertDatabaseHas('activity_logs', [
+            'shop_id' => $shop->id,
+            'user_id' => $adminGudang->id,
+            'action' => 'kitchen.returned_to_warehouse',
+            'entity_type' => StockTransfer::class,
+            'entity_id' => $immediateTransfer->id,
+        ]);
 
-        // Halaman Stok Gudang Utama menampilkan barang masuk menunggu konfirmasi
+        // 2. Simulasi transfer lama yang masih tertunda -> tampil di Stok Gudang Utama & bisa dikonfirmasi Admin Gudang
+        $pendingTransfer = StockTransfer::create([
+            'shop_id' => $shop->id,
+            'request_id' => (string) Str::uuid(),
+            'from_location_id' => $kitchen->id,
+            'to_location_id' => $warehouse->id,
+            'raw_material_id' => $patty->id,
+            'sent_quantity' => 10,
+            'received_quantity' => 0,
+            'sent_by' => $adminGudang->id,
+        ]);
+
         $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))
             ->assertOk()
             ->assertSee('Barang Masuk Menunggu Konfirmasi')
             ->assertSee('Patty Jadi');
 
-        // Admin Gudang (tanpa receive-stock) bisa konfirmasi masuk ke Gudang Utama
-        $this->actingAs($adminGudang)->post(route('admin.warehouse.transfers.receive', $transfer), [
-            'quantity' => 25,
+        $this->actingAs($adminGudang)->post(route('admin.warehouse.transfers.receive', $pendingTransfer), [
+            'quantity' => 10,
         ])->assertRedirect(route('admin.warehouse.index'));
 
         $this->assertSame(25.0, (float) $warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity'));
-        $this->assertSame(25.0, (float) $transfer->fresh()->received_quantity);
+        $this->assertSame(10.0, (float) $pendingTransfer->fresh()->received_quantity);
     }
 }
