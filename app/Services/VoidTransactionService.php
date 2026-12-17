@@ -15,6 +15,7 @@ use App\Models\VoidReason;
 use App\Models\VoidTransaction;
 use App\Models\VoidTransactionItem;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -161,7 +162,12 @@ class VoidTransactionService
                 $requestedDisposition = VoidReason::StockRestock;
             }
 
-            $openSession = CashRegisterSession::whereHas('register', fn ($q) => $q->where('shop_id', $shopId))
+            $openSession = CashRegisterSession::whereHas('register', function ($q) use ($shopId, $order): void {
+                $q->where('shop_id', $shopId);
+                if ($order->branch_id) {
+                    $q->where('branch_id', $order->branch_id);
+                }
+            })
                 ->where('status', 'OPEN')
                 ->latest('id')
                 ->lockForUpdate()
@@ -252,11 +258,27 @@ class VoidTransactionService
             $freshItems = $order->items()->get();
             $hasRemainingActiveItems = $freshItems->contains(fn (OrderItem $i): bool => $i->remainingQuantity() > 0 && $i->status !== 'voided');
 
+            $oldSubtotal = (float) $order->subtotal;
             $newTotalVoided = round((float) ($order->voided_amount ?? 0) + $totalVoidThisTx, 2);
-            $newSubtotal = max(0.0, round((float) $order->subtotal - $totalVoidThisTx, 2));
-            $newGrandTotal = $hasRemainingActiveItems
-                ? max(0.0, round((float) $order->grand_total - $totalVoidThisTx, 2))
+            $newSubtotal = $hasRemainingActiveItems
+                ? max(0.0, round($oldSubtotal - $totalVoidThisTx, 2))
                 : 0.0;
+
+            if ($hasRemainingActiveItems && $oldSubtotal > 0) {
+                $remainingRatio = max(0.0, min(1.0, $newSubtotal / $oldSubtotal));
+                $newDiscount = round((float) ($order->discount_amount ?? 0) * $remainingRatio, 2);
+                $newTax = round((float) ($order->tax_amount ?? 0) * $remainingRatio, 2);
+                $newServiceCharge = round((float) ($order->service_charge_amount ?? 0) * $remainingRatio, 2);
+                $newCogs = round((float) ($order->total_cogs ?? 0) * $remainingRatio, 2);
+                $newGrandTotal = max(0.0, round($newSubtotal - $newDiscount + $newTax + $newServiceCharge, 2));
+            } else {
+                $newDiscount = 0.0;
+                $newTax = 0.0;
+                $newServiceCharge = 0.0;
+                $newCogs = 0.0;
+                $newGrandTotal = 0.0;
+            }
+
             $newMerchantFee = Schema::hasColumn('order_items', 'merchant_fee_amount')
                 ? ($hasRemainingActiveItems ? round((float) $freshItems->sum('merchant_fee_amount'), 2) : 0.0)
                 : (float) ($order->merchant_fee_amount ?? 0);
@@ -347,7 +369,11 @@ class VoidTransactionService
                 'order_status' => $newOrderStatus,
                 'payment_status' => $newPaymentStatus,
                 'subtotal' => $newSubtotal,
+                'discount_amount' => $newDiscount,
+                'tax_amount' => $newTax,
+                'service_charge_amount' => $newServiceCharge,
                 'grand_total' => $newGrandTotal,
+                'total_cogs' => $newCogs,
                 'voided_amount' => $newTotalVoided,
                 'refund_due_amount' => $refundDueTotal,
                 'voided_at' => $hasRemainingActiveItems ? $order->voided_at : $now,
@@ -397,8 +423,14 @@ class VoidTransactionService
     private function authorizeVoid(User $actor, int $shopId, bool $requiresApproval, ?string $supervisorPin, Order $order): User
     {
         $pin = is_string($supervisorPin) ? trim($supervisorPin) : '';
+        $rateKey = 'void-supervisor-pin:'.$shopId.':'.$actor->id;
 
         if ($pin !== '') {
+            if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+                $this->logDeniedVoid($actor, $shopId, $order, 'Terlalu banyak percobaan PIN supervisor.');
+                throw ValidationException::withMessages(['supervisor_pin' => 'Terlalu banyak percobaan PIN supervisor. Coba lagi beberapa menit.']);
+            }
+
             $candidates = User::where('shop_id', $shopId)
                 ->whereNull('archived_at')
                 ->whereNotNull('supervisor_pin_hash')
@@ -406,10 +438,13 @@ class VoidTransactionService
 
             foreach ($candidates as $candidate) {
                 if ($candidate->can('void-orders') && $candidate->verifySupervisorPin($pin)) {
+                    RateLimiter::clear($rateKey);
+
                     return $candidate;
                 }
             }
 
+            RateLimiter::hit($rateKey, 300);
             $this->logDeniedVoid($actor, $shopId, $order, 'PIN supervisor tidak valid atau tidak memiliki izin void.');
             throw ValidationException::withMessages(['supervisor_pin' => 'PIN supervisor tidak valid atau tidak memiliki izin void.']);
         }
@@ -420,7 +455,7 @@ class VoidTransactionService
 
         if ($requiresApproval) {
             $this->logDeniedVoid($actor, $shopId, $order, 'Otorisasi PIN supervisor diperlukan untuk melakukan void.');
-            throw ValidationException::withMessages(['supervisor_pin' => 'Otorisasi PIN supervisor diperlukan untuk melakukan void.']);
+            throw ValidationException::withMessages(['supervisor_pin' => 'Otorisasi PIN supervisor diperlukan. Minta Owner/Manager untuk masuk dengan PIN Crew-nya atau atur PIN Supervisor di menu Profil.']);
         }
 
         return $actor;

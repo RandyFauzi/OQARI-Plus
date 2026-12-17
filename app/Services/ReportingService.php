@@ -123,7 +123,8 @@ class ReportingService
             $query = DB::table('order_items')
                 ->joinSub(Order::query()->select('orders.*'), 'orders', 'order_items.order_id', '=', 'orders.id')
                 ->where('orders.shop_id', $shopId)
-                ->whereNotIn('orders.order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled']);
+                ->whereNotIn('orders.order_status', ['Dibatalkan', 'CANCELLED', 'Cancelled', 'VOIDED'])
+                ->where(fn ($q) => $q->whereNull('order_items.status')->orWhereNotIn('order_items.status', ['cancelled', 'voided']));
 
             if ($specificDate) {
                 $query->whereDate('orders.created_at', $specificDate);
@@ -134,8 +135,8 @@ class ReportingService
             return $query->select(
                 'order_items.product_id',
                 'order_items.product_name',
-                DB::raw('SUM(order_items.quantity) as total_sold'),
-                DB::raw('SUM(order_items.subtotal) as total_revenue')
+                DB::raw('SUM(CASE WHEN (order_items.quantity - COALESCE(order_items.voided_quantity, 0)) > 0 THEN (order_items.quantity - COALESCE(order_items.voided_quantity, 0)) ELSE 0 END) as total_sold'),
+                DB::raw('SUM(CASE WHEN (order_items.subtotal - COALESCE(order_items.voided_amount, 0)) > 0 THEN (order_items.subtotal - COALESCE(order_items.voided_amount, 0)) ELSE 0 END) as total_revenue')
             )
                 ->groupBy('order_items.product_id', 'order_items.product_name')
                 ->orderByDesc('total_sold')

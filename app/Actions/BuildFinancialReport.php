@@ -78,11 +78,15 @@ class BuildFinancialReport
         $payments = Payment::where('shop_id', $user->shop_id)->whereNull('cancelled_at')
             ->whereIn('order_id', (clone $query)->select('id'))
             ->when($period !== 'all', fn (Builder $q) => $q->whereBetween('created_at', [$start, $end]))
-            ->select('payment_method', DB::raw('SUM(amount) AS total'))->groupBy('payment_method')->pluck('total', 'payment_method');
+            ->select('payment_method', DB::raw('SUM(amount - COALESCE(refunded_amount, 0)) AS total'))->groupBy('payment_method')->pluck('total', 'payment_method');
         $transactions = (clone $query)->with('table:id,name')->orderByRaw('COALESCE(paid_at, created_at) DESC')->orderByDesc('id')->paginate(25)->withQueryString();
         $bestSellers = DB::table('order_items')->joinSub((clone $query)->select('id'), 'paid_orders', 'paid_orders.id', '=', 'order_items.order_id')
-            ->where('order_items.status', '!=', 'voided')
-            ->select('product_name', DB::raw('SUM(quantity) AS total_qty'), DB::raw('SUM(subtotal) AS total_revenue'))
+            ->where(fn ($q) => $q->whereNull('order_items.status')->orWhereNotIn('order_items.status', ['cancelled', 'voided']))
+            ->select(
+                'product_name',
+                DB::raw('SUM(CASE WHEN (quantity - COALESCE(voided_quantity, 0)) > 0 THEN (quantity - COALESCE(voided_quantity, 0)) ELSE 0 END) AS total_qty'),
+                DB::raw('SUM(CASE WHEN (subtotal - COALESCE(voided_amount, 0)) > 0 THEN (subtotal - COALESCE(voided_amount, 0)) ELSE 0 END) AS total_revenue')
+            )
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();
         $timezone = config('attendance.timezone');
 

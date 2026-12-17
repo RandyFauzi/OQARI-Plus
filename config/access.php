@@ -4,7 +4,7 @@ return [
     'branch_purchase_approval_limit' => 500000,
     'crew_roles' => ['admin', 'manager', 'cashier', 'barista', 'kitchen', 'crew'],
     'outlet_crew_permissions' => [
-        'record-attendance', 'view-own-schedule', 'access-pos', 'manage-payments', 'view-orders', 'manage-orders',
+        'record-attendance', 'view-own-schedule', 'access-pos', 'manage-payments', 'view-orders', 'manage-orders', 'void-orders',
         'view-kitchen', 'update-kitchen-status', 'receive-stock', 'manage-inventory',
         'view-inventory-controls', 'record-inventory-controls',
     ],

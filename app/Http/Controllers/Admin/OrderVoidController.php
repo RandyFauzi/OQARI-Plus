@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VoidOrderItemRequest;
 use App\Http\Requests\VoidOrderRequest;
+use App\Models\User;
 use App\Models\VoidReason;
+use App\Services\OutletCrewSession;
 use App\Services\VoidTransactionService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -32,13 +34,14 @@ class OrderVoidController extends Controller
         ]);
     }
 
-    public function voidOrder(VoidOrderRequest $request, int $order, VoidTransactionService $service): JsonResponse
+    public function voidOrder(VoidOrderRequest $request, int $order, VoidTransactionService $service, OutletCrewSession $crewSessions): JsonResponse
     {
         $payload = $request->validated();
         $payload['idempotency_key'] = $request->header('Idempotency-Key') ?: ($payload['idempotency_key'] ?? null);
+        $actor = $this->resolveActor($request->user(), $crewSessions);
 
         try {
-            $voidTx = $service->voidOrder($request->user(), $order, $payload);
+            $voidTx = $service->voidOrder($actor, $order, $payload);
 
             return response()->json([
                 'success' => true,
@@ -50,7 +53,7 @@ class OrderVoidController extends Controller
         } catch (\Throwable $e) {
             Log::error('Order void failed', [
                 'order_id' => $order,
-                'user_id' => $request->user()?->id,
+                'user_id' => $actor->id,
                 'error' => $e->getMessage(),
                 'file' => $e->getFile().':'.$e->getLine(),
             ]);
@@ -61,14 +64,15 @@ class OrderVoidController extends Controller
         }
     }
 
-    public function voidItem(VoidOrderItemRequest $request, int $item, VoidTransactionService $service): JsonResponse
+    public function voidItem(VoidOrderItemRequest $request, int $item, VoidTransactionService $service, OutletCrewSession $crewSessions): JsonResponse
     {
         $payload = $request->validated();
         $payload['idempotency_key'] = $request->header('Idempotency-Key') ?: ($payload['idempotency_key'] ?? null);
+        $actor = $this->resolveActor($request->user(), $crewSessions);
 
         try {
             $voidTx = $service->voidOrderItem(
-                $request->user(),
+                $actor,
                 $item,
                 (float) $payload['quantity'],
                 $payload,
@@ -93,5 +97,10 @@ class OrderVoidController extends Controller
                 'message' => 'Gagal memproses void item: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    private function resolveActor(User $user, OutletCrewSession $crewSessions): User
+    {
+        return $crewSessions->current($user) ?? $user;
     }
 }

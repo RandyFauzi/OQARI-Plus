@@ -363,7 +363,7 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
 
         onVoidReasonChange() {
             const reason = this.selectedVoidReason;
-            if (reason?.default_stock_action && reason.default_stock_action !== 'none') {
+            if (reason?.default_stock_action) {
                 this.voidPanel.stockDisposition = reason.default_stock_action;
             }
         },

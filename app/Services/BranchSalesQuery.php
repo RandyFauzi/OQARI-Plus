@@ -22,9 +22,9 @@ class BranchSalesQuery
     {
         $products = DB::table('order_items')
             ->joinSub((clone $orders)->select('id', 'branch_id')->toBase(), 'paid_orders', 'paid_orders.id', '=', 'order_items.order_id')
-            ->where(fn ($query) => $query->whereNull('order_items.status')->orWhere('order_items.status', '!=', 'cancelled'))
+            ->where(fn ($query) => $query->whereNull('order_items.status')->orWhereNotIn('order_items.status', ['cancelled', 'voided']))
             ->select('paid_orders.branch_id', 'order_items.product_name')
-            ->selectRaw('SUM(order_items.quantity) AS units')
+            ->selectRaw('SUM(CASE WHEN (order_items.quantity - COALESCE(order_items.voided_quantity, 0)) > 0 THEN (order_items.quantity - COALESCE(order_items.voided_quantity, 0)) ELSE 0 END) AS units')
             ->groupBy('paid_orders.branch_id', 'order_items.product_name');
         $ranked = DB::query()->fromSub($products, 'branch_products')->select('*')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY branch_id ORDER BY units DESC, product_name ASC) AS ranking');

@@ -1,4 +1,9 @@
-<dialog x-data="orderDetailDialog({ canManagePayments: @js(auth()->user()->can('manage-payments')), canManageOrders: @js(auth()->user()->can('manage-orders')), canVoidOrders: @js(auth()->user()->can('void-orders')) })"
+@php
+    $effectiveOrderActor = auth()->check()
+        ? (app(\App\Services\OutletCrewSession::class)->current(auth()->user()) ?? auth()->user())
+        : null;
+@endphp
+<dialog x-data="orderDetailDialog({ canManagePayments: @js(auth()->user()?->can('manage-payments') ?? false), canManageOrders: @js(auth()->user()?->can('manage-orders') ?? false), canVoidOrders: @js($effectiveOrderActor?->can('void-orders') ?? false) })"
     x-ref="dialog" @open-order-detail.window="open($event.detail)" @cancel.prevent="close()" @close="cancelLoad()"
     aria-labelledby="pos-order-detail-title" class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[500px] overflow-hidden rounded-[24px] border border-[#e9ebf0] bg-white text-[#111827] shadow-xl backdrop:bg-[#111827]/60">
     <div class="flex max-h-[calc(100dvh-2rem)] flex-col">

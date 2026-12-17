@@ -22,8 +22,10 @@ use App\Models\Shop;
 use App\Models\StockMutation;
 use App\Models\User;
 use App\Services\InventoryService;
+use App\Services\ReportingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -267,6 +269,177 @@ class OrderVoidTest extends TestCase
     /**
      * @return array{Shop, User, User, Product, RawMaterial, CashRegisterSession}
      */
+    public function test_outlet_account_with_manager_crew_session_can_void_directly_and_scopes_register_to_branch(): void
+    {
+        $shop = Shop::factory()->create(['branches_enabled' => true, 'onboarding_status' => 'completed']);
+        $branchA = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet A', 'slug' => 'outlet-a', 'is_primary' => true, 'is_active' => true]);
+        $branchB = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet B', 'slug' => 'outlet-b', 'is_active' => true]);
+
+        $outletA = new User(['shop_id' => $shop->id, 'role' => 'outlet', 'name' => 'Outlet A', 'email' => 'outlet-a@test.local']);
+        $outletA->forceFill(['outlet_branch_id' => $branchA->id, 'password' => 'Outlet-Pass-1234', 'is_active' => true, 'outlet_password_pending' => false])->save();
+
+        $manager = User::factory()->create(['shop_id' => $shop->id, 'role' => 'manager', 'is_active' => true]);
+        $manager->forceFill(['crew_pin_hash' => Hash::make('123456')])->save();
+
+        $product = Product::factory()->create(['shop_id' => $shop->id, 'price' => 25000]);
+        $material = RawMaterial::create([
+            'shop_id' => $shop->id, 'name' => 'Kopi', 'unit' => 'gr', 'current_stock' => 100, 'min_stock' => 10, 'cost_per_unit' => 100,
+        ]);
+
+        $regA = CashRegister::create(['shop_id' => $shop->id, 'branch_id' => $branchA->id, 'name' => 'Kasir A', 'is_active' => true]);
+        $regB = CashRegister::create(['shop_id' => $shop->id, 'branch_id' => $branchB->id, 'name' => 'Kasir B', 'is_active' => true]);
+
+        [$orderA] = $this->createPaidOrder($shop, $product, $material, $outletA, qty: 1, method: 'CASH');
+        $orderA->forceFill(['branch_id' => $branchA->id])->save();
+
+        [$orderB] = $this->createPaidOrder($shop, $product, $material, $outletA, qty: 1, method: 'CASH');
+        $orderB->forceFill(['branch_id' => $branchB->id])->save();
+
+        $sessionA = CashRegisterSession::create(['cash_register_id' => $regA->id, 'user_id' => $outletA->id, 'opened_at' => now(), 'opening_cash' => 0, 'expected_cash' => 25000, 'total_cash_sales' => 25000, 'status' => 'OPEN']);
+        $sessionB = CashRegisterSession::create(['cash_register_id' => $regB->id, 'user_id' => $outletA->id, 'opened_at' => now(), 'opening_cash' => 0, 'expected_cash' => 50000, 'total_cash_sales' => 50000, 'status' => 'OPEN']);
+
+        // Manager signs in with Crew PIN on Outlet A tablet -> can void directly without supervisor_pin
+        $this->actingAs($outletA)
+            ->post('/cabang/'.$branchA->slug.'/admin/outlet/crew', ['crew_id' => $manager->id, 'password' => '123456'])
+            ->assertRedirect();
+
+        $this->postJson('/cabang/'.$branchA->slug.'/admin/api/orders/'.$orderA->id.'/void', [
+            'reason_code' => 'CUSTOMER_CANCEL',
+            'stock_disposition' => 'none',
+        ])
+            ->assertOk()
+            ->assertJsonPath('void_transaction.requested_by', $manager->id)
+            ->assertJsonPath('void_transaction.approved_by', $manager->id)
+            ->assertJsonPath('void_transaction.cash_register_session_id', $sessionA->id);
+
+        // Session A refunded, Session B untouched
+        $this->assertEquals(0.0, (float) $sessionA->fresh()->expected_cash);
+        $this->assertEquals(50000.0, (float) $sessionB->fresh()->expected_cash);
+
+        // Outlet A cannot void Branch B's order
+        $this->postJson('/cabang/'.$branchA->slug.'/admin/api/orders/'.$orderB->id.'/void', [
+            'reason_code' => 'CUSTOMER_CANCEL',
+        ])->assertNotFound();
+    }
+
+    public function test_outlet_account_without_manager_crew_can_void_with_supervisor_pin(): void
+    {
+        $shop = Shop::factory()->create(['branches_enabled' => true, 'onboarding_status' => 'completed']);
+        $branch = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet Solo', 'slug' => 'outlet-solo', 'is_primary' => true, 'is_active' => true]);
+
+        $outlet = new User(['shop_id' => $shop->id, 'role' => 'outlet', 'name' => 'Outlet Solo', 'email' => 'outlet-solo@test.local']);
+        $outlet->forceFill(['outlet_branch_id' => $branch->id, 'password' => 'Outlet-Pass-1234', 'is_active' => true, 'outlet_password_pending' => false])->save();
+
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner', 'is_active' => true]);
+        $owner->setSupervisorPin('778899');
+
+        $product = Product::factory()->create(['shop_id' => $shop->id, 'price' => 25000]);
+        $material = RawMaterial::create([
+            'shop_id' => $shop->id, 'name' => 'Teh', 'unit' => 'gr', 'current_stock' => 100, 'min_stock' => 10, 'cost_per_unit' => 50,
+        ]);
+
+        [$order] = $this->createPaidOrder($shop, $product, $material, $outlet, qty: 1, method: 'QRIS');
+        $order->forceFill(['branch_id' => $branch->id])->save();
+
+        $this->actingAs($outlet)
+            ->postJson('/cabang/'.$branch->slug.'/admin/api/orders/'.$order->id.'/void', [
+                'reason_code' => 'CUSTOMER_CANCEL',
+                'supervisor_pin' => '778899',
+            ])
+            ->assertOk()
+            ->assertJsonPath('void_transaction.requested_by', $outlet->id)
+            ->assertJsonPath('void_transaction.approved_by', $owner->id);
+
+        $this->assertSame('VOIDED', $order->fresh()->order_status);
+    }
+
+    public function test_supervisor_pin_attempts_are_rate_limited(): void
+    {
+        [$shop, $manager, $cashier, $product, $material] = $this->scenario();
+        $manager->setSupervisorPin('654321');
+        [$order] = $this->createPaidOrder($shop, $product, $material, $cashier, qty: 1, method: 'CASH');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($cashier)
+                ->postJson(route('admin.orders.void', $order->id), [
+                    'reason_code' => 'WRONG_INPUT',
+                    'supervisor_pin' => '000000',
+                ])
+                ->assertUnprocessable();
+        }
+
+        $this->actingAs($cashier)
+            ->postJson(route('admin.orders.void', $order->id), [
+                'reason_code' => 'WRONG_INPUT',
+                'supervisor_pin' => '654321',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('supervisor_pin');
+    }
+
+    public function test_partial_void_prorates_discount_tax_cogs_and_updates_top_products(): void
+    {
+        [$shop, $manager, $cashier, $product, $material] = $this->scenario();
+
+        $order = Order::create([
+            'shop_id' => $shop->id,
+            'order_number' => 'ORD-DISC-01',
+            'order_status' => 'CONFIRMED',
+            'payment_status' => 'PAID',
+            'payment_method' => 'QRIS',
+            'subtotal' => 100000,
+            'discount_amount' => 20000,
+            'tax_amount' => 10000,
+            'service_charge_amount' => 0,
+            'grand_total' => 90000,
+            'total_cogs' => 40000,
+            'paid_at' => now(),
+            'user_id' => $manager->id,
+        ]);
+
+        $item1 = OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'quantity' => 4,
+            'unit_price' => 25000,
+            'subtotal' => 100000,
+            'status' => 'pending',
+            'stock_posted_at' => now(),
+        ]);
+
+        Payment::create([
+            'order_id' => $order->id,
+            'shop_id' => $shop->id,
+            'payment_method' => 'QRIS',
+            'amount' => 90000,
+            'reference_number' => 'PAY-DISC-01',
+            'paid_at' => now(),
+        ]);
+
+        // Void 3 of 4 units (75% of subtotal -> remaining 25%)
+        $this->actingAs($manager)
+            ->postJson(route('admin.order-items.void', $item1->id), [
+                'quantity' => 3,
+                'reason_code' => 'CUSTOMER_CANCEL',
+                'stock_disposition' => 'none',
+            ])
+            ->assertOk();
+
+        $order->refresh();
+        $this->assertSame('PARTIALLY_VOIDED', $order->order_status);
+        $this->assertEquals(25000.0, (float) $order->subtotal);
+        $this->assertEquals(5000.0, (float) $order->discount_amount);
+        $this->assertEquals(2500.0, (float) $order->tax_amount);
+        $this->assertEquals(22500.0, (float) $order->grand_total);
+        $this->assertEquals(10000.0, (float) $order->total_cogs);
+        $this->assertEquals(67500.0, (float) $order->refund_due_amount);
+
+        $analytics = app(ReportingService::class)->getDashboardAnalytics($shop->id);
+        $this->assertSame(1, $analytics['topProducts'][0]['sold']);
+        $this->assertEquals(25000.0, $analytics['topProducts'][0]['revenue']);
+    }
+
     private function scenario(): array
     {
         $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
