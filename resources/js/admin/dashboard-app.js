@@ -589,6 +589,7 @@ const getCsrfToken = () =>
                 isSavingBulk: false,
                 draftMenus: [],
                 categories: window.INITIAL_DATA.categories || [],
+                rawMaterials: window.INITIAL_DATA.rawMaterials || [],
                 initBulkUpload() {
                     // Always clear previous draft/edit state so "+ Tambah Menu" is never stuck in Edit mode
                     this.draftMenus = [];
@@ -615,8 +616,33 @@ const getCsrfToken = () =>
                         imagePreview: null, 
                         imageFile: null,
                         has_addons: false,
-                        modifier_group_ids: [] 
+                        modifier_group_ids: [],
+                        has_recipes: false,
+                        recipes: []
                     });
+                },
+                rawMaterialById(id) {
+                    return (this.rawMaterials || []).find(m => Number(m.id) === Number(id)) || null;
+                },
+                addDraftRecipeRow(draft) {
+                    if (!Array.isArray(draft.recipes)) draft.recipes = [];
+                    const firstUnused = (this.rawMaterials || []).find(m => !draft.recipes.some(r => Number(r.raw_material_id) === Number(m.id)));
+                    draft.recipes.push({
+                        raw_material_id: firstUnused ? String(firstUnused.id) : '',
+                        amount: 1
+                    });
+                },
+                removeDraftRecipeRow(draft, rIdx) {
+                    if (!Array.isArray(draft.recipes)) return;
+                    draft.recipes.splice(rIdx, 1);
+                },
+                draftRecipeHpp(draft) {
+                    if (!draft || !draft.has_recipes || !Array.isArray(draft.recipes)) return 0;
+                    return draft.recipes.reduce((sum, r) => {
+                        const mat = this.rawMaterialById(r.raw_material_id);
+                        const qty = Number(r.amount || 0);
+                        return sum + (mat && qty > 0 ? Number(mat.cost_per_unit || 0) * qty : 0);
+                    }, 0);
                 },
                 defaultMerchantPrices(raw = null) {
                     const src = raw && typeof raw === 'object' ? raw : {};
@@ -1038,6 +1064,12 @@ const getCsrfToken = () =>
                         } else {
                             formData.append(`items[${index}][modifier_group_ids]`, '[]');
                         }
+                        const cleanRecipes = (item.has_recipes && Array.isArray(item.recipes))
+                            ? item.recipes
+                                .filter(r => r.raw_material_id && Number(r.amount) > 0)
+                                .map(r => ({ raw_material_id: Number(r.raw_material_id), amount: Number(r.amount) }))
+                            : [];
+                        formData.append(`items[${index}][recipes]`, JSON.stringify(cleanRecipes));
                     });
 
                     window.oqariFetch('/admin/api/menu/bulk', {
@@ -1072,6 +1104,8 @@ const getCsrfToken = () =>
                                         categoryId: savedItem.category_id,
                                         category_id: savedItem.category_id,
                                         cogs: Number(savedItem.cogs || 0),
+                                        recipes: savedItem.recipes || [],
+                                        modifier_groups: savedItem.modifier_groups || savedItem.modifierGroups || [],
                                         is_sold_out: savedItem.is_sold_out,
                                         image: savedItem.image_url ? (savedItem.image_url + '?v=' + Date.now()) : null,
                                         desc: savedItem.description || ''
@@ -1210,6 +1244,7 @@ const getCsrfToken = () =>
                     logoFile: null,
                     slogan: window.INITIAL_DATA.shop?.slogan || '',
                     is_open: window.INITIAL_DATA.shop?.is_open ?? true,
+                    allow_negative_stock: Boolean(window.INITIAL_DATA.shop?.allow_negative_stock ?? false),
                     theme_style: ['list', 'grid', 'compact', 'cards', 'sticker', 'bistro'].includes(window.INITIAL_DATA.shop?.theme_style) ? window.INITIAL_DATA.shop?.theme_style : 'list',
                     ordering_mode: ['qr_menu', 'pickup_only'].includes(window.INITIAL_DATA.shop?.ordering_mode) ? window.INITIAL_DATA.shop?.ordering_mode : 'qr_menu',
                     sales_modes: (Array.isArray(window.INITIAL_DATA.shop?.sales_modes) && window.INITIAL_DATA.shop.sales_modes.length > 0)
@@ -2454,6 +2489,10 @@ const getCsrfToken = () =>
 
                     const attachedGroupIds = (item.modifier_groups || item.modifierGroups || []).map(g => g.id);
                     const hasAddons = attachedGroupIds.length > 0;
+                    const attachedRecipes = (item.recipes || []).map(r => ({
+                        raw_material_id: String(r.raw_material_id),
+                        amount: Number(r.amount || 0),
+                    }));
 
                     this.draftMenus = [{
                         id: item.id,
@@ -2470,7 +2509,9 @@ const getCsrfToken = () =>
                         imagePreview: item.image || item.image_url || null,
                         imageFile: null,
                         has_addons: hasAddons,
-                        modifier_group_ids: attachedGroupIds
+                        modifier_group_ids: attachedGroupIds,
+                        has_recipes: attachedRecipes.length > 0,
+                        recipes: attachedRecipes
                     }];
                     this.showBulkUpload = true;
                 },
@@ -4968,6 +5009,7 @@ if (res.ok) {
                     formData.append('primary_color', this.settings.primary_color || '');
                     formData.append('slogan', this.settings.slogan || '');
                     formData.append('is_open', this.settings.is_open ? 1 : 0);
+                    formData.append('allow_negative_stock', this.settings.allow_negative_stock ? 1 : 0);
                     formData.append('theme_style', this.settings.theme_style || '');
                     formData.append('ordering_mode', this.settings.ordering_mode || 'qr_menu');
                     formData.append('sales_modes', JSON.stringify(this.settings.sales_modes || ['TAKEAWAY', 'DELIVERY']));

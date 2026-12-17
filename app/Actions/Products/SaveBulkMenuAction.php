@@ -5,6 +5,9 @@ namespace App\Actions\Products;
 use App\Models\Category;
 use App\Models\ModifierGroup;
 use App\Models\Product;
+use App\Models\ProductRecipe;
+use App\Models\RawMaterial;
+use App\Services\InventoryService;
 use App\Services\MediaService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -132,6 +135,46 @@ class SaveBulkMenuAction
                         $menu->modifierGroups()->sync($validGroupIds);
                     } else {
                         $menu->modifierGroups()->detach();
+                    }
+                }
+
+                if (array_key_exists('recipes', $itemData)) {
+                    $recipes = $itemData['recipes'];
+                    if (is_string($recipes)) {
+                        $recipes = json_decode($recipes, true);
+                    }
+                    if (is_array($recipes)) {
+                        $candidateIds = collect($recipes)
+                            ->filter(fn ($r): bool => is_array($r) && ! empty($r['raw_material_id']) && is_numeric($r['amount'] ?? null) && (float) $r['amount'] > 0)
+                            ->pluck('raw_material_id')
+                            ->map(fn ($id): int => (int) $id)
+                            ->unique()
+                            ->values();
+
+                        $validMaterialIds = $candidateIds->isNotEmpty()
+                            ? RawMaterial::where('shop_id', $shopId)->whereIn('id', $candidateIds)->pluck('id')->all()
+                            : [];
+
+                        ProductRecipe::where('product_id', $menu->id)->delete();
+                        $seen = [];
+                        foreach ($recipes as $recipeRow) {
+                            if (! is_array($recipeRow) || empty($recipeRow['raw_material_id']) || ! is_numeric($recipeRow['amount'] ?? null)) {
+                                continue;
+                            }
+                            $matId = (int) $recipeRow['raw_material_id'];
+                            $amount = (float) $recipeRow['amount'];
+                            if ($amount <= 0 || isset($seen[$matId]) || ! in_array($matId, $validMaterialIds, true)) {
+                                continue;
+                            }
+                            $seen[$matId] = true;
+                            ProductRecipe::create([
+                                'product_id' => $menu->id,
+                                'raw_material_id' => $matId,
+                                'amount' => $amount,
+                            ]);
+                        }
+
+                        app(InventoryService::class)->syncProductHpp($menu);
                     }
                 }
             }

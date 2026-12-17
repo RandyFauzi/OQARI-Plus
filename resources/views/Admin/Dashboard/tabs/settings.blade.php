@@ -939,6 +939,31 @@
                     </div>
                 </div>
 
+                <!-- Section 5b: Kebijakan Stok Bahan Baku saat Transaksi -->
+                <div class="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-line overflow-hidden">
+                    <div class="p-6 border-b border-line bg-gray-50/50 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-lg text-ink">Kebijakan Stok Bahan Baku (Resep Menu)</h3>
+                            <p class="text-xs text-muted">Atur apakah kasir &amp; pesanan online tetap bisa bertransaksi saat stok bahan di outlet kurang/kosong.</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-orange-100 text-[#df5826] flex items-center justify-center text-lg shadow-2xs">
+                            <i class="fas fa-boxes-stacked"></i>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <label class="flex items-start justify-between gap-4 p-4 rounded-2xl border border-line bg-ivory/30 cursor-pointer hover:border-[#ffd2b8] transition">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-bold text-ink">Izinkan Transaksi Saat Stok Bahan Minus (Mode Fleksibel)</p>
+                                <p class="text-xs text-muted mt-1 leading-relaxed">
+                                    <strong>Aktif (Fleksibel):</strong> Pesanan tetap masuk saat stok bahan di outlet habis, dan saldo bahan dicatat minus untuk diaudit saat stok opname.<br>
+                                    <strong>Nonaktif (Ketat):</strong> Pesanan otomatis ditolak jika bahan resep di outlet tidak mencukupi.
+                                </p>
+                            </div>
+                            <input type="checkbox" x-model="settings.allow_negative_stock" class="w-5 h-5 mt-0.5 text-[#df5826] rounded border-gray-300 focus:ring-[#df5826]">
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Section 6: Pengaturan Highlight Menu & Promosi Pelanggan -->
                 <div class="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-line overflow-hidden">
                     <div class="p-6 border-b border-line bg-gray-50/50 flex items-center justify-between">

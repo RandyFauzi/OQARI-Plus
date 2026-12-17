@@ -334,13 +334,16 @@
                             'category_name' => $product->category_name ?? ($product->category?->name ?? 'Menu'),
                             'sold_count' => (int) ($product->sold_count ?? 0),
                             'is_sold_out' => (bool) $product->is_sold_out,
+                            'max_sellable' => $product->max_sellable,
                             'variants' => $product->variants,
                             'modifier_groups' => $product->modifierGroups,
                         ];
+                        $isMaterialOut = ! $shop->allow_negative_stock && $product->max_sellable !== null && (int) $product->max_sellable <= 0;
+                        $isCardDisabled = $product->is_sold_out || $isMaterialOut;
                     @endphp
                     <div
                         x-show="matchesFilter({{ $product->category_id ?? 'null' }}, '{{ addslashes($product->name) }}', {{ (int) ($product->sold_count ?? 0) }}, {{ $product->is_best_seller ? 'true' : 'false' }})"
-                        class="product-card group {{ $product->is_sold_out ? 'bg-gray-50/80 border-gray-200 opacity-75' : 'bg-white border-[#e6e5e0] hover:border-[#df5826]/50' }} rounded-[18px] overflow-hidden flex flex-col justify-between text-left shadow-[0px_4px_16px_0px_rgba(17,24,39,0.03)] hover:shadow-md transition-all duration-200">
+                        class="product-card group {{ $isCardDisabled ? 'bg-gray-50/80 border-gray-200 opacity-75' : 'bg-white border-[#e6e5e0] hover:border-[#df5826]/50' }} rounded-[18px] overflow-hidden flex flex-col justify-between text-left shadow-[0px_4px_16px_0px_rgba(17,24,39,0.03)] hover:shadow-md transition-all duration-200">
                         {{-- Product Image (Flush to top, matching Figma) --}}
                         <div class="bg-[#f8f9fa] border-b border-[#e6e5e0] h-[100px] sm:h-[130px] xl:h-[150px] w-full overflow-hidden relative cursor-pointer"
                              @click="handleProductClick({{ Illuminate\Support\Js::from($productPayload) }}, 'DINE_IN')">
@@ -348,9 +351,18 @@
                                 <span class="absolute top-2.5 left-2.5 z-10 bg-red-600 text-white text-[9.5px] font-black px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1 uppercase tracking-wider">
                                     <i class="fas fa-ban text-[8px]"></i> Sold Out
                                 </span>
+                            @elseif($isMaterialOut)
+                                <span class="absolute top-2.5 left-2.5 z-10 bg-rose-600 text-white text-[9.5px] font-black px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1 uppercase tracking-wider">
+                                    <i class="fas fa-box-open text-[8px]"></i> Bahan Habis
+                                </span>
                             @elseif($product->is_best_seller)
                                 <span class="absolute top-2.5 left-2.5 z-10 bg-amber-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-sm flex items-center gap-1">
                                     <i class="fas fa-crown text-[8px]"></i> Best
+                                </span>
+                            @endif
+                            @if($product->max_sellable !== null && (int) $product->max_sellable > 0 && (int) $product->max_sellable <= 10)
+                                <span class="absolute bottom-2 left-2.5 z-10 bg-amber-50/95 text-amber-800 border border-amber-200 text-[9.5px] font-bold px-2 py-0.5 rounded-full shadow-xs">
+                                    Sisa ~{{ (int) $product->max_sellable }} porsi
                                 </span>
                             @endif
                             @if($product->has_active_discount)
@@ -359,7 +371,7 @@
                                 </span>
                             @endif
                             @if($product->image_url)
-                                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-full h-full object-cover {{ $product->is_sold_out ? 'grayscale-[50%]' : 'group-hover:scale-105' }} transition-transform duration-300">
+                                <img src="{{ $product->image_url }}" alt="{{ $product->name }}" class="w-full h-full object-cover {{ $isCardDisabled ? 'grayscale-[50%]' : 'group-hover:scale-105' }} transition-transform duration-300">
                             @else
                                 <div class="w-full h-full flex flex-col items-center justify-center bg-[#f8f9fa] text-[#8b8e93]">
                                     <i class="fas fa-mug-hot text-2xl text-[#df5826]/40 mb-1"></i>
@@ -378,6 +390,8 @@
                                     </h3>
                                     @if($product->is_sold_out)
                                         <span class="text-[9px] font-black text-red-600 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded shrink-0 uppercase tracking-wide">Sold Out</span>
+                                    @elseif($isMaterialOut)
+                                        <span class="text-[9px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shrink-0 uppercase tracking-wide">Bahan Habis</span>
                                     @endif
                                 </div>
 

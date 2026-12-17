@@ -142,7 +142,10 @@ class SubmitPosOrder
                     ->increment('used_count');
             }
 
-            $shortages = $this->inventory->deductStockForOrder($order, allowNegativeStock: $isOfflineSync);
+            $shortages = $this->inventory->deductStockForOrder(
+                $order,
+                allowNegativeStock: $isOfflineSync || (bool) $shop->allow_negative_stock,
+            );
             if (! $alreadyReleased) {
                 OrderCreated::dispatch($order);
             }

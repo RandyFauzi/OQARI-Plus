@@ -244,13 +244,15 @@ class ShopController extends Controller
                 continue;
             }
 
-            foreach ($product->recipes as $recipe) {
-                $matId = $recipe->raw_material_id;
-                $materialDemand[$matId] = ($materialDemand[$matId] ?? 0) + ((float) $recipe->amount * (int) $line['qty']);
-                $availableQty = (float) ($materialBalances->get($matId) ?? ($location->code === InventoryLocation::Outlet ? ($recipe->rawMaterial?->current_stock ?? 0) : 0));
-                if ($materialDemand[$matId] > $availableQty) {
-                    $unavailable[] = ['id' => $product->id, 'name' => $product->name, 'reason' => 'Stok bahan habis di outlet ini.'];
-                    break;
+            if (! $shop->allow_negative_stock) {
+                foreach ($product->recipes as $recipe) {
+                    $matId = $recipe->raw_material_id;
+                    $materialDemand[$matId] = ($materialDemand[$matId] ?? 0) + ((float) $recipe->amount * (int) $line['qty']);
+                    $availableQty = (float) ($materialBalances->get($matId) ?? ($location->code === InventoryLocation::Outlet ? ($recipe->rawMaterial?->current_stock ?? 0) : 0));
+                    if ($materialDemand[$matId] > $availableQty) {
+                        $unavailable[] = ['id' => $product->id, 'name' => $product->name, 'reason' => 'Stok bahan habis di outlet ini.'];
+                        break;
+                    }
                 }
             }
         }

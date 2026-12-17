@@ -1091,6 +1091,89 @@
                                     </template>
                                 </div>
                             </div>
+
+                            <!-- Komposisi Bahan Baku (Resep) Section -->
+                            <div class="mt-4 p-4 rounded-[14px] border border-[#e9ebf0] bg-[#fafbfc]/70">
+                                <div class="flex items-center justify-between gap-3">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <div class="relative inline-flex items-center">
+                                            <input type="checkbox"
+                                                   x-model="draft.has_recipes"
+                                                   @change="if (draft.has_recipes && (!draft.recipes || draft.recipes.length === 0)) addDraftRecipeRow(draft)"
+                                                   class="sr-only peer">
+                                            <div class="w-10 h-5 bg-gray-300 rounded-full peer peer-checked:bg-[#df5826] transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></div>
+                                        </div>
+                                        <div>
+                                            <span class="text-[13px] font-bold text-[#111827] flex items-center gap-1.5">
+                                                <i class="fas fa-boxes-stacked text-[#df5826] text-xs"></i>
+                                                <span>Detail Bahan Baku (Resep)</span>
+                                            </span>
+                                            <p class="text-[11px] text-[#7f837e]">Stok bahan di setiap outlet otomatis berkurang saat menu ini dipesan.</p>
+                                        </div>
+                                    </label>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span x-show="draft.has_recipes && draftRecipeHpp(draft) > 0"
+                                              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                              x-text="'HPP: Rp ' + Math.round(draftRecipeHpp(draft)).toLocaleString('id-ID')"></span>
+                                        <span x-show="draft.has_recipes && (draft.recipes || []).filter(r => r.raw_material_id).length > 0"
+                                              class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#fff6f0] text-[#df5826] border border-[#ffd2b8]"
+                                              x-text="(draft.recipes || []).filter(r => r.raw_material_id).length + ' Bahan'"></span>
+                                    </div>
+                                </div>
+
+                                <div x-show="draft.has_recipes" x-transition class="mt-3 pt-3 border-t border-gray-200/60 space-y-2.5">
+                                    <template x-if="(rawMaterials || []).length === 0">
+                                        <div class="py-2.5 px-3 rounded-[8px] bg-white border border-[#e9ebf0] text-center text-[11.5px] text-[#7f837e]">
+                                            <span>Belum ada daftar bahan baku di toko Anda. </span>
+                                            <a href="{{ route('admin.purchases.index') }}" class="text-[#df5826] font-bold hover:underline">Tambah Bahan di Pembelian</a>
+                                            <span> atau </span>
+                                            <a href="{{ route('admin.warehouse.index') }}" class="text-[#df5826] font-bold hover:underline">Gudang Utama</a>.
+                                        </div>
+                                    </template>
+
+                                    <template x-if="(rawMaterials || []).length > 0">
+                                        <div class="space-y-2">
+                                            <template x-for="(recipe, rIdx) in (draft.recipes || [])" :key="rIdx">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-[10px] border border-[#e9ebf0]">
+                                                    <div class="sm:col-span-6">
+                                                        <select x-model="recipe.raw_material_id"
+                                                                class="w-full h-[36px] rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] text-[#111827] outline-none focus:border-[#df5826]">
+                                                            <option value="">-- Pilih Bahan Baku --</option>
+                                                            <template x-for="mat in rawMaterials" :key="mat.id">
+                                                                <option :value="String(mat.id)"
+                                                                        :disabled="(draft.recipes || []).some((other, oIdx) => oIdx !== rIdx && String(other.raw_material_id) === String(mat.id))"
+                                                                        x-text="mat.name + ' (' + mat.unit_label + ')'"></option>
+                                                            </template>
+                                                        </select>
+                                                    </div>
+                                                    <div class="sm:col-span-4 flex items-center gap-1.5">
+                                                        <input type="number" x-model="recipe.amount" min="0.000001" step="0.000001" placeholder="Takaran"
+                                                               class="w-full h-[36px] rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                                                        <span class="text-[11px] font-semibold text-[#7f837e] shrink-0 min-w-[36px]"
+                                                              x-text="rawMaterialById(recipe.raw_material_id)?.unit_label || 'unit'"></span>
+                                                    </div>
+                                                    <div class="sm:col-span-2 flex justify-end">
+                                                        <button type="button" @click="removeDraftRecipeRow(draft, rIdx)"
+                                                                class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 transition cursor-pointer"
+                                                                title="Hapus baris bahan">
+                                                            <i class="fas fa-trash-can text-xs"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </template>
+
+                                            <div class="flex items-center justify-between pt-1">
+                                                <button type="button" @click="addDraftRecipeRow(draft)"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] bg-[#fff6f0] border border-[#ffd2b8] text-[#df5826] text-[11.5px] font-semibold hover:bg-[#ffece0] transition cursor-pointer">
+                                                    <i class="fas fa-plus text-[10px]"></i>
+                                                    <span>Tambah Bahan</span>
+                                                </button>
+                                                <span class="text-[10.5px] text-[#7f837e]">Takaran dihitung per 1 porsi menu</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </template>
 

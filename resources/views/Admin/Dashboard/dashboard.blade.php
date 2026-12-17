@@ -631,6 +631,7 @@
             tables: @json($tables ?? []),
             shopProducts: {{ Illuminate\Support\Js::from($shopProducts ?? []) }},
             modifierGroups: {{ Illuminate\Support\Js::from($modifierGroups ?? []) }},
+            rawMaterials: {{ Illuminate\Support\Js::from($shop ? \App\Models\RawMaterial::where('shop_id', $shop->id)->orderBy('name')->get(['id', 'name', 'unit', 'cost_per_unit'])->map(fn ($m) => ['id' => (int) $m->id, 'name' => $m->name, 'unit' => $m->unit, 'unit_label' => $m->unit_label, 'cost_per_unit' => (float) $m->cost_per_unit])->values() : []) }},
             stockUnits: {{ Illuminate\Support\Js::from(array_merge(config('inventory.units'), $shop->custom_units ?? [])) }},
             isBranchMode: @js((bool) app(\App\Services\BranchContext::class)->id()),
             activeBranchName: @js(app(\App\Services\BranchContext::class)->branch()?->name),

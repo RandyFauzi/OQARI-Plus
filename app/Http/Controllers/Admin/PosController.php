@@ -72,7 +72,7 @@ class PosController extends Controller
             ->pluck('total_sold', 'product_id');
 
         $products = Product::where('shop_id', $shop->id)
-            ->with(['category', 'variants', 'modifierGroups.modifiers'])
+            ->with(['category', 'variants', 'modifierGroups.modifiers', 'recipes.rawMaterial'])
             ->orderBy('category_id')
             ->get()
             ->each(function (Product $product) use ($soldCounts): void {
@@ -80,7 +80,12 @@ class PosController extends Controller
                 $product->setAttribute('category_name', $product->category?->name ?? 'Menu');
             });
 
-        $products = app(BranchMenuResolver::class)->forCustomerMenu($products, app(BranchContext::class)->branch());
+        $activeBranch = app(BranchContext::class)->branch();
+        $products = app(BranchMenuResolver::class)->forCustomerMenu($products, $activeBranch);
+        $maxSellableMap = app(InventoryService::class)->maxSellableQuantities($shop->id, $products, $activeBranch?->id);
+        $products->each(function (Product $product) use ($maxSellableMap): void {
+            $product->setAttribute('max_sellable', $maxSellableMap[(int) $product->id] ?? null);
+        });
 
         // Unique category list for filter tabs
         $categories = $products

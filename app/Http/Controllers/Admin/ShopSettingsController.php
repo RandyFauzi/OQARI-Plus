@@ -38,6 +38,7 @@ class ShopSettingsController extends Controller
             'ordering_mode' => 'nullable|string|in:qr_menu,pickup_only',
             'sales_modes' => 'nullable',
             'is_open' => 'nullable|boolean',
+            'allow_negative_stock' => 'nullable|boolean',
             'slogan' => 'nullable|string|max:255',
             'font_family' => 'nullable|string|max:50',
             'title_font_family' => 'nullable|string|max:50',
@@ -98,6 +99,9 @@ class ShopSettingsController extends Controller
         }
         if ($request->has('is_open')) {
             $shop->is_open = $request->boolean('is_open');
+        }
+        if ($request->has('allow_negative_stock')) {
+            $shop->allow_negative_stock = $request->boolean('allow_negative_stock');
         }
         if ($request->has('slogan')) {
             $shop->slogan = $request->slogan;

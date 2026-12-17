@@ -219,7 +219,7 @@ class CreateOrderAction
 
             // Deduct inventory stock based on recipes
             if (! $awaitsStaticQris) {
-                app(InventoryService::class)->deductStockForOrder($order);
+                app(InventoryService::class)->deductStockForOrder($order, allowNegativeStock: (bool) $shop->allow_negative_stock);
             }
 
             if (class_exists(ActivityLog::class)) {

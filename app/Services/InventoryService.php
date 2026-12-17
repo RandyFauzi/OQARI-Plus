@@ -11,6 +11,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\RawMaterial;
 use App\Models\StockMutation;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -279,5 +280,47 @@ class InventoryService
         $product->update(['cogs' => $calculatedHpp]);
 
         return $calculatedHpp;
+    }
+
+    /**
+     * Compute maximum sellable portions per product based on outlet material balances.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return array<int, int|null>
+     */
+    public function maxSellableQuantities(int $shopId, Collection $products, ?int $branchId = null): array
+    {
+        if ($products->isEmpty()) {
+            return [];
+        }
+
+        $location = $this->location($shopId, InventoryLocation::Outlet, $branchId);
+        $balances = $location->balances()->pluck('quantity', 'raw_material_id');
+
+        $result = [];
+        foreach ($products as $product) {
+            $recipes = $product->recipes;
+            if (! $recipes || $recipes->isEmpty()) {
+                $result[(int) $product->id] = null;
+
+                continue;
+            }
+
+            $minPortions = null;
+            foreach ($recipes as $recipe) {
+                $required = (float) $recipe->amount;
+                if ($required <= 0) {
+                    continue;
+                }
+                $available = (float) ($balances->get($recipe->raw_material_id)
+                    ?? ($location->code === InventoryLocation::Outlet ? ($recipe->rawMaterial?->current_stock ?? 0) : 0));
+                $portions = max(0, (int) floor(($available + 1e-9) / $required));
+                $minPortions = $minPortions === null ? $portions : min($minPortions, $portions);
+            }
+
+            $result[(int) $product->id] = $minPortions;
+        }
+
+        return $result;
     }
 }

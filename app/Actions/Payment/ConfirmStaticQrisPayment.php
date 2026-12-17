@@ -48,7 +48,7 @@ class ConfirmStaticQrisPayment
             }
             $order->order_status = 'CONFIRMED';
             $order->save();
-            $this->inventory->deductStockForOrder($order);
+            $this->inventory->deductStockForOrder($order, allowNegativeStock: (bool) $order->shop?->allow_negative_stock);
 
             ActivityLog::create([
                 'shop_id' => $cashier->shop_id,
