@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Inventory\ManagePurchasing;
+use App\Actions\Inventory\UpdateMaterial;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateRawMaterialRequest;
 use App\Models\CashRegisterSession;
+use App\Models\InventoryBalance;
 use App\Models\PettyPurchase;
 use App\Models\PurchaseOrder;
 use App\Models\RawMaterial;
@@ -25,8 +28,20 @@ class PurchaseOrderController extends Controller
         $orders = PurchaseOrder::where('shop_id', $shop->id)->with('supplier')->withCount('items')->latest('id')->paginate(20);
         $suppliers = Supplier::where('shop_id', $shop->id)->orderBy('name')->get();
         $materials = ($user->can('manage-purchases') || $user->can('record-inventory-controls'))
-            ? RawMaterial::where('shop_id', $shop->id)->orderBy('name')->get(['id', 'name', 'unit', 'cost_per_unit'])
+            ? RawMaterial::where('shop_id', $shop->id)->withCount(['recipes', 'mutations'])->orderBy('name')->get(['id', 'name', 'unit', 'cost_per_unit', 'current_stock'])
             : collect();
+        $nonZeroBalanceIds = $materials->isNotEmpty()
+            ? InventoryBalance::whereIn('raw_material_id', $materials->pluck('id'))->where('quantity', '!=', 0)->pluck('raw_material_id')->all()
+            : [];
+        $unitLockedIds = $materials
+            ->filter(fn (RawMaterial $m): bool => (float) $m->current_stock != 0.0
+                || in_array($m->id, $nonZeroBalanceIds, true)
+                || ($m->recipes_count ?? 0) > 0
+                || ($m->mutations_count ?? 0) > 0)
+            ->pluck('id')
+            ->map(fn ($id): string => (string) $id)
+            ->values()
+            ->all();
 
         $pettyPurchases = ($user->can('record-inventory-controls') || $user->can('approve-inventory-controls')) && Schema::hasTable('petty_purchases')
             ? PettyPurchase::where('shop_id', $shop->id)
@@ -46,7 +61,7 @@ class PurchaseOrderController extends Controller
                 ->get()
             : collect();
 
-        return view('Admin.Dashboard.tabs.purchasing', compact('shop', 'orders', 'suppliers', 'materials', 'pettyPurchases', 'sessions'));
+        return view('Admin.Dashboard.tabs.purchasing', compact('shop', 'orders', 'suppliers', 'materials', 'unitLockedIds', 'pettyPurchases', 'sessions'));
     }
 
     public function show(Request $request, int $id): View
@@ -107,10 +122,30 @@ class PurchaseOrderController extends Controller
             'material' => [
                 'id' => (string) $material->id,
                 'name' => $material->name,
+                'unit' => strtolower((string) $material->unit),
                 'unit_label' => $material->unit_label,
                 'cost_per_unit' => (string) $material->cost_per_unit,
+                'unit_locked' => false,
             ],
         ], 201);
+    }
+
+    public function updateMaterial(UpdateRawMaterialRequest $request, int $id, UpdateMaterial $action): JsonResponse
+    {
+        $material = $action->execute($request->user(), $id, $request->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => "Jenis bahan {$material->name} berhasil diperbarui.",
+            'material' => [
+                'id' => (string) $material->id,
+                'name' => $material->name,
+                'unit' => strtolower((string) $material->unit),
+                'unit_label' => $material->unit_label,
+                'cost_per_unit' => (string) $material->cost_per_unit,
+                'unit_locked' => $action->isUnitLocked($material),
+            ],
+        ]);
     }
 
     public function destroyMaterial(Request $request, int $id): JsonResponse

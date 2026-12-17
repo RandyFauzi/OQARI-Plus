@@ -255,6 +255,30 @@ class PurchaseOrderTest extends TestCase
             'unit' => 'pack',
         ])->assertUnprocessable()->assertJsonValidationErrors('name');
 
+        // Edit material name & unit when unused
+        $this->patchJson(route('admin.purchases.materials.update', ['id' => $materialId]), [
+            'name' => 'Keju Mozzarella',
+            'unit' => 'kg',
+            'cost_per_unit' => 95000,
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('material.name', 'Keju Mozzarella')
+            ->assertJsonPath('material.unit', 'kg');
+
+        $this->assertDatabaseHas('raw_materials', [
+            'id' => $materialId,
+            'shop_id' => $owner->shop_id,
+            'name' => 'Keju Mozzarella',
+            'unit' => 'kg',
+        ]);
+
+        // Duplicate name rejected on update
+        RawMaterial::create(['shop_id' => $owner->shop_id, 'name' => 'Saus Tomat', 'unit' => 'botol']);
+        $this->patchJson(route('admin.purchases.materials.update', ['id' => $materialId]), [
+            'name' => 'saus tomat',
+            'unit' => 'kg',
+        ])->assertUnprocessable()->assertJsonValidationErrors('name');
+
         // Delete material dynamically
         $this->deleteJson(route('admin.purchases.materials.destroy', ['id' => $materialId]))
             ->assertOk()

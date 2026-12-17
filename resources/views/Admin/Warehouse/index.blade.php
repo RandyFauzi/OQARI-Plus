@@ -15,6 +15,8 @@
         $totalReadyItems = $materials->filter(fn ($m) => (float) ($warehouseBalances[$m->id] ?? 0) > 0)->count();
         $totalValuation = $materials->sum(fn ($m) => (float) ($warehouseBalances[$m->id] ?? 0) * (float) $m->cost_per_unit);
         $hasDispatchErrors = $errors->hasAny(['branch_id', 'items', 'items.*', 'notes', 'request_id']) || old('items') !== null;
+        $availableUnits = array_merge(config('inventory.units', []), $shop->custom_units ?? []);
+        $unitLockedMap = array_flip($unitLockedIds ?? []);
         $initialItems = collect(old('items', [['raw_material_id' => '', 'quantity' => '']]))
             ->values()
             ->map(fn ($row, $idx) => [
@@ -42,6 +44,25 @@
         reviseModalOpen: false,
         reviseSubmitting: false,
         reviseData: { id: '', material: '', unit: '', from: '', to: '', old_qty: 0, new_qty: '', reason: '', action: '' },
+        editMaterialModalOpen: false,
+        editMaterialSubmitting: false,
+        editMaterial: { id: '', name: '', unit: 'pcs', cost_per_unit: '0', minimum_stock: '0', unit_locked: false, action: '' },
+        openEditMaterialModal(id, name, unit, costPerUnit, minStock, unitLocked, actionUrl) {
+            this.editMaterial = {
+                id: String(id),
+                name: String(name ?? ''),
+                unit: String(unit ?? 'pcs').toLowerCase(),
+                cost_per_unit: String(costPerUnit ?? '0'),
+                minimum_stock: String(minStock ?? '0'),
+                unit_locked: Boolean(unitLocked),
+                action: actionUrl,
+            };
+            this.editMaterialSubmitting = false;
+            this.editMaterialModalOpen = true;
+        },
+        closeEditMaterialModal() {
+            this.editMaterialModalOpen = false;
+        },
         openReviseModal(id, material, unit, from, to, oldQty, actionUrl) {
             this.reviseData = { id, material, unit, from, to, old_qty: Number(oldQty || 0), new_qty: String(oldQty ?? ''), reason: '', action: actionUrl };
             this.reviseSubmitting = false;
@@ -115,7 +136,7 @@
             this.clientError = '';
             this.submitting = true;
         }
-    }" @keydown.escape.window="closeDispatchModal()">
+    }" @keydown.escape.window="closeDispatchModal(); closeEditMaterialModal()">
 
         {{-- Page Header --}}
         <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -259,13 +280,29 @@
                                     @endif
                                 </td>
                                 <td class="px-5 py-3.5 text-right">
-                                    <button type="button"
-                                            @click="openDispatchModal('{{ $material->id }}')"
-                                            @disabled($qty <= 0)
-                                            class="inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#ffd2b8] bg-[#fff6f0] px-3 text-[12px] font-semibold text-[#df5826] transition hover:bg-[#ffe9db] disabled:cursor-not-allowed disabled:opacity-40">
-                                        <i class="fas fa-arrow-right-from-bracket text-[10px]" aria-hidden="true"></i>
-                                        <span>Keluarkan</span>
-                                    </button>
+                                    <div class="inline-flex items-center justify-end gap-2">
+                                        <button type="button"
+                                                @click="openEditMaterialModal(
+                                                    '{{ $material->id }}',
+                                                    @js($material->name),
+                                                    @js(strtolower((string) $material->unit)),
+                                                    @js((string) (float) $material->cost_per_unit),
+                                                    @js((string) (float) $material->minimum_stock),
+                                                    {{ isset($unitLockedMap[(string) $material->id]) ? 'true' : 'false' }},
+                                                    @js(route('admin.warehouse.materials.update', ['id' => $material->id]))
+                                                )"
+                                                class="inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#e9ebf0] bg-white px-3 text-[12px] font-semibold text-[#53565a] transition hover:border-[#ffd2b8] hover:text-[#df5826]">
+                                            <i class="fas fa-pen-to-square text-[10px]" aria-hidden="true"></i>
+                                            <span>Edit</span>
+                                        </button>
+                                        <button type="button"
+                                                @click="openDispatchModal('{{ $material->id }}')"
+                                                @disabled($qty <= 0)
+                                                class="inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#ffd2b8] bg-[#fff6f0] px-3 text-[12px] font-semibold text-[#df5826] transition hover:bg-[#ffe9db] disabled:cursor-not-allowed disabled:opacity-40">
+                                            <i class="fas fa-arrow-right-from-bracket text-[10px]" aria-hidden="true"></i>
+                                            <span>Keluarkan</span>
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -820,5 +857,71 @@
                 </div>
             </div>
         @endcan
+
+        {{-- POPUP MODAL: EDIT DATA BAHAN --}}
+        <div x-show="editMaterialModalOpen" x-cloak class="fixed inset-0 z-[130] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div class="fixed inset-0 bg-black/50 backdrop-blur-[2px]" @click="closeEditMaterialModal()"></div>
+            <div class="relative z-10 w-full max-w-md overflow-hidden rounded-[16px] border border-[#e9ebf0] bg-white shadow-2xl">
+                <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+                    <div>
+                        <h2 class="text-[16px] font-bold text-[#111827]">Edit Data Bahan</h2>
+                        <p class="mt-0.5 text-[12px] text-[#7f837e]">Perbaiki nama bahan, satuan, harga satuan, atau stok minimum.</p>
+                    </div>
+                    <button type="button" @click="closeEditMaterialModal()" class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600" aria-label="Tutup modal Edit Data Bahan">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <form method="POST" :action="editMaterial.action" @submit="editMaterialSubmitting = true" class="space-y-4 p-6">
+                    @csrf
+                    @method('PATCH')
+                    <div class="space-y-1.5">
+                        <label class="block text-[12px] font-semibold text-[#111827]">Nama Bahan <span class="text-rose-500">*</span></label>
+                        <input type="text" name="name" x-model="editMaterial.name" maxlength="120" required
+                               placeholder="Contoh: Daging Patty"
+                               class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] text-[#111827] outline-none focus:border-[#df5826]">
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="block text-[12px] font-semibold text-[#111827]">Satuan <span class="text-rose-500">*</span></label>
+                        <template x-if="editMaterial.unit_locked">
+                            <input type="hidden" name="unit" :value="editMaterial.unit">
+                        </template>
+                        <select :name="editMaterial.unit_locked ? '' : 'unit'"
+                                x-model="editMaterial.unit"
+                                :disabled="editMaterial.unit_locked"
+                                class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3 text-[13px] text-[#111827] outline-none focus:border-[#df5826] disabled:cursor-not-allowed disabled:bg-[#f8f9fa] disabled:text-[#7f837e]">
+                            @foreach ($availableUnits as $unitKey => $unitLabel)
+                                <option value="{{ strtolower((string) $unitKey) }}">{{ $unitLabel }}</option>
+                            @endforeach
+                        </select>
+                        <p x-show="editMaterial.unit_locked" x-cloak class="text-[11px] text-amber-700">
+                            Satuan dikunci karena bahan sudah memiliki stok, resep, atau riwayat mutasi.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <label class="block text-[12px] font-semibold text-[#111827]">Harga Satuan (Rp)</label>
+                            <input type="number" name="cost_per_unit" x-model="editMaterial.cost_per_unit" min="0" step="0.000001"
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="block text-[12px] font-semibold text-[#111827]">Stok Minimum</label>
+                            <input type="number" name="minimum_stock" x-model="editMaterial.minimum_stock" min="0" step="0.000001"
+                                   class="h-[40px] w-full rounded-[10px] border border-[#e9ebf0] bg-white px-3.5 text-[13px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2.5 pt-2">
+                        <button type="button" @click="closeEditMaterialModal()"
+                                class="h-[38px] cursor-pointer rounded-[10px] border border-[#e9ebf0] bg-white px-4 text-[12px] font-semibold text-[#111827] hover:bg-gray-50">
+                            Batal
+                        </button>
+                        <button type="submit" :disabled="editMaterialSubmitting"
+                                class="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-[10px] bg-[#df5826] px-4 text-[12px] font-semibold text-white hover:bg-[#c94d00] disabled:opacity-60">
+                            <i class="fas fa-check text-[11px]" aria-hidden="true"></i>
+                            <span x-text="editMaterialSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </x-cafe-operation-page>

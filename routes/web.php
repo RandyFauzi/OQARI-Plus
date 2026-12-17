@@ -151,6 +151,7 @@ Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_in
     Route::get('/outlets', [WarehouseController::class, 'outlets'])->name('outlets');
     Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
     Route::patch('/transfers/{id}/revise', [WarehouseController::class, 'revise'])->whereNumber('id')->name('transfers.revise');
+    Route::patch('/materials/{id}', [WarehouseController::class, 'updateMaterial'])->whereNumber('id')->name('materials.update');
 });
 
 $operatingRoutes = function (): void {
@@ -310,6 +311,7 @@ $operatingRoutes = function (): void {
         Route::get('/{id}', [PurchaseOrderController::class, 'show'])->whereNumber('id')->name('show');
         Route::post('/suppliers', [PurchaseOrderController::class, 'addSupplier'])->middleware('can:manage-purchases')->name('suppliers.store');
         Route::post('/materials', [PurchaseOrderController::class, 'storeMaterial'])->middleware('can:manage-purchases')->name('materials.store');
+        Route::patch('/materials/{id}', [PurchaseOrderController::class, 'updateMaterial'])->whereNumber('id')->middleware('can:manage-purchases')->name('materials.update');
         Route::delete('/materials/{id}', [PurchaseOrderController::class, 'destroyMaterial'])->whereNumber('id')->middleware('can:manage-purchases')->name('materials.destroy');
         Route::post('/', [PurchaseOrderController::class, 'store'])->middleware('can:manage-purchases')->name('store');
         Route::post('/{id}/approve', [PurchaseOrderController::class, 'approve'])->whereNumber('id')->middleware('can:approve-purchases')->name('approve');

@@ -218,4 +218,68 @@ class WarehouseDispatchTest extends TestCase
             'entity_id' => $transfer->id,
         ]);
     }
+
+    public function test_warehouse_can_edit_material_and_locks_unit_when_stock_exists(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $adminGudang = User::factory()->create(['shop_id' => $shop->id, 'role' => 'warehouse']);
+        $typoMaterial = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'daging',
+            'unit' => 'pcs',
+            'cost_per_unit' => 100,
+            'current_stock' => 0,
+            'minimum_stock' => 0,
+        ]);
+
+        // Unused material: both name and unit can be corrected
+        $this->actingAs($adminGudang)->patch(route('admin.warehouse.materials.update', $typoMaterial), [
+            'name' => 'Daging Patty Sapi',
+            'unit' => 'kg',
+            'cost_per_unit' => 125000,
+            'minimum_stock' => 5,
+        ])->assertRedirect(route('admin.warehouse.index'));
+
+        $typoMaterial->refresh();
+        $this->assertSame('Daging Patty Sapi', $typoMaterial->name);
+        $this->assertSame('kg', $typoMaterial->unit);
+        $this->assertSame(125000.0, (float) $typoMaterial->cost_per_unit);
+        $this->assertSame(5.0, (float) $typoMaterial->minimum_stock);
+        $this->assertDatabaseHas('activity_logs', [
+            'shop_id' => $shop->id,
+            'user_id' => $adminGudang->id,
+            'action' => 'inventory.material_updated',
+            'entity_type' => RawMaterial::class,
+            'entity_id' => $typoMaterial->id,
+        ]);
+
+        // Once stock exists in warehouse, unit change is rejected while name update still works
+        $inventory = app(InventoryService::class);
+        $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
+        $inventory->move($typoMaterial, $warehouse, 10, 'in', 'PurchaseOrder', 1, 'Stok Masuk', $adminGudang->id);
+
+        $this->actingAs($adminGudang)->patch(route('admin.warehouse.materials.update', $typoMaterial), [
+            'name' => 'Daging Patty Premium',
+            'unit' => 'gram',
+            'cost_per_unit' => 130000,
+            'minimum_stock' => 5,
+        ])->assertSessionHasErrors('unit');
+
+        $this->actingAs($adminGudang)->patch(route('admin.warehouse.materials.update', $typoMaterial), [
+            'name' => 'Daging Patty Premium',
+            'unit' => 'kg',
+            'cost_per_unit' => 130000,
+            'minimum_stock' => 5,
+        ])->assertRedirect(route('admin.warehouse.index'));
+
+        $this->assertSame('Daging Patty Premium', $typoMaterial->fresh()->name);
+
+        // Cross-shop isolation
+        $otherShop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $otherUser = User::factory()->create(['shop_id' => $otherShop->id, 'role' => 'owner']);
+        $this->actingAs($otherUser)->patch(route('admin.warehouse.materials.update', $typoMaterial), [
+            'name' => 'Hijack',
+            'unit' => 'kg',
+        ])->assertNotFound();
+    }
 }

@@ -302,8 +302,10 @@
             $materialPayload = $materials->map(fn ($m) => [
                 'id' => (string) $m->id,
                 'name' => $m->name,
+                'unit' => strtolower((string) $m->unit),
                 'unit_label' => $m->unit_label ?? $m->unit,
                 'cost_per_unit' => (string) $m->cost_per_unit,
+                'unit_locked' => in_array((string) $m->id, $unitLockedIds ?? [], true),
             ])->values();
             $availableUnits = array_merge(config('inventory.units', []), $shop->custom_units ?? []);
             $pageOrders = $orders->getCollection();
@@ -321,6 +323,7 @@
 
         <div x-data="{
             materialsStoreUrl: '{{ route('admin.purchases.materials.store') }}',
+            materialsUpdateUrl: '{{ route('admin.purchases.materials.update', ['id' => '__ID__']) }}',
             materialsDestroyUrl: '{{ route('admin.purchases.materials.destroy', ['id' => '__ID__']) }}',
             csrfToken: '{{ csrf_token() }}',
             activeTab: @js($initialTab),
@@ -333,6 +336,9 @@
             materialSearchList: '',
             newMaterial: { name: '', unit: 'kg', cost_per_unit: '' },
             materialSubmitting: false,
+            editingMaterialId: null,
+            editingMaterial: { name: '', unit: 'kg', cost_per_unit: '', unit_locked: false },
+            materialUpdating: false,
             materialDeletingId: null,
             materialFeedback: '',
             materialError: '',
@@ -468,6 +474,63 @@
                     this.materialError = 'Terjadi kesalahan jaringan saat menyimpan jenis bahan.';
                 } finally {
                     this.materialSubmitting = false;
+                }
+            },
+            startEditMaterial(mat) {
+                this.editingMaterialId = mat.id;
+                this.editingMaterial = {
+                    name: mat.name || '',
+                    unit: (mat.unit || 'pcs').toLowerCase(),
+                    cost_per_unit: mat.cost_per_unit ?? '',
+                    unit_locked: Boolean(mat.unit_locked),
+                };
+                this.materialError = '';
+                this.materialFeedback = '';
+            },
+            cancelEditMaterial() {
+                this.editingMaterialId = null;
+            },
+            async submitEditMaterial() {
+                if (this.materialUpdating || !this.editingMaterialId) return;
+                const name = (this.editingMaterial.name || '').trim();
+                if (!name) {
+                    this.materialError = 'Nama jenis bahan wajib diisi.';
+                    return;
+                }
+                this.materialUpdating = true;
+                this.materialError = '';
+                this.materialFeedback = '';
+                try {
+                    const url = this.materialsUpdateUrl.replace('__ID__', this.editingMaterialId);
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                        body: JSON.stringify({
+                            name,
+                            unit: this.editingMaterial.unit || 'pcs',
+                            cost_per_unit: this.editingMaterial.cost_per_unit === '' ? 0 : this.editingMaterial.cost_per_unit,
+                        }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.materialError = data.errors?.name?.[0] || data.errors?.unit?.[0] || data.message || 'Gagal memperbarui jenis bahan.';
+                        return;
+                    }
+                    const idx = this.materials.findIndex(m => m.id === data.material.id);
+                    if (idx !== -1) {
+                        this.materials.splice(idx, 1, data.material);
+                    }
+                    this.materials.sort((a, b) => a.name.localeCompare(b.name));
+                    this.editingMaterialId = null;
+                    this.materialFeedback = data.message || 'Jenis bahan diperbarui.';
+                } catch (e) {
+                    this.materialError = 'Terjadi kesalahan jaringan saat memperbarui jenis bahan.';
+                } finally {
+                    this.materialUpdating = false;
                 }
             },
             async deleteMaterial(mat) {
@@ -1458,16 +1521,61 @@
 
                                 <div class="max-h-60 divide-y divide-[#f1f3f5] overflow-y-auto rounded-[12px] border border-[#e9ebf0]">
                                     <template x-for="mat in filteredMaterials(materialSearchList)" :key="mat.id">
-                                        <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12px] hover:bg-[#fafaf9]">
-                                            <div class="min-w-0">
-                                                <div class="font-semibold text-[#111827] truncate" x-text="mat.name"></div>
-                                                <div class="text-[11px] text-[#7f837e]" x-text="mat.unit_label + ' · HPP: ' + formatRupiah(mat.cost_per_unit)"></div>
+                                        <div class="px-3.5 py-2.5 text-[12px] hover:bg-[#fafaf9]">
+                                            <div x-show="editingMaterialId !== mat.id" class="flex items-center justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <div class="font-semibold text-[#111827] truncate" x-text="mat.name"></div>
+                                                    <div class="text-[11px] text-[#7f837e]" x-text="mat.unit_label + ' · HPP: ' + formatRupiah(mat.cost_per_unit)"></div>
+                                                </div>
+                                                <div class="flex shrink-0 items-center gap-1">
+                                                    <button type="button" @click="startEditMaterial(mat)"
+                                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#53565a] transition hover:bg-[#fff6f0] hover:text-[#df5826]"
+                                                            title="Edit jenis bahan">
+                                                        <i class="fas fa-pen-to-square text-[12px]" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button type="button" @click="deleteMaterial(mat)" :disabled="materialDeletingId === mat.id"
+                                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-rose-500 transition hover:bg-rose-50 disabled:opacity-40"
+                                                            title="Hapus jenis bahan">
+                                                        <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
                                             </div>
-                                            <button type="button" @click="deleteMaterial(mat)" :disabled="materialDeletingId === mat.id"
-                                                    class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-rose-500 transition hover:bg-rose-50 disabled:opacity-40"
-                                                    title="Hapus jenis bahan">
-                                                <i class="fas fa-trash-can text-[12px]" aria-hidden="true"></i>
-                                            </button>
+
+                                            <form x-show="editingMaterialId === mat.id" x-cloak @submit.prevent="submitEditMaterial()" class="space-y-2.5 rounded-[10px] border border-[#ffd2b8] bg-[#fffaf7] p-2.5">
+                                                <div class="grid gap-2 sm:grid-cols-12">
+                                                    <div class="sm:col-span-5">
+                                                        <input type="text" x-model="editingMaterial.name" maxlength="120" required placeholder="Nama bahan"
+                                                               class="h-[34px] w-full rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] text-[#111827] outline-none focus:border-[#df5826]">
+                                                    </div>
+                                                    <div class="sm:col-span-3">
+                                                        <select x-model="editingMaterial.unit" :disabled="editingMaterial.unit_locked"
+                                                                class="h-[34px] w-full rounded-[8px] border border-[#e9ebf0] bg-white px-2 text-[12px] text-[#111827] outline-none focus:border-[#df5826] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500">
+                                                            @foreach ($availableUnits as $unitKey => $unitLabel)
+                                                                <option value="{{ strtolower((string) $unitKey) }}">{{ $unitLabel }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                    </div>
+                                                    <div class="sm:col-span-4">
+                                                        <input type="number" x-model="editingMaterial.cost_per_unit" min="0" step="0.000001" placeholder="Harga satuan"
+                                                               class="h-[34px] w-full rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] tabular-nums text-[#111827] outline-none focus:border-[#df5826]">
+                                                    </div>
+                                                </div>
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span x-show="editingMaterial.unit_locked" class="text-[10.5px] text-amber-700">Satuan terkunci (sudah ada stok/resep/mutasi).</span>
+                                                    <span x-show="!editingMaterial.unit_locked" class="text-[10.5px] text-[#7f837e]">Nama &amp; satuan dapat diperbarui.</span>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <button type="button" @click="cancelEditMaterial()"
+                                                                class="h-[30px] cursor-pointer rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[11px] font-semibold text-[#53565a] hover:bg-gray-50">
+                                                            Batal
+                                                        </button>
+                                                        <button type="submit" :disabled="materialUpdating"
+                                                                class="inline-flex h-[30px] cursor-pointer items-center gap-1 rounded-[8px] bg-[#df5826] px-3 text-[11px] font-semibold text-white hover:bg-[#c94d00] disabled:opacity-60">
+                                                            <i class="fas fa-check text-[10px]" aria-hidden="true"></i>
+                                                            <span x-text="materialUpdating ? 'Menyimpan...' : 'Simpan'"></span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </form>
                                         </div>
                                     </template>
                                     <div x-show="filteredMaterials(materialSearchList).length === 0" class="px-4 py-6 text-center text-[12px] text-[#7f837e]">

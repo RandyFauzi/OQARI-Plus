@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Inventory\DispatchWarehouseToOutlet;
+use App\Actions\Inventory\UpdateMaterial;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DispatchWarehouseRequest;
+use App\Http\Requests\UpdateRawMaterialRequest;
 use App\Models\GoodsReceipt;
+use App\Models\InventoryBalance;
 use App\Models\InventoryLocation;
 use App\Models\RawMaterial;
 use App\Models\StockTransfer;
@@ -26,6 +29,19 @@ class WarehouseController extends Controller
         $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
 
         $materials = $this->prioritizedMaterials($shop->id);
+        $nonZeroBalanceIds = InventoryBalance::whereIn('raw_material_id', $materials->pluck('id'))
+            ->where('quantity', '!=', 0)
+            ->pluck('raw_material_id')
+            ->all();
+        $unitLockedIds = $materials
+            ->filter(fn (RawMaterial $m): bool => (float) $m->current_stock != 0.0
+                || in_array($m->id, $nonZeroBalanceIds, true)
+                || ($m->recipes_count ?? 0) > 0
+                || ($m->mutations_count ?? 0) > 0)
+            ->pluck('id')
+            ->map(fn ($id): string => (string) $id)
+            ->values()
+            ->all();
 
         $warehouseBalances = $warehouse->balances()
             ->pluck('quantity', 'raw_material_id');
@@ -53,6 +69,7 @@ class WarehouseController extends Controller
             'warehouse',
             'materials',
             'warehouseBalances',
+            'unitLockedIds',
             'branches',
             'dispatches',
             'receipts',
@@ -110,6 +127,7 @@ class WarehouseController extends Controller
     private function prioritizedMaterials(int $shopId)
     {
         return RawMaterial::where('shop_id', $shopId)
+            ->withCount(['recipes', 'mutations'])
             ->orderBy('name')
             ->get()
             ->sortBy(function (RawMaterial $material): array {
@@ -163,5 +181,14 @@ class WarehouseController extends Controller
 
         return redirect()->route('admin.warehouse.index')
             ->with('status', "Revisi barang keluar #{$transfer->id} berhasil disimpan dan tercatat di Log Aktivitas.");
+    }
+
+    public function updateMaterial(UpdateRawMaterialRequest $request, int $id, UpdateMaterial $action): RedirectResponse
+    {
+        $material = $action->execute($request->user(), $id, $request->validated());
+
+        return redirect()
+            ->route('admin.warehouse.index')
+            ->with('status', "Data bahan {$material->name} berhasil diperbarui.");
     }
 }
