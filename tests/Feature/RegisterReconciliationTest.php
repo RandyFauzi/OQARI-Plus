@@ -6,8 +6,11 @@ use App\Actions\Branch\ManageBranches;
 use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
+use App\Models\Order;
 use App\Models\Shop;
 use App\Models\User;
+use App\Models\VoidReason;
+use App\Models\VoidTransaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -483,6 +486,93 @@ class RegisterReconciliationTest extends TestCase
             ->assertOk()
             ->assertSee('Shift #'.$session->id)
             ->assertSee($cashier->name);
+    }
+
+    public function test_branch_register_index_renders_shift_with_and_without_void_transactions(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+        $branch = app(ManageBranches::class)->enable($shop, 'Outlet Utama');
+        $register = CashRegister::where('branch_id', $branch->id)->firstOrFail();
+        $session = CashRegisterSession::create([
+            'cash_register_id' => $register->id,
+            'user_id' => $owner->id,
+            'opened_at' => now(),
+            'status' => 'OPEN',
+            'opening_cash' => 100000,
+            'expected_cash' => 100000,
+            'actual_cash' => 0,
+            'difference' => 0,
+        ]);
+
+        // 1. Shift tanpa void tetap tampil normal
+        $this->actingAs($owner)
+            ->get(route('branch.admin.register.index', ['operatingBranch' => $branch->slug]))
+            ->assertOk()
+            ->assertViewHas('voidSummary', [
+                'count' => 0,
+                'total_void_amount' => 0.0,
+                'cash_refund_amount' => 0.0,
+                'non_cash_refund_amount' => 0.0,
+            ]);
+
+        // 2. Shift dengan transaksi void terkait order tetap tampil tanpa kolom orders.order_number
+        $order = Order::create([
+            'shop_id' => $shop->id,
+            'branch_id' => $branch->id,
+            'customer_name' => 'Pelanggan Void',
+            'payment_method' => 'CASH',
+            'subtotal' => 45000,
+            'discount_amount' => 0,
+            'tax_amount' => 0,
+            'service_charge_amount' => 0,
+            'grand_total' => 45000,
+            'total_cogs' => 15000,
+            'order_status' => 'VOIDED',
+            'payment_status' => 'REFUNDED',
+            'fulfillment_type' => 'TAKEAWAY',
+        ]);
+
+        $reason = VoidReason::create([
+            'code' => 'CUSTOMER_CANCEL_TEST',
+            'label' => 'Batal Pelanggan',
+            'requires_note' => false,
+            'requires_approval' => false,
+            'default_stock_action' => 'restock',
+            'is_active' => true,
+        ]);
+
+        VoidTransaction::create([
+            'shop_id' => $shop->id,
+            'branch_id' => $branch->id,
+            'void_number' => 'VOID-TEST-001',
+            'order_id' => $order->id,
+            'cash_register_session_id' => $session->id,
+            'scope' => 'order',
+            'void_reason_id' => $reason->id,
+            'reason_code' => $reason->code,
+            'total_void_amount' => 45000,
+            'cash_refund_amount' => 30000,
+            'non_cash_refund_amount' => 15000,
+            'requested_by' => $owner->id,
+            'approved_by' => $owner->id,
+            'voided_at' => now(),
+        ]);
+
+        $this->actingAs($owner)
+            ->get(route('branch.admin.register.index', ['operatingBranch' => $branch->slug]))
+            ->assertOk()
+            ->assertSee('VOID-TEST-001')
+            ->assertSee('#'.$order->id)
+            ->assertSee('45.000')
+            ->assertSee('30.000')
+            ->assertSee('15.000')
+            ->assertViewHas('voidSummary', [
+                'count' => 1,
+                'total_void_amount' => 45000.0,
+                'cash_refund_amount' => 30000.0,
+                'non_cash_refund_amount' => 15000.0,
+            ]);
     }
 
     /** @return array{User, CashRegisterSession} */

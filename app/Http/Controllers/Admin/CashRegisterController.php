@@ -225,7 +225,7 @@ class CashRegisterController extends Controller
         $shiftVoids = ($activeSession && Schema::hasTable('void_transactions'))
             ? VoidTransaction::where('shop_id', $user->shop_id)
                 ->where('cash_register_session_id', $activeSession->id)
-                ->with(['order:id,order_number', 'requester:id,name', 'approver:id,name', 'reason:id,label'])
+                ->with(['requester:id,name', 'approver:id,name', 'reason:id,label'])
                 ->latest('id')
                 ->get()
             : collect();

@@ -30,7 +30,33 @@ class EnsureAccountIsActive
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
             }
-            abort(403, 'Akun Anda tidak terdaftar pada toko domain ini.');
+
+            if ($request->expectsJson()) {
+                abort(403, 'Akun Anda tidak terdaftar pada toko domain ini.');
+            }
+
+            $loginPath = route('login', [], false);
+            $appUrl = rtrim((string) config('app.url', ''), '/');
+            $appHost = (string) parse_url($appUrl, PHP_URL_HOST);
+            $systemHosts = array_map('strtolower', (array) config('custom_domains.system_hosts', []));
+            $cnameTarget = (string) config('custom_domains.cname_target', 'oqariplus.appku.site');
+
+            if ($appUrl !== '' && $appHost !== '' && in_array(strtolower($appHost), $systemHosts, true) && ! in_array(strtolower($appHost), ['localhost', '127.0.0.1'], true)) {
+                $mainBaseUrl = $appUrl;
+                $mainLoginHost = $appHost;
+            } else {
+                $mainBaseUrl = 'https://'.$cnameTarget;
+                $mainLoginHost = $cnameTarget;
+            }
+
+            return response()->view('errors.custom-domain-mismatch', [
+                'shopName' => $customShop->name,
+                'currentHost' => $request->getHost(),
+                'mainLoginHost' => $mainLoginHost,
+                'mainLoginUrl' => $mainBaseUrl.$loginPath,
+                'shopLoginUrl' => $request->getSchemeAndHttpHost().$loginPath,
+                'storefrontUrl' => $request->getSchemeAndHttpHost().'/',
+            ], 403);
         }
 
         return $next($request);
