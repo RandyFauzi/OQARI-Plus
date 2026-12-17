@@ -36,6 +36,7 @@ $groups = [
     ],
     'Laporan' => [
         ['view-customers', 'Pelanggan', 'fa-address-book', $showOwnerDashboard ? 'admin.owner.customers.index' : 'admin.customers.index', null],
+        ['manage-settings', 'Kritik & Saran', 'fa-comment-dots', 'admin.feedbacks.index', null],
         ['view-reports', 'Laporan Keuangan', 'fa-book', 'admin.reports.index', 'images/sparta/nav-laporan.svg'],
         ['view-reports', 'Log Aktivitas', 'fa-clock-rotate-left', 'admin.activity-logs.index', 'images/sparta/nav-log.svg'],
     ],
@@ -58,7 +59,7 @@ $groups = [
 if ($cafe?->branches_enabled && $member->role === 'owner' && !$activeBranch) {
     $businessRoutes = [
         'admin.menu.index', 'admin.addons.index', 'admin.warehouse.index', 'admin.warehouse.outlets', 'admin.purchases.index', 'admin.production.index',
-        'admin.users.index', 'admin.attendance.index', 'admin.checklists.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.owner.import.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index',
+        'admin.users.index', 'admin.attendance.index', 'admin.checklists.index', 'admin.settings.index', 'admin.integrations.whatsapp', 'admin.custom-domain.index', 'admin.owner.import.index', 'admin.hpp.index', 'admin.vouchers.index', 'admin.owner.customers.index', 'admin.feedbacks.index',
     ];
     $groups = array_map(fn (array $links) => array_filter($links, fn (array $link) => in_array($link[3], $businessRoutes, true)), $groups);
 }

@@ -130,9 +130,11 @@ class CustomDomainTest extends TestCase
 
         $this->assertTrue($verified->fresh()->isActive());
 
-        // Now storefront is live on /menu and root / redirects to dashboard login
+        // Now storefront is live on /menu and root / renders Landing Page
         $this->get('http://order.burgerkat.com/')
-            ->assertRedirect('http://order.burgerkat.com/admin/login');
+            ->assertOk()
+            ->assertSee('Burgerkat Hostinger')
+            ->assertSee('Kritik & Saran');
 
         $this->get('http://order.burgerkat.com/menu')
             ->assertOk()
@@ -208,9 +210,11 @@ class CustomDomainTest extends TestCase
 
         $shop->forceFill(['branches_enabled' => true])->save();
 
-        // Custom domain root / redirects guest to login, owner to dashboard, and /menu renders storefront
+        // Custom domain root / renders Landing Page for guests, redirects owner to dashboard, and /menu renders storefront
         $this->get('http://order.burgerkat.com/')
-            ->assertRedirect('http://order.burgerkat.com/admin/login');
+            ->assertOk()
+            ->assertSee('Burgerkat Custom')
+            ->assertSee('Hubungi Admin');
 
         $this->actingAs($owner)
             ->get('http://order.burgerkat.com/')

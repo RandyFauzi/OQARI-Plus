@@ -1277,6 +1277,13 @@ const getCsrfToken = () =>
                         show_tiktok: true,
                         show_maps: true
                     }, window.INITIAL_DATA.shop?.social_settings || {}),
+                    landing_page_settings: Object.assign({
+                        enabled: true,
+                        admin_whatsapp: '085252035523',
+                        headline: '',
+                        subheadline: '',
+                        template: ''
+                    }, window.INITIAL_DATA.shop?.landing_page_settings || {}),
                     whatsapp_number: window.INITIAL_DATA.shop?.whatsapp_number || '',
                     maps_link: window.INITIAL_DATA.shop?.maps_link || '',
                     is_banner_active: window.INITIAL_DATA.shop?.is_banner_active ?? true,
@@ -4974,6 +4981,7 @@ if (res.ok) {
                     formData.append('instagram_link', this.settings.instagram_link || '');
                     formData.append('tiktok_link', this.settings.tiktok_link || '');
                     formData.append('social_settings', JSON.stringify(this.settings.social_settings));
+                    formData.append('landing_page_settings', JSON.stringify(this.settings.landing_page_settings || {}));
                     formData.append('whatsapp_number', this.settings.whatsapp_number || '');
                     formData.append('maps_link', this.settings.maps_link || '');
                     

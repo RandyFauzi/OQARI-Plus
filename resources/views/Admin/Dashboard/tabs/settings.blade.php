@@ -886,6 +886,59 @@
                     </div>
                 </div>
 
+                <!-- Section 5B: Landing Page Custom Domain -->
+                <div class="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-line overflow-hidden">
+                    <div class="p-6 border-b border-line bg-gray-50/50 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-lg text-ink">Landing Page Custom Domain</h3>
+                            <p class="text-xs text-muted">Atur halaman depan saat domain kustom toko dibuka (tombol Pesan, Kritik &amp; Saran, dan Hubungi Admin).</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center text-lg shadow-2xs">
+                            <i class="fas fa-globe"></i>
+                        </div>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <label class="flex items-center justify-between rounded-xl border border-line bg-ivory/30 p-4 cursor-pointer">
+                            <div>
+                                <span class="text-sm font-bold text-ink block">Aktifkan Landing Page Custom Domain</span>
+                                <span class="text-xs text-muted">Jika aktif, membuka root domain toko menampilkan Landing Page (bukan langsung ke halaman login).</span>
+                            </div>
+                            <input type="checkbox" x-model="settings.landing_page_settings.enabled" class="w-5 h-5 text-primary rounded border-gray-300 focus:ring-primary">
+                        </label>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-ink mb-1.5">Nomor WhatsApp Admin (Hubungi Admin)</label>
+                                <input type="text" x-model="settings.landing_page_settings.admin_whatsapp"
+                                       class="w-full border border-line rounded-xl px-3.5 py-2.5 text-xs focus:border-primary focus:outline-none"
+                                       placeholder="085252035523">
+                                <p class="text-[11px] text-muted mt-1">Default: 085252035523. Otomatis diarahkan ke link WhatsApp.</p>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-ink mb-1.5">Judul / Headline Landing Page</label>
+                                <input type="text" x-model="settings.landing_page_settings.headline"
+                                       class="w-full border border-line rounded-xl px-3.5 py-2.5 text-xs focus:border-primary focus:outline-none"
+                                       placeholder="Kosongkan untuk memakai nama toko">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-ink mb-1.5">Deskripsi / Subjudul Landing Page</label>
+                            <textarea rows="2" x-model="settings.landing_page_settings.subheadline"
+                                      class="w-full border border-line rounded-xl px-3.5 py-2.5 text-xs focus:border-primary focus:outline-none"
+                                      placeholder="Pesan singkat sambutan untuk pelanggan..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-ink mb-1.5">Template Custom Blade (Opsional)</label>
+                            <input type="text" x-model="settings.landing_page_settings.template"
+                                   class="w-full border border-line rounded-xl px-3.5 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                                   placeholder="Kosongkan untuk template default">
+                            <p class="text-[11px] text-muted mt-1">Jika diisi (mis. <code>burgerkat</code>), sistem akan mencari view <code>resources/views/shop/landing/custom/burgerkat.blade.php</code>.</p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Section 6: Pengaturan Highlight Menu & Promosi Pelanggan -->
                 <div class="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-line overflow-hidden">
                     <div class="p-6 border-b border-line bg-gray-50/50 flex items-center justify-between">

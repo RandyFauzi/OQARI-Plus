@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ChecklistController;
 use App\Http\Controllers\Admin\CustomDomainController;
 use App\Http\Controllers\Admin\CustomerPurchaseController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FeedbackController;
 use App\Http\Controllers\Admin\HppCalculatorController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\InventoryControlsController;
@@ -39,6 +40,7 @@ use App\Http\Controllers\Admin\WhatsappIntegrationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\StorefrontLandingController;
 use App\Http\Controllers\SuperAdmin\AuditLogController;
 use App\Http\Controllers\SuperAdmin\IntegrationMonitorController;
 use App\Http\Controllers\SuperAdmin\RetentionController;
@@ -64,7 +66,7 @@ Route::get('/', function (Request $request) {
             $request->session()->regenerateToken();
         }
 
-        return redirect()->route('login');
+        return app(StorefrontLandingController::class)->show($request);
     }
 
     $dashboardUrl = null;
@@ -78,6 +80,13 @@ Route::get('/', function (Request $request) {
 Route::get('/harga', function () {
     return view('harga');
 })->name('harga');
+
+Route::middleware(['auth', 'can:manage-settings'])->controller(FeedbackController::class)
+    ->prefix('admin/feedbacks')->name('admin.feedbacks.')->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/{feedback}/read', 'markRead')->whereNumber('feedback')->name('read');
+        Route::delete('/{feedback}', 'destroy')->whereNumber('feedback')->name('destroy');
+    });
 
 Route::get('/admin/owner/dashboard', OwnerDashboardController::class)
     ->middleware(['auth', 'schema:branches,orders'])->name('admin.owner.dashboard');
@@ -478,6 +487,7 @@ Route::get('/tracking', [ShopController::class, 'trackingCustomDomain'])->name('
 Route::post('/voucher/validate', [ShopController::class, 'validateVoucherCustomDomain'])->middleware(['throttle:30,1', 'schema:checkout'])->name('custom-domain.voucher.validate');
 Route::post('/stock-check', [ShopController::class, 'checkStockCustomDomain'])->middleware(['throttle:30,1', 'schema:catalog'])->name('custom-domain.stock-check');
 Route::post('/order', [ShopController::class, 'submitOrderCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.order.submit');
+Route::post('/kritik-saran', [StorefrontLandingController::class, 'storeFeedback'])->middleware('throttle:10,1')->name('custom-domain.feedback.store');
 
 Route::get('/menu/{branchSlug}', [ShopController::class, 'showBranchCustomDomain'])->middleware('schema:catalog')->name('custom-domain.branch.menu');
 Route::get('/menu/{branchSlug}/cart', [ShopController::class, 'cartBranchCustomDomain'])->name('custom-domain.branch.cart');
@@ -486,7 +496,9 @@ Route::post('/menu/{branchSlug}/voucher/validate', [ShopController::class, 'vali
 Route::post('/menu/{branchSlug}/stock-check', [ShopController::class, 'checkStockBranchCustomDomain'])->middleware(['throttle:30,1', 'schema:catalog'])->name('custom-domain.branch.stock-check');
 Route::post('/menu/{branchSlug}/order', [ShopController::class, 'submitOrderBranchCustomDomain'])->middleware(['throttle:20,1', 'schema:checkout'])->name('custom-domain.branch.order.submit');
 
-// Public Customer Menu
+// Public Customer Menu & Landing
+Route::get('/{slug}/landing', [StorefrontLandingController::class, 'show'])->name('shop.landing');
+Route::post('/{slug}/kritik-saran', [StorefrontLandingController::class, 'storeFeedback'])->middleware('throttle:10,1')->name('shop.feedback.store');
 Route::get('/{slug}', [ShopController::class, 'show'])->middleware('schema:catalog')->name('shop.menu');
 Route::get('/{slug}/cart', [ShopController::class, 'cart'])->name('shop.cart');
 Route::get('/{slug}/tracking', [ShopController::class, 'tracking'])->name('shop.tracking');
@@ -496,7 +508,7 @@ Route::post('/{slug}/order', [ShopController::class, 'submitOrder'])->middleware
 
 // Branch-scoped Public Customer Menu
 Route::get('/{slug}/{branchSlug}', [ShopController::class, 'showBranch'])
-    ->where('branchSlug', '(?!cart$|tracking$)[^/]+')
+    ->where('branchSlug', '(?!cart$|tracking$|landing$|kritik-saran$)[^/]+')
     ->middleware('schema:catalog')
     ->name('shop.branch.menu');
 Route::get('/{slug}/{branchSlug}/cart', [ShopController::class, 'cartBranch'])->name('shop.branch.cart');

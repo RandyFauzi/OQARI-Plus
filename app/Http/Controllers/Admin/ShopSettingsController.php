@@ -50,6 +50,7 @@ class ShopSettingsController extends Controller
             'instagram_link' => 'nullable|string|max:255',
             'tiktok_link' => 'nullable|string|max:255',
             'social_settings' => 'nullable',
+            'landing_page_settings' => 'nullable',
             'whatsapp_number' => 'nullable|string|max:50',
             'maps_link' => 'nullable|string|max:500',
             'operating_hours' => 'nullable|string',
@@ -162,6 +163,19 @@ class ShopSettingsController extends Controller
         if ($request->has('social_settings')) {
             $social = $request->input('social_settings');
             $shop->social_settings = is_array($social) ? $social : json_decode($social, true);
+        }
+        if ($request->has('landing_page_settings') && Schema::hasColumn('shops', 'landing_page_settings')) {
+            $rawLanding = $request->input('landing_page_settings');
+            $decodedLanding = is_array($rawLanding) ? $rawLanding : json_decode((string) $rawLanding, true);
+            if (is_array($decodedLanding)) {
+                $shop->landing_page_settings = [
+                    'enabled' => array_key_exists('enabled', $decodedLanding) ? (bool) $decodedLanding['enabled'] : true,
+                    'admin_whatsapp' => trim((string) ($decodedLanding['admin_whatsapp'] ?? '')) ?: '085252035523',
+                    'headline' => mb_substr(trim((string) ($decodedLanding['headline'] ?? '')), 0, 120),
+                    'subheadline' => mb_substr(trim((string) ($decodedLanding['subheadline'] ?? '')), 0, 500),
+                    'template' => Str::slug((string) ($decodedLanding['template'] ?? '')),
+                ];
+            }
         }
         if ($request->has('whatsapp_number')) {
             $shop->whatsapp_number = $request->whatsapp_number;

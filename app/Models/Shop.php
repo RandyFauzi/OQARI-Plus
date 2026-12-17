@@ -74,6 +74,7 @@ class Shop extends Model
         'gobiz_refresh_token',
         'gobiz_token_expires_at',
         'operating_hours',
+        'landing_page_settings',
         'custom_units',
         'status',
         'trial_ends_at',
@@ -99,6 +100,7 @@ class Shop extends Model
     protected $casts = [
         'banner_paths' => 'array',
         'social_settings' => 'array',
+        'landing_page_settings' => 'array',
         'operating_hours' => 'array',
         'custom_units' => 'array',
         'sales_modes' => 'array',
@@ -161,6 +163,54 @@ class Shop extends Model
             'source' => 'none',
             'branch_name' => $branch?->name,
         ];
+    }
+
+    /**
+     * @return array{
+     *     enabled: bool,
+     *     template: string,
+     *     headline: string,
+     *     subheadline: string,
+     *     admin_whatsapp: string,
+     *     order_button_label: string,
+     *     feedback_button_label: string,
+     *     contact_button_label: string,
+     * }
+     */
+    public function landingPageConfig(): array
+    {
+        $settings = is_array($this->landing_page_settings) ? $this->landing_page_settings : [];
+        $adminWhatsapp = trim((string) ($settings['admin_whatsapp'] ?? ''));
+        if ($adminWhatsapp === '') {
+            $adminWhatsapp = '085252035523';
+        }
+
+        return [
+            'enabled' => array_key_exists('enabled', $settings) ? (bool) $settings['enabled'] : true,
+            'template' => trim((string) ($settings['template'] ?? '')) ?: (string) $this->slug,
+            'headline' => trim((string) ($settings['headline'] ?? '')) ?: (string) $this->name,
+            'subheadline' => trim((string) ($settings['subheadline'] ?? '')) ?: ($this->slogan ?: 'Selamat datang! Pesan menu favorit Anda dengan cepat atau kirimkan kritik & saran untuk pelayanan terbaik kami.'),
+            'admin_whatsapp' => $adminWhatsapp,
+            'order_button_label' => trim((string) ($settings['order_button_label'] ?? '')) ?: 'Pesan',
+            'feedback_button_label' => trim((string) ($settings['feedback_button_label'] ?? '')) ?: 'Kritik & Saran',
+            'contact_button_label' => trim((string) ($settings['contact_button_label'] ?? '')) ?: 'Hubungi Admin',
+        ];
+    }
+
+    public function landingWhatsappUrl(): string
+    {
+        $raw = $this->landingPageConfig()['admin_whatsapp'];
+        $digits = preg_replace('/\D+/', '', $raw) ?: '6285252035523';
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        }
+
+        return 'https://wa.me/'.$digits;
+    }
+
+    public function feedbacks()
+    {
+        return $this->hasMany(ShopFeedback::class);
     }
 
     /** @return list<string> */
