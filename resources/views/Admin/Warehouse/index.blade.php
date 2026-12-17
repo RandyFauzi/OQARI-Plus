@@ -217,6 +217,55 @@
             </div>
         </dl>
 
+        @if(($pendingIncomingTransfers ?? collect())->isNotEmpty())
+            <section class="rounded-[14px] border border-emerald-200 bg-emerald-50/60 p-4 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                            <i class="fas fa-truck-arrow-right text-sm" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h2 class="text-[14px] font-bold text-[#111827]">Barang Masuk Menunggu Konfirmasi ({{ $pendingIncomingTransfers->count() }})</h2>
+                            <p class="text-[12px] text-[#53565a]">Konfirmasi penerimaan agar stok langsung masuk ke saldo Gudang Utama.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    @foreach($pendingIncomingTransfers as $incoming)
+                        <div class="flex flex-col gap-3 rounded-[10px] border border-emerald-200/80 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[13px] font-bold text-[#111827]">{{ $incoming->rawMaterial?->name ?? '-' }}</span>
+                                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                        {{ $incoming->fromLocation?->name ?? 'Central Kitchen' }} → Gudang Utama
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 text-[12px] text-[#53565a]">
+                                    Dikirim: <strong>{{ $format($incoming->sent_quantity) }}</strong> {{ $incoming->rawMaterial?->unit_label }}
+                                    @if((float) $incoming->received_quantity > 0)
+                                        · Sudah diterima: <strong>{{ $format($incoming->received_quantity) }}</strong>
+                                    @endif
+                                </p>
+                            </div>
+                            <form method="POST" action="{{ route('admin.warehouse.transfers.receive', $incoming) }}" class="flex items-center gap-2">
+                                @csrf
+                                <input type="number" name="quantity" step="0.000001"
+                                       min="{{ max(0.000001, (float) $incoming->received_quantity) }}"
+                                       max="{{ (float) $incoming->sent_quantity }}"
+                                       value="{{ $format($incoming->sent_quantity) }}"
+                                       class="h-[36px] w-28 rounded-[8px] border border-[#e9ebf0] bg-white px-2.5 text-[12px] tabular-nums text-[#111827] outline-none focus:border-emerald-600" required>
+                                <button type="submit"
+                                        class="inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-[8px] bg-emerald-600 px-3.5 text-[12px] font-semibold text-white transition hover:bg-emerald-700">
+                                    <i class="fas fa-check text-[11px]" aria-hidden="true"></i>
+                                    <span>Konfirmasi Masuk</span>
+                                </button>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         {{-- Navigation Tabs --}}
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9ebf0] pb-3">
             <div class="flex flex-wrap items-center gap-2">

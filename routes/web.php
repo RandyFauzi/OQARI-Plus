@@ -151,6 +151,7 @@ Route::middleware(['auth', 'can:access-warehouse', 'schema:inventory,location_in
     Route::get('/outlets', [WarehouseController::class, 'outlets'])->name('outlets');
     Route::post('/dispatch', [WarehouseController::class, 'dispatch'])->name('dispatch');
     Route::patch('/transfers/{id}/revise', [WarehouseController::class, 'revise'])->whereNumber('id')->name('transfers.revise');
+    Route::post('/transfers/{id}/receive', [WarehouseController::class, 'receive'])->whereNumber('id')->name('transfers.receive');
     Route::patch('/materials/{id}', [WarehouseController::class, 'updateMaterial'])->whereNumber('id')->name('materials.update');
 });
 
@@ -322,7 +323,7 @@ $operatingRoutes = function (): void {
         Route::get('/', [LocationInventoryController::class, 'index'])->name('index');
         Route::post('/warehouse-stock', [LocationInventoryController::class, 'stock'])->middleware('can:dispatch-stock')->name('stock');
         Route::post('/transfers', [LocationInventoryController::class, 'send'])->middleware('can:dispatch-stock')->name('send');
-        Route::post('/transfers/{id}/receive', [LocationInventoryController::class, 'receive'])->whereNumber('id')->middleware('can:receive-stock')->name('receive');
+        Route::post('/transfers/{id}/receive', [LocationInventoryController::class, 'receive'])->whereNumber('id')->name('receive');
         Route::post('/modifier-recipes', [LocationInventoryController::class, 'saveModifierRecipe'])->middleware('can:manage-hpp')->name('modifier-recipe');
     });
 

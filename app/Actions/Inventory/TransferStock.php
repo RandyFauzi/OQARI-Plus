@@ -77,6 +77,13 @@ class TransferStock
     {
         return DB::transaction(function () use ($user, $transferId, $totalReceived): StockTransfer {
             $transfer = StockTransfer::where('shop_id', $user->shop_id)->whereKey($transferId)->lockForUpdate()->firstOrFail();
+            $toLocation = $transfer->toLocation;
+            if ($toLocation && in_array($toLocation->code, [InventoryLocation::Warehouse, InventoryLocation::Kitchen], true)) {
+                abort_unless($user->can('dispatch-stock') || $user->can('receive-stock'), 403);
+            } else {
+                abort_unless($user->can('receive-stock'), 403);
+            }
+
             if ($branchId = app(BranchContext::class)->id((int) $user->shop_id)) {
                 if ($user->role !== 'owner' || $transfer->toLocation->branch_id !== null) {
                     abort_unless((int) $transfer->toLocation->branch_id === $branchId, 404);

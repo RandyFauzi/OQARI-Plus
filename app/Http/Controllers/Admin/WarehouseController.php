@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Inventory\DispatchWarehouseToOutlet;
+use App\Actions\Inventory\TransferStock;
 use App\Actions\Inventory\UpdateMaterial;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DispatchWarehouseRequest;
@@ -64,6 +65,15 @@ class WarehouseController extends Controller
                 ->get()
             : collect();
 
+        $pendingIncomingTransfers = Schema::hasTable('stock_transfers')
+            ? StockTransfer::where('shop_id', $shop->id)
+                ->where('to_location_id', $warehouse->id)
+                ->whereColumn('received_quantity', '<', 'sent_quantity')
+                ->with(['rawMaterial', 'fromLocation', 'sender'])
+                ->latest('id')
+                ->get()
+            : collect();
+
         return view('Admin.Warehouse.index', compact(
             'shop',
             'warehouse',
@@ -73,6 +83,7 @@ class WarehouseController extends Controller
             'branches',
             'dispatches',
             'receipts',
+            'pendingIncomingTransfers',
         ));
     }
 
@@ -181,6 +192,20 @@ class WarehouseController extends Controller
 
         return redirect()->route('admin.warehouse.index')
             ->with('status', "Revisi barang keluar #{$transfer->id} berhasil disimpan dan tercatat di Log Aktivitas.");
+    }
+
+    public function receive(Request $request, int $id, TransferStock $transfer): RedirectResponse
+    {
+        abort_unless($request->user()->can('dispatch-stock') || $request->user()->can('receive-stock'), 403);
+        $data = $request->validate([
+            'quantity' => ['required', 'numeric', 'decimal:0,6', 'between:0.000001,999999999.999999'],
+        ]);
+
+        $record = $transfer->receive($request->user(), $id, (float) $data['quantity']);
+
+        return redirect()
+            ->route('admin.warehouse.index')
+            ->with('status', "Barang masuk {$record->rawMaterial?->name} ke Gudang Utama berhasil dikonfirmasi.");
     }
 
     public function updateMaterial(UpdateRawMaterialRequest $request, int $id, UpdateMaterial $action): RedirectResponse

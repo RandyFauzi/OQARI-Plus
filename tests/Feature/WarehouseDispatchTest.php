@@ -282,4 +282,47 @@ class WarehouseDispatchTest extends TestCase
             'unit' => 'kg',
         ])->assertNotFound();
     }
+
+    public function test_warehouse_staff_can_confirm_incoming_kitchen_to_warehouse_transfer(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $adminGudang = User::factory()->create(['shop_id' => $shop->id, 'role' => 'warehouse']);
+        $patty = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'Patty Jadi',
+            'unit' => 'pcs',
+            'cost_per_unit' => 5000,
+        ]);
+
+        $inventory = app(InventoryService::class);
+        $kitchen = $inventory->location($shop->id, InventoryLocation::Kitchen);
+        $warehouse = $inventory->location($shop->id, InventoryLocation::Warehouse);
+        $inventory->move($patty, $kitchen, 25, 'in', 'ProductionWorkOrder', 1, 'Hasil produksi', $adminGudang->id);
+
+        // Kirim via /admin/inventory/locations/transfers (kitchen-warehouse)
+        $this->actingAs($adminGudang)->post(route('admin.inventory.locations.send'), [
+            'raw_material_id' => $patty->id,
+            'quantity' => 25,
+            'request_id' => (string) Str::uuid(),
+            'route' => 'kitchen-warehouse',
+        ])->assertRedirect();
+
+        $transfer = StockTransfer::where('shop_id', $shop->id)->sole();
+        $this->assertSame(0.0, (float) $kitchen->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(0.0, (float) ($warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity') ?? 0));
+
+        // Halaman Stok Gudang Utama menampilkan barang masuk menunggu konfirmasi
+        $this->actingAs($adminGudang)->get(route('admin.warehouse.index'))
+            ->assertOk()
+            ->assertSee('Barang Masuk Menunggu Konfirmasi')
+            ->assertSee('Patty Jadi');
+
+        // Admin Gudang (tanpa receive-stock) bisa konfirmasi masuk ke Gudang Utama
+        $this->actingAs($adminGudang)->post(route('admin.warehouse.transfers.receive', $transfer), [
+            'quantity' => 25,
+        ])->assertRedirect(route('admin.warehouse.index'));
+
+        $this->assertSame(25.0, (float) $warehouse->balances()->where('raw_material_id', $patty->id)->value('quantity'));
+        $this->assertSame(25.0, (float) $transfer->fresh()->received_quantity);
+    }
 }

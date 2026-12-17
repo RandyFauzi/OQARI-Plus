@@ -334,8 +334,11 @@
                                 </div>
                             </div>
 
-                            @can('receive-stock')
-                                @if ($transfer->remainingQuantity() > 0)
+                            @php
+                                $canConfirmTransfer = auth()->user()->can('receive-stock')
+                                    || (in_array($transfer->toLocation?->code, [\App\Models\InventoryLocation::Warehouse, \App\Models\InventoryLocation::Kitchen], true) && auth()->user()->can('dispatch-stock'));
+                            @endphp
+                            @if ($canConfirmTransfer && $transfer->remainingQuantity() > 0)
                                     <form method="POST" action="{{ route('admin.inventory.locations.receive', $transfer) }}" class="flex flex-wrap items-end gap-2">
                                         @csrf
                                         <label class="space-y-1 text-[11px] font-semibold text-[#53565a]">
@@ -350,8 +353,7 @@
                                             Konfirmasi
                                         </button>
                                     </form>
-                                @endif
-                            @endcan
+                            @endif
                         </article>
                     @empty
                         <p class="py-8 text-center text-[13px] text-[#7f837e]">Belum ada transfer.</p>
