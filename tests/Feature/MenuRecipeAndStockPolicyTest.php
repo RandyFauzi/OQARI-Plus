@@ -153,4 +153,43 @@ class MenuRecipeAndStockPolicyTest extends TestCase
             ->assertOk()
             ->assertSee('Sisa ~3 porsi');
     }
+
+    public function test_web_order_menu_marks_items_sold_out_when_material_is_empty_in_strict_mode(): void
+    {
+        $shop = Shop::factory()->create([
+            'onboarding_status' => 'completed',
+            'allow_negative_stock' => false,
+        ]);
+        $category = Category::create(['shop_id' => $shop->id, 'name' => 'Burger', 'is_active' => true]);
+        $patty = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'Patty Sapi',
+            'unit' => 'pcs',
+            'cost_per_unit' => 5000,
+            'current_stock' => 0,
+        ]);
+        $product = Product::create([
+            'shop_id' => $shop->id,
+            'category_id' => $category->id,
+            'name' => 'Jagoan Burger',
+            'price' => 25000,
+            'cogs' => 5000,
+            'is_sold_out' => false,
+        ]);
+        $product->recipes()->create([
+            'raw_material_id' => $patty->id,
+            'amount' => 1,
+        ]);
+
+        // Strict mode with 0 stock -> is_material_sold_out is true on web order menu
+        $this->get(route('shop.menu', ['slug' => $shop->slug]))
+            ->assertOk()
+            ->assertSee('"is_material_sold_out":true', false);
+
+        // Flexible mode -> is_material_sold_out is false even with 0 stock
+        $shop->update(['allow_negative_stock' => true]);
+        $this->get(route('shop.menu', ['slug' => $shop->slug]))
+            ->assertOk()
+            ->assertSee('"is_material_sold_out":false', false);
+    }
 }

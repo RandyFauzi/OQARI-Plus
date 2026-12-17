@@ -571,24 +571,25 @@ function renderMenuItem(item) {
         const stickerLabel = formatStickerPrice(effPrice);
 
         return `
-            <div class="bg-white rounded-2xl p-3 border border-gray-200/90 shadow-xs flex flex-col justify-between hover:shadow-md transition duration-200 relative ${isSoldOut ? 'opacity-65 bg-gray-50/70' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+            <div class="bg-white rounded-2xl p-3 border border-gray-200/90 shadow-xs flex flex-col justify-between hover:shadow-md transition duration-200 relative ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                 <div>
                     <div class="flex items-start justify-between gap-1">
                         <h3 class="font-bold text-gray-900 text-xs sm:text-sm leading-snug line-clamp-2">${escapeHtml(item.name)}</h3>
-                        ${isSoldOut ? '<span class="text-[7.5px] font-black text-red-600 bg-red-50 border border-red-200 px-1 py-0.2 rounded shrink-0">Habis</span>' : ''}
+                        ${isSoldOut ? '<span class="text-[7.5px] font-black text-gray-700 bg-gray-100 border border-gray-300 px-1 py-0.2 rounded shrink-0 uppercase">Habis</span>' : ''}
                     </div>
                     ${item.desc ? `<p class="text-[10.5px] text-gray-500 line-clamp-2 mt-0.5 leading-snug">${escapeHtml(item.desc)}</p>` : ''}
                 </div>
                 
                 <div class="relative my-2.5 mx-auto w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
-                    <div class="w-full h-full rounded-full overflow-hidden border border-black/10 bg-gray-100 shadow-xs flex items-center justify-center">
-                        <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[50%]' : ''}">
+                    <div class="w-full h-full rounded-full overflow-hidden border border-black/10 bg-gray-100 shadow-xs flex items-center justify-center relative">
+                        <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                        ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full"><span class="px-2.5 py-0.5 rounded-full bg-black/80 text-white text-[9px] font-black uppercase tracking-widest border border-white/30">Habis</span></div>' : ''}
                     </div>
                     <!-- Slanted Yellow Sticker Price Badge -->
-                    <div class="absolute -top-1 -right-1 sm:right-0 bg-[#fde047] text-gray-950 font-black text-[11px] sm:text-xs px-2 py-0.5 rounded-md shadow-xs -rotate-6 border border-black/15 z-10 flex items-center gap-1 select-none pointer-events-none">
+                    <div class="absolute -top-1 -right-1 sm:right-0 bg-[#fde047] text-gray-950 font-black text-[11px] sm:text-xs px-2 py-0.5 rounded-md shadow-xs -rotate-6 border border-black/15 z-10 flex items-center gap-1 select-none pointer-events-none ${isSoldOut ? 'grayscale opacity-75' : ''}">
                         <span>${escapeHtml(stickerLabel)}</span>
                     </div>
-                    ${isSoldOut ? '<span class="absolute inset-0 m-auto w-14 h-6 rounded-full bg-red-600/90 text-white text-[9px] font-black flex items-center justify-center shadow-xs uppercase">Habis</span>' : (item.isBestSeller ? '<span class="absolute bottom-0 left-0 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-xs">⭐</span>' : '')}
+                    ${!isSoldOut && item.isBestSeller ? '<span class="absolute bottom-0 left-0 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-xs">⭐</span>' : ''}
                 </div>
 
                 <div class="mt-auto pt-1 flex items-center justify-between">
@@ -596,7 +597,7 @@ function renderMenuItem(item) {
                         ${formatItemPriceHtml(item, 'text-xs sm:text-sm')}
                     </div>
                     ${isSoldOut ? `
-                        <span class="text-[9px] font-bold text-red-600 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded-full">Habis</span>
+                        <span class="text-[9px] font-bold text-gray-700 bg-gray-100 border border-gray-300 px-1.5 py-0.5 rounded-full">Habis</span>
                     ` : `
                         <button aria-label="Tambah ${escapeHtml(item.name)} ke keranjang" onclick="quickAddToCart('${Number(item.id)}', event)" class="w-7 h-7 rounded-full border border-gray-800 text-gray-800 hover:bg-gray-900 hover:text-white flex items-center justify-center shadow-2xs active:scale-95 transition-all">
                             <i class="fas fa-plus text-[10px]"></i>
@@ -609,16 +610,16 @@ function renderMenuItem(item) {
 
     if (theme === 'bistro') {
         return `
-            <div class="bg-white rounded-2xl p-3 border border-gray-200/90 shadow-xs flex items-center gap-3 sm:gap-4 hover:shadow-md transition duration-200 relative ${isSoldOut ? 'opacity-65 bg-gray-50/70' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+            <div class="bg-white rounded-2xl p-3 border border-gray-200/90 shadow-xs flex items-center gap-3 sm:gap-4 hover:shadow-md transition duration-200 relative ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                 <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden shrink-0 border border-black/10 bg-gray-100 shadow-xs flex items-center justify-center relative">
-                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[50%]' : ''}">
-                    ${isSoldOut ? '<span class="absolute inset-0 m-auto w-14 h-5 rounded-full bg-red-600/90 text-white text-[8px] font-black flex items-center justify-center shadow-xs uppercase">Habis</span>' : (item.isBestSeller ? '<span class="absolute top-1 left-1 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-xs">⭐</span>' : '')}
+                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                    ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center rounded-full"><span class="px-2 py-0.5 rounded-full bg-black/80 text-white text-[8px] font-black uppercase tracking-widest border border-white/30">Habis</span></div>' : (item.isBestSeller ? '<span class="absolute top-1 left-1 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full shadow-xs">⭐</span>' : '')}
                 </div>
                 <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch py-0.5">
                     <div>
                         <div class="flex items-center gap-1.5 pr-6">
                             <h3 class="font-bold text-gray-900 text-sm sm:text-base leading-tight truncate">${escapeHtml(item.name)}</h3>
-                            ${isSoldOut ? '<span class="text-[8px] font-black text-red-600 bg-red-50 border border-red-200 px-1 py-0.2 rounded shrink-0">Sold Out</span>' : (item.isBestSeller ? '<span class="text-[8px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-1 py-0.2 rounded shrink-0">Best</span>' : '')}
+                            ${isSoldOut ? '<span class="text-[8px] font-black text-gray-700 bg-gray-100 border border-gray-300 px-1 py-0.2 rounded shrink-0 uppercase">Habis</span>' : (item.isBestSeller ? '<span class="text-[8px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-1 py-0.2 rounded shrink-0">Best</span>' : '')}
                         </div>
                         ${item.desc ? `<p class="text-xs text-gray-500 line-clamp-2 mt-1 leading-snug">${escapeHtml(item.desc)}</p>` : ''}
                     </div>
@@ -627,7 +628,7 @@ function renderMenuItem(item) {
                             ${formatItemPriceHtml(item, 'text-sm sm:text-base')}
                         </div>
                         ${isSoldOut ? `
-                            <span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded-full">Habis</span>
+                            <span class="text-[10px] font-bold text-gray-700 bg-gray-100 border border-gray-300 px-2 py-1 rounded-full">Habis</span>
                         ` : `
                             <button aria-label="Tambah ${escapeHtml(item.name)} ke keranjang" onclick="quickAddToCart('${Number(item.id)}', event)" class="h-8 w-8 rounded-full border border-gray-800 text-gray-800 hover:bg-gray-900 hover:text-white flex items-center justify-center shadow-xs active:scale-95 transition-all">
                                 <i class="fas fa-plus text-xs"></i>
@@ -641,22 +642,22 @@ function renderMenuItem(item) {
     
     if (theme === 'compact') {
         return `
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 flex items-center justify-between gap-3 hover:shadow-md transition duration-200 relative ${isSoldOut ? 'opacity-65 bg-gray-50/70' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-2.5 flex items-center justify-between gap-3 hover:shadow-md transition duration-200 relative ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border border-gray-100 bg-gray-50">
-                        <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[50%]' : ''}">
-                        ${isSoldOut ? '<span class="absolute top-0.5 left-0.5 bg-red-600 text-white text-[7px] font-black px-1 rounded shadow-sm">Habis</span>' : (item.isBestSeller ? '<span class="absolute top-0.5 left-0.5 bg-amber-500 text-white text-[7px] font-black px-1 rounded shadow-sm">⭐</span>' : '')}
+                        <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                        ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="text-white text-[7px] font-black uppercase tracking-wider">Habis</span></div>' : (item.isBestSeller ? '<span class="absolute top-0.5 left-0.5 bg-amber-500 text-white text-[7px] font-black px-1 rounded shadow-sm">⭐</span>' : '')}
                     </div>
                     <div class="truncate">
                         <div class="flex items-center gap-1.5">
                             <h4 class="font-bold text-xs text-textdark truncate">${escapeHtml(item.name)}</h4>
-                            ${isSoldOut ? '<span class="text-[8px] font-bold text-red-600 bg-red-50 px-1 rounded border border-red-200">Sold Out</span>' : (item.isBestSeller ? '<span class="text-[9px] text-amber-600 font-extrabold shrink-0 bg-amber-50 px-1 rounded">Best</span>' : '')}
+                            ${isSoldOut ? '<span class="text-[8px] font-bold text-gray-700 bg-gray-100 px-1 rounded border border-gray-300 uppercase">Habis</span>' : (item.isBestSeller ? '<span class="text-[9px] text-amber-600 font-extrabold shrink-0 bg-amber-50 px-1 rounded">Best</span>' : '')}
                         </div>
                         <div class="mt-0.5 block">${formatItemPriceHtml(item, 'text-xs')}</div>
                     </div>
                 </div>
                 ${isSoldOut ? `
-                    <span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded-lg shrink-0">Habis</span>
+                    <span class="text-[10px] font-bold text-gray-700 bg-gray-100 border border-gray-300 px-2 py-1 rounded-lg shrink-0">Habis</span>
                 ` : `
                     <button aria-label="Tambah ${escapeHtml(item.name)} ke keranjang" onclick="quickAddToCart('${Number(item.id)}', event)" class="bg-primary text-white h-7 w-7 rounded-lg flex items-center justify-center shadow-sm active:scale-95 transition-transform shrink-0">
                         <i class="fas fa-plus text-[10px]"></i>
@@ -668,24 +669,24 @@ function renderMenuItem(item) {
 
     if (theme === 'cards') {
         return `
-            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition duration-300 relative ${isSoldOut ? 'opacity-65 bg-gray-50/70' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition duration-300 relative ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : 'cursor-pointer'}" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                 <div class="relative w-full h-44 bg-gray-100">
-                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale-[50%]' : ''}">
-                    ${isSoldOut ? '<span class="absolute top-3 left-3 bg-red-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 uppercase tracking-wider"><i class="fas fa-ban text-[9px]"></i> Sold Out</span>' : (item.isBestSeller ? '<span class="absolute top-3 left-3 bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1"><i class="fas fa-crown text-[9px]"></i> Best Seller</span>' : '')}
+                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="w-full h-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                    ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="px-4 py-1.5 rounded-full bg-black/80 text-white text-xs font-black uppercase tracking-widest border border-white/30">Habis</span></div>' : (item.isBestSeller ? '<span class="absolute top-3 left-3 bg-amber-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1"><i class="fas fa-crown text-[9px]"></i> Best Seller</span>' : '')}
                     ${item.categoryId === 'beverages' ? '<div class="steam-effect"></div>' : ''}
                 </div>
                 <div class="p-4 flex flex-col flex-grow">
                     <div class="flex justify-between items-start gap-2 mb-1">
                         <div class="flex items-center gap-2">
                             <h3 class="font-extrabold text-textdark text-base leading-tight">${escapeHtml(item.name)}</h3>
-                            ${isSoldOut ? '<span class="text-[9px] font-black text-red-600 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded uppercase">Sold Out</span>' : ''}
+                            ${isSoldOut ? '<span class="text-[9px] font-black text-gray-700 bg-gray-100 border border-gray-300 px-1.5 py-0.5 rounded uppercase">Habis</span>' : ''}
                         </div>
                         <div class="shrink-0 text-right">${formatItemPriceHtml(item, 'text-base')}</div>
                     </div>
                     ${item.desc ? `<p class="text-xs text-gray-500 line-clamp-2 mt-1 mb-3">${escapeHtml(item.desc)}</p>` : ''}
                     <div class="mt-auto pt-2 flex justify-end">
                         ${isSoldOut ? `
-                            <span class="text-xs font-bold text-red-600 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl">Sold Out (Habis)</span>
+                            <span class="text-xs font-bold text-gray-700 bg-gray-100 border border-gray-300 px-3 py-1.5 rounded-xl">Habis</span>
                         ` : `
                             <button aria-label="Tambah ${escapeHtml(item.name)} ke keranjang" onclick="quickAddToCart('${Number(item.id)}', event)" class="bg-primary text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md active:scale-95 transition-transform flex items-center gap-1.5">
                                 <i class="fas fa-plus text-[10px]"></i> Tambah
@@ -700,16 +701,16 @@ function renderMenuItem(item) {
     if (theme === 'list') {
         // Horizontal Layout (GoFood style)
         return `
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex hover:shadow-md transition duration-300 relative h-28 ${isSoldOut ? 'opacity-65 bg-gray-50/70' : ''}">
-                <div class="w-28 flex-shrink-0 relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
-                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="h-full w-full object-cover ${isSoldOut ? 'grayscale-[50%]' : ''}">
-                    ${isSoldOut ? '<span class="absolute top-1.5 left-1.5 bg-red-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm">Habis</span>' : (item.isBestSeller ? '<span class="absolute top-1.5 left-1.5 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5"><i class="fas fa-crown text-[7px]"></i> Best</span>' : '')}
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex hover:shadow-md transition duration-300 relative h-28 ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : ''}">
+                <div class="w-28 flex-shrink-0 relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
+                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="h-full w-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                    ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="px-2.5 py-0.5 rounded-full bg-black/80 text-white text-[9px] font-black uppercase tracking-widest border border-white/30">Habis</span></div>' : (item.isBestSeller ? '<span class="absolute top-1.5 left-1.5 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5"><i class="fas fa-crown text-[7px]"></i> Best</span>' : '')}
                     ${item.categoryId === 'beverages' ? '<div class="steam-effect"></div>' : ''}
                 </div>
-                <div class="p-3 flex flex-col flex-grow relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+                <div class="p-3 flex flex-col flex-grow relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                     <div class="flex items-center gap-1.5 mb-1 pr-6">
                         <h3 class="font-bold text-textdark text-sm leading-tight truncate">${escapeHtml(item.name)}</h3>
-                        ${isSoldOut ? '<span class="text-[8px] font-black text-red-600 bg-red-50 border border-red-200 px-1 py-0.2 rounded shrink-0">Sold Out</span>' : ''}
+                        ${isSoldOut ? '<span class="text-[8px] font-black text-gray-700 bg-gray-100 border border-gray-300 px-1 py-0.2 rounded shrink-0 uppercase">Habis</span>' : ''}
                     </div>
                     <p class="text-xs text-gray-500 line-clamp-2 leading-snug">${escapeHtml(item.desc || '')}</p>
                     <div class="mt-auto flex justify-between items-end">
@@ -717,7 +718,7 @@ function renderMenuItem(item) {
                     </div>
                 </div>
                 ${isSoldOut ? `
-                    <span class="absolute bottom-3 right-3 text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded-full">Habis</span>
+                    <span class="absolute bottom-3 right-3 text-[10px] font-bold text-gray-700 bg-gray-100 border border-gray-300 px-2 py-1 rounded-full">Habis</span>
                 ` : `
                     <button aria-label="Tambah ${escapeHtml(item.name)} ke keranjang" onclick="quickAddToCart('${Number(item.id)}', event)" class="absolute bottom-3 right-3 bg-primary text-white h-8 w-8 rounded-full flex items-center justify-center shadow-md active:scale-95 transition-transform z-10">
                         <i class="fas fa-plus text-xs"></i>
@@ -729,23 +730,25 @@ function renderMenuItem(item) {
 
     // Vertical Layout (Instagram style grid)
     return `
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition duration-300 relative ${isSoldOut ? 'opacity-65 bg-gray-50/70' : ''}">
-            <div class="p-2 relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
-                <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="h-32 w-full object-cover rounded-xl ${isSoldOut ? 'grayscale-[50%]' : ''}">
-                ${isSoldOut ? '<span class="absolute top-3 left-3 bg-red-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm uppercase tracking-wide">Sold Out</span>' : (item.isBestSeller ? '<span class="absolute top-3 left-3 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5"><i class="fas fa-crown text-[7px]"></i> Best</span>' : '')}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition duration-300 relative ${isSoldOut ? 'grayscale opacity-75 bg-gray-50' : ''}">
+            <div class="p-2 relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
+                <div class="relative h-32 w-full rounded-xl overflow-hidden">
+                    <img src="${safeImageUrl(item.image || item.img)}" onerror="this.onerror=null; this.src='/Assests/null%20image.webp'" alt="${escapeHtml(item.name)}" loading="lazy" class="h-full w-full object-cover ${isSoldOut ? 'grayscale' : ''}">
+                    ${isSoldOut ? '<div class="absolute inset-0 bg-black/50 flex items-center justify-center"><span class="px-3 py-1 rounded-full bg-black/80 text-white text-[10px] font-black uppercase tracking-widest border border-white/30">Habis</span></div>' : (item.isBestSeller ? '<span class="absolute top-1.5 left-1.5 bg-amber-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-sm flex items-center gap-0.5"><i class="fas fa-crown text-[7px]"></i> Best</span>' : '')}
+                </div>
                 ${item.categoryId === 'beverages' ? '<div class="steam-effect"></div>' : ''}
             </div>
-            <div class="px-3 pb-3 pt-1 flex flex-col flex-grow relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis (Sold Out)')` : `openItemDetail('${Number(item.id)}')`}">
+            <div class="px-3 pb-3 pt-1 flex flex-col flex-grow relative cursor-pointer" role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="${isSoldOut ? `showToast('Menu ini sedang habis')` : `openItemDetail('${Number(item.id)}')`}">
                 <div class="flex items-center gap-1 mb-1">
                     <h3 class="font-bold text-textdark text-xs leading-tight truncate">${escapeHtml(item.name)}</h3>
-                    ${isSoldOut ? '<span class="text-[7.5px] font-black text-red-600 bg-red-50 border border-red-200 px-1 rounded shrink-0">Habis</span>' : ''}
+                    ${isSoldOut ? '<span class="text-[7.5px] font-black text-gray-700 bg-gray-100 border border-gray-300 px-1 rounded shrink-0">Habis</span>' : ''}
                 </div>
                 <div class="mt-auto flex justify-between items-end">
                     ${formatItemPriceHtml(item, 'text-sm')}
                 </div>
             </div>
             ${isSoldOut ? `
-                <div class="absolute bottom-2 right-2 bg-red-50 border border-red-200 text-red-600 h-7 px-2 rounded-full flex items-center justify-center text-[9px] font-extrabold cursor-not-allowed">
+                <div class="absolute bottom-2 right-2 bg-gray-100 border border-gray-300 text-gray-700 h-7 px-2.5 rounded-full flex items-center justify-center text-[9px] font-extrabold cursor-not-allowed">
                     Habis
                 </div>
             ` : `

@@ -297,7 +297,7 @@ class ShopController extends Controller
         $validCategoryNames = $categories->pluck('name')->all();
 
         $menuItems = Product::where('shop_id', $shop->id)
-            ->with(['category', 'variants', 'modifierGroups.modifiers'])
+            ->with(['category', 'variants', 'modifierGroups.modifiers', 'recipes.rawMaterial'])
             ->get();
 
         $orphanedCategoryProductIds = [];
@@ -353,6 +353,13 @@ class ShopController extends Controller
             $shop = app(BranchStorefrontResolver::class)->apply($shop, $activeBranch);
             $menuItems = app(BranchMenuResolver::class)->forCustomerMenu($menuItems, $activeBranch);
         }
+
+        $maxSellableMap = app(InventoryService::class)->maxSellableQuantities($shop->id, $menuItems, $activeBranch?->id);
+        $menuItems->each(function (Product $product) use ($maxSellableMap, $shop): void {
+            $maxSellable = $maxSellableMap[(int) $product->id] ?? null;
+            $product->setAttribute('max_sellable', $maxSellable);
+            $product->setAttribute('is_material_sold_out', ! $shop->allow_negative_stock && $maxSellable !== null && $maxSellable <= 0);
+        });
 
         return view('shop.menu', compact('shop', 'menuItems', 'table', 'categories', 'activeBranch', 'activeBranches'));
     }
