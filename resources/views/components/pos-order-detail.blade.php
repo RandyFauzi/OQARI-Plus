@@ -165,16 +165,6 @@
                             </div>
                         </div>
 
-                        <template x-if="needsSupervisorPin">
-                            <div class="grid gap-1">
-                                <label class="text-xs font-semibold text-[#111827]">PIN Supervisor <span class="text-red-600">*</span></label>
-                                <input type="password" inputmode="numeric" minlength="4" maxlength="12" autocomplete="off"
-                                       x-model="voidPanel.supervisorPin" required
-                                       placeholder="Masukkan PIN Manager / Admin"
-                                       class="rounded-xl border border-red-200 bg-white px-3 py-2 text-sm">
-                            </div>
-                        </template>
-
                         <p x-show="error" role="alert" class="rounded-lg bg-red-100 px-3 py-2 text-xs font-semibold text-red-800" x-text="error"></p>
 
                         <button type="submit" :disabled="pending"

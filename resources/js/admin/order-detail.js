@@ -57,7 +57,6 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             return this.voidReasons.find(r => r.code === this.voidPanel.reasonCode) || null;
         },
         get needsSupervisorPin() {
-            if (!canVoidOrders) return true;
             return false;
         },
         get canConfirmPayment() {

@@ -130,39 +130,21 @@ class OrderVoidTest extends TestCase
         Event::assertDispatched(OrderItemVoided::class);
     }
 
-    public function test_cashier_requires_valid_supervisor_pin_and_logs_denied_attempts(): void
+    public function test_cashier_can_void_without_supervisor_pin_and_records_activity_log(): void
     {
         [$shop, $manager, $cashier, $product, $material] = $this->scenario();
-        $manager->setSupervisorPin('654321');
         [$order] = $this->createPaidOrder($shop, $product, $material, $cashier, qty: 1, method: 'CASH');
 
-        // Without PIN -> rejected & logged
         $this->actingAs($cashier)
             ->postJson(route('admin.orders.void', $order->id), [
                 'reason_code' => 'WRONG_INPUT',
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('supervisor_pin');
-
-        $this->assertTrue(ActivityLog::where('shop_id', $shop->id)->where('action', 'void.denied')->exists());
-
-        // Wrong PIN -> rejected
-        $this->actingAs($cashier)
-            ->postJson(route('admin.orders.void', $order->id), [
-                'reason_code' => 'WRONG_INPUT',
-                'supervisor_pin' => '000000',
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('supervisor_pin');
-
-        // Valid supervisor PIN -> approved
-        $this->actingAs($cashier)
-            ->postJson(route('admin.orders.void', $order->id), [
-                'reason_code' => 'WRONG_INPUT',
-                'supervisor_pin' => '654321',
             ])
             ->assertOk()
-            ->assertJsonPath('void_transaction.approved_by', $manager->id);
+            ->assertJsonPath('void_transaction.requested_by', $cashier->id)
+            ->assertJsonPath('void_transaction.approved_by', $cashier->id);
+
+        $this->assertSame('VOIDED', $order->fresh()->order_status);
+        $this->assertTrue(ActivityLog::where('shop_id', $shop->id)->where('user_id', $cashier->id)->where('action', 'order.voided')->exists());
     }
 
     public function test_tenant_isolation_blocks_voiding_other_shop_order(): void
@@ -322,16 +304,13 @@ class OrderVoidTest extends TestCase
         ])->assertNotFound();
     }
 
-    public function test_outlet_account_without_manager_crew_can_void_with_supervisor_pin(): void
+    public function test_outlet_account_without_crew_session_can_void_directly_and_records_activity_log(): void
     {
         $shop = Shop::factory()->create(['branches_enabled' => true, 'onboarding_status' => 'completed']);
         $branch = Branch::create(['shop_id' => $shop->id, 'name' => 'Outlet Solo', 'slug' => 'outlet-solo', 'is_primary' => true, 'is_active' => true]);
 
         $outlet = new User(['shop_id' => $shop->id, 'role' => 'outlet', 'name' => 'Outlet Solo', 'email' => 'outlet-solo@test.local']);
         $outlet->forceFill(['outlet_branch_id' => $branch->id, 'password' => 'Outlet-Pass-1234', 'is_active' => true, 'outlet_password_pending' => false])->save();
-
-        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner', 'is_active' => true]);
-        $owner->setSupervisorPin('778899');
 
         $product = Product::factory()->create(['shop_id' => $shop->id, 'price' => 25000]);
         $material = RawMaterial::create([
@@ -344,37 +323,13 @@ class OrderVoidTest extends TestCase
         $this->actingAs($outlet)
             ->postJson('/cabang/'.$branch->slug.'/admin/api/orders/'.$order->id.'/void', [
                 'reason_code' => 'CUSTOMER_CANCEL',
-                'supervisor_pin' => '778899',
             ])
             ->assertOk()
             ->assertJsonPath('void_transaction.requested_by', $outlet->id)
-            ->assertJsonPath('void_transaction.approved_by', $owner->id);
+            ->assertJsonPath('void_transaction.approved_by', $outlet->id);
 
         $this->assertSame('VOIDED', $order->fresh()->order_status);
-    }
-
-    public function test_supervisor_pin_attempts_are_rate_limited(): void
-    {
-        [$shop, $manager, $cashier, $product, $material] = $this->scenario();
-        $manager->setSupervisorPin('654321');
-        [$order] = $this->createPaidOrder($shop, $product, $material, $cashier, qty: 1, method: 'CASH');
-
-        for ($i = 0; $i < 5; $i++) {
-            $this->actingAs($cashier)
-                ->postJson(route('admin.orders.void', $order->id), [
-                    'reason_code' => 'WRONG_INPUT',
-                    'supervisor_pin' => '000000',
-                ])
-                ->assertUnprocessable();
-        }
-
-        $this->actingAs($cashier)
-            ->postJson(route('admin.orders.void', $order->id), [
-                'reason_code' => 'WRONG_INPUT',
-                'supervisor_pin' => '654321',
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('supervisor_pin');
+        $this->assertTrue(ActivityLog::where('shop_id', $shop->id)->where('user_id', $outlet->id)->where('action', 'order.voided')->exists());
     }
 
     public function test_partial_void_prorates_discount_tax_cogs_and_updates_top_products(): void

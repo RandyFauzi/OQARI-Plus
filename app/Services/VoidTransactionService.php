@@ -15,7 +15,6 @@ use App\Models\VoidReason;
 use App\Models\VoidTransaction;
 use App\Models\VoidTransactionItem;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -78,12 +77,8 @@ class VoidTransactionService
             throw ValidationException::withMessages(['reason_note' => 'Catatan alasan wajib diisi untuk alasan ini.']);
         }
 
-        $orderSnapshot = Order::where('shop_id', $shopId)->whereKey($orderId)->firstOrFail();
-        $requiresApproval = $reason->requires_approval
-            || strtoupper((string) $orderSnapshot->payment_status) === 'PAID'
-            || ! $actor->can('void-orders');
-
-        $approver = $this->authorizeVoid($actor, $shopId, $requiresApproval, $payload['supervisor_pin'] ?? null, $orderSnapshot);
+        Order::where('shop_id', $shopId)->whereKey($orderId)->firstOrFail();
+        $approver = $actor;
 
         return DB::transaction(function () use (
             $actor,
@@ -418,60 +413,5 @@ class VoidTransactionService
 
             return $voidTx;
         }, 3);
-    }
-
-    private function authorizeVoid(User $actor, int $shopId, bool $requiresApproval, ?string $supervisorPin, Order $order): User
-    {
-        $pin = is_string($supervisorPin) ? trim($supervisorPin) : '';
-        $rateKey = 'void-supervisor-pin:'.$shopId.':'.$actor->id;
-
-        if ($pin !== '') {
-            if (RateLimiter::tooManyAttempts($rateKey, 5)) {
-                $this->logDeniedVoid($actor, $shopId, $order, 'Terlalu banyak percobaan PIN supervisor.');
-                throw ValidationException::withMessages(['supervisor_pin' => 'Terlalu banyak percobaan PIN supervisor. Coba lagi beberapa menit.']);
-            }
-
-            $candidates = User::where('shop_id', $shopId)
-                ->whereNull('archived_at')
-                ->whereNotNull('supervisor_pin_hash')
-                ->get();
-
-            foreach ($candidates as $candidate) {
-                if ($candidate->can('void-orders') && $candidate->verifySupervisorPin($pin)) {
-                    RateLimiter::clear($rateKey);
-
-                    return $candidate;
-                }
-            }
-
-            RateLimiter::hit($rateKey, 300);
-            $this->logDeniedVoid($actor, $shopId, $order, 'PIN supervisor tidak valid atau tidak memiliki izin void.');
-            throw ValidationException::withMessages(['supervisor_pin' => 'PIN supervisor tidak valid atau tidak memiliki izin void.']);
-        }
-
-        if ($actor->can('void-orders')) {
-            return $actor;
-        }
-
-        if ($requiresApproval) {
-            $this->logDeniedVoid($actor, $shopId, $order, 'Otorisasi PIN supervisor diperlukan untuk melakukan void.');
-            throw ValidationException::withMessages(['supervisor_pin' => 'Otorisasi PIN supervisor diperlukan. Minta Owner/Manager untuk masuk dengan PIN Crew-nya atau atur PIN Supervisor di menu Profil.']);
-        }
-
-        return $actor;
-    }
-
-    private function logDeniedVoid(User $actor, int $shopId, Order $order, string $reason): void
-    {
-        ActivityLog::create([
-            'shop_id' => $shopId,
-            'user_id' => $actor->id,
-            'action' => 'void.denied',
-            'entity_type' => Order::class,
-            'entity_id' => $order->id,
-            'description' => "Percobaan void ditolak pada Pesanan #{$order->id}: {$reason}",
-            'ip_address' => request()?->ip(),
-            'user_agent' => mb_substr((string) request()?->userAgent(), 0, 255),
-        ]);
     }
 }

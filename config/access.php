@@ -60,9 +60,9 @@ return [
         'owner' => ['*'], 'admin' => ['*'],
         'manager' => ['access-pos', 'view-orders', 'view-customers', 'manage-orders', 'void-orders', 'manage-menu', 'manage-hpp', 'manage-crew', 'manage-settings', 'view-reports', 'manage-register', 'manage-payments', 'manage-inventory', 'dispatch-stock', 'receive-stock', 'view-purchases', 'manage-purchases', 'approve-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'view-inventory-controls', 'record-inventory-controls', 'approve-inventory-controls', 'view-inventory-variance', 'record-attendance', 'view-attendance', 'view-own-schedule'],
         'warehouse' => ['manage-inventory', 'dispatch-stock', 'view-purchases', 'manage-purchases', 'receive-purchases', 'view-production', 'manage-production-recipes', 'manage-production-orders', 'post-production', 'record-attendance', 'view-own-schedule'],
-        'cashier' => ['record-attendance', 'view-own-schedule', 'access-pos', 'view-orders', 'manage-orders', 'manage-register', 'manage-payments'],
-        'barista' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],
-        'kitchen' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders'],
+        'cashier' => ['record-attendance', 'view-own-schedule', 'access-pos', 'view-orders', 'manage-orders', 'void-orders', 'manage-register', 'manage-payments'],
+        'barista' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders', 'void-orders'],
+        'kitchen' => ['record-attendance', 'view-own-schedule', 'view-kitchen', 'update-kitchen-status', 'view-orders', 'void-orders'],
         'crew' => ['record-attendance', 'view-own-schedule'],
     ],
     'branch_defaults' => [

@@ -131,6 +131,7 @@ class User extends Authenticatable implements OAuthenticatable
                 'manage-register',
                 'view-orders',
                 'manage-orders',
+                'void-orders',
                 'view-kitchen',
                 'update-kitchen-status',
                 'view-customers',
