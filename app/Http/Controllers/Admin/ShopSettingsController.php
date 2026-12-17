@@ -101,7 +101,14 @@ class ShopSettingsController extends Controller
             $shop->is_open = $request->boolean('is_open');
         }
         if ($request->has('allow_negative_stock')) {
-            $shop->allow_negative_stock = $request->boolean('allow_negative_stock');
+            if (Schema::hasColumn('shops', 'allow_negative_stock')) {
+                $shop->allow_negative_stock = $request->boolean('allow_negative_stock');
+            } elseif ($request->boolean('allow_negative_stock')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kolom database allow_negative_stock belum dimigrasi. Jalankan php artisan migrate di server terlebih dahulu.',
+                ], 422);
+            }
         }
         if ($request->has('slogan')) {
             $shop->slogan = $request->slogan;
