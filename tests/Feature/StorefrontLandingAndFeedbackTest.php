@@ -21,6 +21,7 @@ class StorefrontLandingAndFeedbackTest extends TestCase
         $shop = Shop::factory()->create([
             'name' => 'Burgerkat Master',
             'slug' => 'burgerkat-master',
+            'logo_path' => 'logos/burgerkat-logo.png',
         ]);
 
         ShopDomain::create([
@@ -38,7 +39,8 @@ class StorefrontLandingAndFeedbackTest extends TestCase
             ->assertSee('https://wa.me/6285252035523')
             ->assertSee('http://burgerkat.id/menu')
             ->assertSee('Kritik & Saran')
-            ->assertSee('Hubungi Admin');
+            ->assertSee('Hubungi Admin')
+            ->assertSee('rel="icon" href="'.$shop->logo_url.'"', false);
     }
 
     public function test_customer_can_submit_feedback_and_owner_can_manage_it_with_tenant_isolation(): void
