@@ -72,7 +72,7 @@
     <script>if (typeof XLSX === 'undefined') { document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>'); }</script>
     <x-theme-head :shop="$shop ?? null" />
 </head>
-<body class="font-sans text-textdark h-screen flex overflow-hidden bg-white" x-data="dashboardApp()" @new-order-received.window="handleNewOrderFromSocket($event.detail)" @refresh-live-orders.window="fetchLiveOrders(false)">
+<body class="font-sans text-textdark h-[100dvh] flex overflow-hidden bg-white" x-data="dashboardApp()" @new-order-received.window="handleNewOrderFromSocket($event.detail)" @refresh-live-orders.window="fetchLiveOrders(false)">
     <div class="oq-frieze fixed inset-x-0 top-0 z-[200] pointer-events-none" aria-hidden="true"></div>
     
     <!-- Audio untuk notifikasi pesanan masuk -->

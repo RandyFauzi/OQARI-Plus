@@ -1,5 +1,5 @@
 <!-- Tab Inventori & Bahan Baku (Figma node 210:12000 / 207:1119 / 208:1262) -->
-<div x-show="currentTab === 'inventory'" x-cloak class="flex-grow p-4 md:p-6 lg:p-8 overflow-y-auto hide-scroll bg-white">
+<div x-show="currentTab === 'inventory'" x-cloak class="flex-1 min-h-0 p-4 md:p-6 lg:p-8 overflow-y-auto hide-scroll bg-white">
     
     <!-- Page Header (Figma node 208:1263) -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">

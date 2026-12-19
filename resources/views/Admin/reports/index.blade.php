@@ -1,4 +1,4 @@
-<div x-data="{ reportTab: '{{ request('tab', ($transactionsCount === 0 && ($totalCashOut ?? 0) > 0) ? 'cash_out' : 'orders') }}' }" class="flex-grow overflow-y-auto bg-white p-4 font-['DM_Sans',sans-serif] md:p-6 lg:p-7">
+<div x-data="{ reportTab: '{{ request('tab', ($transactionsCount === 0 && ($totalCashOut ?? 0) > 0) ? 'cash_out' : 'orders') }}' }" class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white p-4 font-['DM_Sans',sans-serif] md:p-6 lg:p-7">
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
             <h1 class="text-[25px] font-semibold tracking-tight">Laporan Keuangan</h1>
