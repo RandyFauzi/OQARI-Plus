@@ -394,10 +394,11 @@
     {{-- MODAL: TAMBAH CABANG --}}
     @if($isOwner)
         <div x-show="addBranchModal" x-cloak
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+             class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/45 p-3 sm:p-4 backdrop-blur-[2px]"
+             @keydown.escape.window="addBranchModal = false"
              @click.self="addBranchModal = false">
-            <div role="dialog" aria-modal="true" aria-labelledby="add-branch-title" class="w-full max-w-md overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
-                <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+            <div role="dialog" aria-modal="true" aria-labelledby="add-branch-title" class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between border-b border-[#e9ebf0] px-5 py-4 sm:px-6">
                     <div>
                         <h2 id="add-branch-title" class="text-[16px] font-bold text-[#111827]">Tambah cabang</h2>
                         <p class="text-[12px] text-[#53565a]">Daftarkan outlet baru beserta akun loginnya.</p>
@@ -409,7 +410,7 @@
                     </button>
                 </div>
 
-                <form action="{{ route('admin.branches.store') }}" method="POST" @submit="submitting = true" class="space-y-4 p-6">
+                <form action="{{ route('admin.branches.store') }}" method="POST" @submit="submitting = true" class="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-4 p-5 sm:p-6">
                     @csrf
                     @if($hasAddErrors && $errors->any())
                         <div role="alert" class="rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12px] text-rose-700">
@@ -504,10 +505,11 @@
 
         {{-- MODAL: EDIT CABANG & AKUN OUTLET --}}
         <div x-show="editBranchModal.show" x-cloak
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
+             class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/45 p-3 sm:p-4 backdrop-blur-[2px]"
+             @keydown.escape.window="editBranchModal.show = false"
              @click.self="editBranchModal.show = false">
-            <div role="dialog" aria-modal="true" aria-labelledby="edit-branch-title" class="w-full max-w-md overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
-                <div class="flex items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
+            <div role="dialog" aria-modal="true" aria-labelledby="edit-branch-title" class="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#e9ebf0] bg-white shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between border-b border-[#e9ebf0] px-5 py-4 sm:px-6">
                     <div>
                         <h2 id="edit-branch-title" class="text-[16px] font-bold text-[#111827]">Edit Cabang &amp; Akun Outlet</h2>
                         <p class="text-[12px] text-[#53565a]">Perbarui data outlet, alamat, email login, dan password.</p>
@@ -519,7 +521,7 @@
                     </button>
                 </div>
 
-                <form :action="editBranchModal.actionUrl" method="POST" @submit="submitting = true" class="space-y-4 p-6">
+                <form :action="editBranchModal.actionUrl" method="POST" @submit="submitting = true" class="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-4 p-5 sm:p-6">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="edit_branch_id" :value="editBranchModal.id">
