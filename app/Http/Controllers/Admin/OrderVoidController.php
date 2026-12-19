@@ -51,6 +51,7 @@ class OrderVoidController extends Controller
         } catch (ValidationException|ModelNotFoundException $e) {
             throw $e;
         } catch (\Throwable $e) {
+            report($e);
             Log::error('Order void failed', [
                 'order_id' => $order,
                 'user_id' => $actor->id,
@@ -59,7 +60,7 @@ class OrderVoidController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Gagal memproses void pesanan: '.$e->getMessage(),
+                'message' => 'Gagal memproses void pesanan. Silakan coba lagi atau hubungi dukungan.',
             ], 500);
         }
     }
@@ -86,6 +87,7 @@ class OrderVoidController extends Controller
         } catch (ValidationException|ModelNotFoundException $e) {
             throw $e;
         } catch (\Throwable $e) {
+            report($e);
             Log::error('Order item void failed', [
                 'order_item_id' => $item,
                 'user_id' => $request->user()?->id,
@@ -94,7 +96,7 @@ class OrderVoidController extends Controller
             ]);
 
             return response()->json([
-                'message' => 'Gagal memproses void item: '.$e->getMessage(),
+                'message' => 'Gagal memproses void item. Silakan coba lagi atau hubungi dukungan.',
             ], 500);
         }
     }

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
 use App\Models\Category;
+use App\Models\FinancialJournal;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,5 +72,43 @@ class TenantIsolationTest extends TestCase
         $this->actingAs($outletUser)
             ->get(route('admin.dashboard'))
             ->assertForbidden();
+    }
+
+    public function test_branch_manager_cannot_create_or_delete_financial_journal_for_another_branch(): void
+    {
+        $shop = Shop::factory()->create(['branches_enabled' => true, 'onboarding_status' => 'completed']);
+        $branchA = Branch::factory()->create(['shop_id' => $shop->id, 'is_active' => true]);
+        $branchB = Branch::factory()->create(['shop_id' => $shop->id, 'is_active' => true]);
+
+        $managerA = User::factory()->create(['shop_id' => $shop->id, 'role' => 'manager', 'permissions' => ['view-reports']]);
+        $branchA->memberships()->create(['user_id' => $managerA->id, 'role' => 'manager']);
+
+        $journalB = FinancialJournal::create([
+            'shop_id' => $shop->id,
+            'branch_id' => $branchB->id,
+            'entry_date' => now()->toDateString(),
+            'type' => FinancialJournal::TypeExpense,
+            'category' => 'Beban Operasional',
+            'payment_method' => 'CASH',
+            'amount' => 10000,
+            'description' => 'Pengeluaran Cabang B',
+        ]);
+
+        $this->actingAs($managerA)
+            ->post(route('branch.admin.reports.journals.store', ['operatingBranch' => $branchA->slug]), [
+                'entry_date' => now()->toDateString(),
+                'branch_id' => $branchB->id,
+                'type' => FinancialJournal::TypeExpense,
+                'category' => 'Beban Operasional',
+                'payment_method' => 'CASH',
+                'amount' => 50000,
+                'description' => 'Cross branch attempt',
+            ])
+            ->assertForbidden();
+
+        $this->delete(route('branch.admin.reports.journals.destroy', ['operatingBranch' => $branchA->slug, 'id' => $journalB->id]))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('financial_journals', ['id' => $journalB->id, 'deleted_at' => null]);
     }
 }

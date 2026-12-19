@@ -7,6 +7,7 @@ use App\Actions\BuildFinancialReport;
 use App\Actions\RenderAdminPage;
 use App\Http\Controllers\Controller;
 use App\Models\FinancialJournal;
+use App\Services\BranchContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -121,9 +122,28 @@ class ReportController extends Controller
             'reference_no' => ['nullable', 'string', 'max:80'],
         ]);
 
+        $activeBranch = app(BranchContext::class)->branch();
+        $isOwner = $request->user()->role === 'owner';
+
+        if (! $isOwner) {
+            if ($activeBranch) {
+                abort_if(
+                    ! empty($validated['branch_id']) && (int) $validated['branch_id'] !== (int) $activeBranch->id,
+                    403,
+                );
+                $branchId = $activeBranch->id;
+            } elseif ($request->user()->shop?->branches_enabled) {
+                abort(403);
+            } else {
+                $branchId = null;
+            }
+        } else {
+            $branchId = ! empty($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+        }
+
         $journal = FinancialJournal::create([
             'shop_id' => $request->user()->shop_id,
-            'branch_id' => ! empty($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            'branch_id' => $branchId,
             'entry_date' => $validated['entry_date'],
             'type' => $validated['type'],
             'category' => $validated['category'],
@@ -160,7 +180,13 @@ class ReportController extends Controller
         $this->authorize('view-reports');
         abort_unless($request->user()->shop_id, 403);
 
-        $journal = FinancialJournal::where('shop_id', $request->user()->shop_id)->findOrFail($id);
+        $activeBranch = app(BranchContext::class)->branch();
+        $isOwner = $request->user()->role === 'owner';
+
+        $journal = FinancialJournal::where('shop_id', $request->user()->shop_id)
+            ->when(! $isOwner && $activeBranch, fn ($query) => $query->where('branch_id', $activeBranch->id))
+            ->when(! $isOwner && ! $activeBranch && $request->user()->shop?->branches_enabled, fn ($query) => $query->whereRaw('1 = 0'))
+            ->findOrFail($id);
 
         if ($journal->source_type !== null) {
             return redirect()->route('admin.reports.index', ['tab' => 'journals'])

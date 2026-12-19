@@ -19,7 +19,9 @@ return new class extends Migration
             if (! Schema::hasColumn('financial_journals', 'source_id')) {
                 $table->unsignedBigInteger('source_id')->nullable()->after('source_type');
             }
-            $table->index(['shop_id', 'source_type', 'source_id'], 'financial_journals_source_idx');
+            if (! Schema::hasIndex('financial_journals', 'financial_journals_source_idx')) {
+                $table->index(['shop_id', 'source_type', 'source_id'], 'financial_journals_source_idx');
+            }
         });
     }
 
