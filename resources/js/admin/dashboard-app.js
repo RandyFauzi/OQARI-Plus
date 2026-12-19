@@ -5076,10 +5076,20 @@ if (res.ok) {
                             // Perbarui elemen UI lain
                             const favicon = document.getElementById('favicon');
                             const sidebarLogo = document.getElementById('sidebar-logo');
+                            const sidebarShopName = document.getElementById('sidebar-shop-name');
                             if (data.shop) {
                                 const newLogoUrl = data.shop.logo_url || favicon?.dataset.fallbackUrl;
                                 if (favicon) favicon.href = newLogoUrl;
                                 if (sidebarLogo) sidebarLogo.src = newLogoUrl;
+                                if (data.shop.name) {
+                                    this.settings.name = data.shop.name;
+                                    if (window.INITIAL_DATA?.shop) {
+                                        window.INITIAL_DATA.shop.name = data.shop.name;
+                                    }
+                                    if (sidebarShopName) {
+                                        sidebarShopName.textContent = data.shop.name;
+                                    }
+                                }
                             }
                             
                             if (data.shop && data.shop.banners) {

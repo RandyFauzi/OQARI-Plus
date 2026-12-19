@@ -89,7 +89,7 @@ class ShopSettingsController extends Controller
             ]);
         }
 
-        $shop->name = $request->name;
+        $shop->name = trim((string) $request->name);
 
         if ($request->has('theme_style')) {
             $shop->theme_style = $request->theme_style;

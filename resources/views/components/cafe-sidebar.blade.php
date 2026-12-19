@@ -86,7 +86,7 @@ if ($member?->role === 'superadmin') {
                 <img id="sidebar-logo" src="{{ $cafe?->logo_url ?: asset('logo-oqari.webp') }}" alt="Logo {{ $cafe?->name ?? 'OQARI' }}" class="w-10 h-10 rounded-lg object-contain">
             </a>
             <div x-show="!isMinimized || mobileNavOpen" class="min-w-0 flex-1">
-                <p class="font-bold text-sm text-gray-900 truncate leading-tight">{{ $cafe?->name ?? 'OQARI' }}</p>
+                <p id="sidebar-shop-name" class="font-bold text-sm text-gray-900 truncate leading-tight">{{ $cafe?->name ?? 'OQARI' }}</p>
                 <p class="text-[11px] text-gray-500 mt-0.5">{{ $activeBranch?->name ?? ($member->role === 'superadmin' ? 'Administrasi Platform' : ($member->role === 'warehouse' ? 'Gudang Pusat' : ($cafe?->branches_enabled ? 'Tingkat Bisnis' : 'Cafe Management'))) }}</p>
             </div>
             <button type="button" @click="isMinimized = !isMinimized" class="hidden md:flex p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 border border-transparent hover:border-gray-200 transition-all items-center justify-center" :title="isMinimized ? 'Lebarkan Sidebar' : 'Kecilkan Sidebar'" aria-label="Ubah ukuran sidebar" x-show="!mobileNavOpen">
