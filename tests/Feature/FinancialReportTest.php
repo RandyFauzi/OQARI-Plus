@@ -196,4 +196,55 @@ class FinancialReportTest extends TestCase
             ->assertOk()
             ->assertSee('Outlet Dua');
     }
+
+    public function test_owner_can_record_and_filter_warehouse_expenses_outside_outlets(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
+        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
+        $branch = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Satu', 'slug' => 'outlet-satu', 'is_primary' => true]);
+        $today = now(config('attendance.timezone'))->toDateString();
+
+        // Warehouse journal (branch_id = null)
+        $this->actingAs($owner)
+            ->post(route('admin.reports.journals.store'), [
+                'entry_date' => $today,
+                'branch_id' => null,
+                'type' => FinancialJournal::TypeExpense,
+                'category' => 'Belanja Bahan',
+                'payment_method' => 'TRANSFER',
+                'amount' => 500000,
+                'description' => 'Pembelian bahan baku gudang pusat',
+                'filter_branch_id' => 'warehouse',
+            ])
+            ->assertRedirect(route('admin.reports.index', ['branch_id' => 'warehouse', 'tab' => 'journals']));
+
+        // Outlet journal (should not appear when filtering warehouse)
+        $this->actingAs($owner)
+            ->post(route('admin.reports.journals.store'), [
+                'entry_date' => $today,
+                'branch_id' => $branch->id,
+                'type' => FinancialJournal::TypeExpense,
+                'category' => 'Beban Operasional',
+                'payment_method' => 'CASH',
+                'amount' => 75000,
+                'description' => 'Beban listrik outlet satu',
+            ])
+            ->assertRedirect();
+
+        // Combined view shows Gudang Utama / Pusat in breakdown
+        $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily']))
+            ->assertOk()
+            ->assertSee('Gudang Utama / Pusat')
+            ->assertSee('Pembelian bahan baku gudang pusat');
+
+        // Warehouse filter shows only warehouse journal
+        $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily', 'branch_id' => 'warehouse']))
+            ->assertOk()
+            ->assertSee('Laporan Keuangan — Gudang Utama / Pusat')
+            ->assertSee('Pembelian bahan baku gudang pusat')
+            ->assertDontSee('Beban listrik outlet satu')
+            ->assertViewHas('manualExpenseTotal', 500000.0);
+    }
 }

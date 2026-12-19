@@ -1,11 +1,19 @@
 @php
-    $selectedBranchObj = ($selectedBranchId ?? null) ? ($branches ?? collect())->firstWhere('id', $selectedBranchId) : null;
+    $selectedBranchObj = (! ($isWarehouse ?? false) && ($selectedBranchId ?? null)) ? ($branches ?? collect())->firstWhere('id', $selectedBranchId) : null;
 @endphp
 <div x-data="{ reportTab: '{{ request('tab', ($transactionsCount === 0 && (($totalCashOut ?? 0) > 0 || ($totalCashIn ?? 0) > 0)) ? 'cash_out' : 'orders') }}' }" class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white p-4 font-['DM_Sans',sans-serif] md:p-6 lg:p-7">
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
             <div class="mb-1.5 flex flex-wrap items-center gap-2">
-                @if($selectedBranchObj)
+                @if($isWarehouse ?? false)
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        <i class="fas fa-warehouse text-[10px]"></i>
+                        <span>Laporan Gudang Utama / Pusat</span>
+                    </span>
+                    <a href="{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'branch_id' => 'all']) }}" class="text-[11px] font-semibold text-[#df5826] hover:underline">
+                        &larr; Kembali ke Bisnis Utama
+                    </a>
+                @elseif($selectedBranchObj)
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
                         <i class="fas fa-store text-[10px]"></i>
                         <span>Laporan Outlet: {{ $selectedBranchObj->name }}</span>
@@ -21,7 +29,13 @@
                 @endif
             </div>
             <h1 class="text-[25px] font-semibold tracking-tight">
-                {{ $selectedBranchObj ? 'Laporan Keuangan — '.$selectedBranchObj->name : 'Laporan Keuangan Bisnis Utama' }}
+                @if($isWarehouse ?? false)
+                    Laporan Keuangan — Gudang Utama / Pusat
+                @elseif($selectedBranchObj)
+                    Laporan Keuangan — {{ $selectedBranchObj->name }}
+                @else
+                    Laporan Keuangan Bisnis Utama
+                @endif
             </h1>
             <p class="mt-1.5 text-[13px] text-[#7f837e]">Penjualan dibayar, HPP, uang masuk & keluar kasir, serta jurnal manual · {{ $timezone }}</p>
         </div>
@@ -54,17 +68,16 @@
 
     <form method="GET" action="{{ route('admin.reports.index') }}" class="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-[#e9ebf0] bg-white p-5">
         <input type="hidden" name="tab" :value="reportTab">
-        @if(($branches ?? collect())->isNotEmpty())
-            <div>
-                <label for="report-branch" class="mb-1.5 block text-xs text-[#53565a]">Outlet / Cabang</label>
-                <select id="report-branch" name="branch_id" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
-                    <option value="all" @selected(($selectedBranchId ?? null) === null)>Semua Outlet (Gabungan)</option>
-                    @foreach($branches as $branch)
-                        <option value="{{ $branch->id }}" @selected(($selectedBranchId ?? null) === $branch->id)>{{ $branch->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-        @endif
+        <div>
+            <label for="report-branch" class="mb-1.5 block text-xs text-[#53565a]">Outlet / Gudang</label>
+            <select id="report-branch" name="branch_id" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                <option value="all" @selected(! ($isWarehouse ?? false) && ($selectedBranchId ?? null) === null)>Semua (Gudang + Outlet)</option>
+                <option value="warehouse" @selected($isWarehouse ?? false)>Gudang Utama / Pusat</option>
+                @foreach(($branches ?? collect()) as $branch)
+                    <option value="{{ $branch->id }}" @selected(! ($isWarehouse ?? false) && ($selectedBranchId ?? null) === $branch->id)>Outlet: {{ $branch->name }}</option>
+                @endforeach
+            </select>
+        </div>
         <div><label for="report-date" class="mb-1.5 block text-xs text-[#53565a]">Tanggal acuan</label><input id="report-date" type="date" name="date" value="{{ $date }}" required class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500"></div>
         <div><label for="report-period" class="mb-1.5 block text-xs text-[#53565a]">Periode</label><select id="report-period" name="period" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['daily' => 'Harian', 'weekly' => 'Mingguan', 'monthly' => 'Bulanan', 'all' => 'Semua periode'] as $key => $label)<option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>@endforeach</select></div>
         <div><label for="report-channel" class="mb-1.5 block text-xs text-[#53565a]">Sumber / Jenis</label><select id="report-channel" name="channel" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['all' => 'Semua sumber', 'TAKEAWAY' => 'Takeaway', 'DINE_IN' => 'Dine In', 'DELIVERY' => 'Delivery', 'WEB' => 'Web / QR Storefront', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab'] as $key => $label)<option value="{{ $key }}" @selected(($channel ?? 'all') === $key)>{{ $label }}</option>@endforeach</select></div>
@@ -129,20 +142,20 @@
         <section class="rounded-xl border border-[#e9ebf0] bg-white p-5"><h2 class="text-sm font-semibold">Menu terlaris</h2><div class="mt-4 space-y-3 text-xs">@forelse($bestSellers as $item)<div class="flex justify-between gap-3"><span class="text-[#53565a]">{{ $item->product_name }}</span><span class="whitespace-nowrap text-[#7f837e]">{{ $item->total_qty }} terjual</span></div>@empty<p class="text-[#7f837e]">Belum ada penjualan.</p>@endforelse</div></section>
     </div>
 
-    @if(($selectedBranchId ?? null) === null && ($outletBreakdown ?? collect())->isNotEmpty())
+    @if(! ($isWarehouse ?? false) && ($selectedBranchId ?? null) === null && ($outletBreakdown ?? collect())->isNotEmpty())
         <section class="mb-5 overflow-hidden rounded-xl border border-[#e9ebf0] bg-white shadow-sm">
             <div class="border-b border-[#e9ebf0] px-5 py-3.5 flex items-center justify-between gap-3">
                 <div>
-                    <h2 class="text-sm font-semibold text-[#111827]">Laporan Keuangan per Outlet</h2>
-                    <p class="text-[11px] text-[#7f837e]">Perbandingan performa keuangan setiap cabang pada periode terpilih</p>
+                    <h2 class="text-sm font-semibold text-[#111827]">Laporan Keuangan per Outlet &amp; Gudang</h2>
+                    <p class="text-[11px] text-[#7f837e]">Perbandingan performa keuangan setiap cabang dan Gudang Utama pada periode terpilih</p>
                 </div>
-                <span class="rounded-full bg-[#fff0e6] px-2.5 py-1 text-[10.5px] font-bold text-[#df5826]">{{ $outletBreakdown->count() }} Outlet</span>
+                <span class="rounded-full bg-[#fff0e6] px-2.5 py-1 text-[10.5px] font-bold text-[#df5826]">{{ $branches->count() }} Outlet + Gudang</span>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[780px] text-left text-xs">
                     <thead class="bg-[#f8f9fa] text-[10.5px] uppercase tracking-wider text-[#7f837e] border-b border-[#e9ebf0]">
                         <tr>
-                            <th class="px-5 py-3 font-semibold">Outlet / Cabang</th>
+                            <th class="px-5 py-3 font-semibold">Outlet / Gudang</th>
                             <th class="px-5 py-3 font-semibold text-right">Transaksi</th>
                             <th class="px-5 py-3 font-semibold text-right">Penjualan Bersih</th>
                             <th class="px-5 py-3 font-semibold text-right">HPP</th>
@@ -158,8 +171,15 @@
                             @php
                                 $journalNet = ($row['manual_income'] ?? 0) - ($row['manual_expense'] ?? 0);
                             @endphp
-                            <tr class="hover:bg-gray-50/50 transition">
-                                <td class="px-5 py-3.5 font-semibold text-[#111827]">{{ $row['name'] }}</td>
+                            <tr class="hover:bg-gray-50/50 transition {{ ($row['is_warehouse'] ?? false) ? 'bg-amber-50/30' : '' }}">
+                                <td class="px-5 py-3.5 font-semibold text-[#111827]">
+                                    <div class="flex items-center gap-2">
+                                        @if($row['is_warehouse'] ?? false)
+                                            <i class="fas fa-warehouse text-amber-600 text-[11px]"></i>
+                                        @endif
+                                        <span>{{ $row['name'] }}</span>
+                                    </div>
+                                </td>
                                 <td class="px-5 py-3.5 text-right text-[#53565a]">{{ $row['transactions_count'] }}</td>
                                 <td class="px-5 py-3.5 text-right font-medium">Rp {{ number_format($row['net_sales'], 0, ',', '.') }}</td>
                                 <td class="px-5 py-3.5 text-right text-[#7f837e]">Rp {{ number_format($row['cogs'], 0, ',', '.') }}</td>
@@ -230,7 +250,7 @@
                 </div>
 
                 {{-- Secondary Action Button: Ekspor XLS --}}
-                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'branch_id' => $selectedBranchId ?? 'all', 'format' => 'xls']) }}' + (reportTab === 'journals' ? '&type=journals' : (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders'))" 
+                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'branch_id' => ($isWarehouse ?? false) ? 'warehouse' : ($selectedBranchId ?? 'all'), 'format' => 'xls']) }}' + (reportTab === 'journals' ? '&type=journals' : (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders'))" 
                    class="inline-flex items-center gap-1.5 rounded-lg border border-[#e9ebf0] bg-white px-3 py-1.5 text-xs font-semibold text-[#53565a] hover:bg-gray-50 hover:text-[#111827] hover:border-gray-300 shadow-2xs transition cursor-pointer"
                    title="Unduh laporan dalam format file spreadsheet Excel (XLS)">
                     <i class="fas fa-file-excel text-emerald-600" aria-hidden="true"></i>
@@ -430,7 +450,7 @@
                                     @endif
                                 </td>
                                 <td class="px-5 py-4 font-medium text-[#53565a]">
-                                    {{ $journal->branch?->name ?? 'Pusat / Bisnis' }}
+                                    {{ $journal->branch?->name ?? 'Gudang Utama / Pusat' }}
                                 </td>
                                 <td class="px-5 py-4">
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200' }}">
@@ -487,31 +507,31 @@
          @keydown.escape.window="open = false"
          x-show="open"
          x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-        <div @click.outside="open = false" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div class="mb-4 flex items-center justify-between border-b border-[#e9ebf0] pb-3">
+         class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/50 p-3 sm:p-4">
+        <div @click.outside="open = false" class="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            <div class="flex shrink-0 items-center justify-between border-b border-[#e9ebf0] px-6 py-4">
                 <div>
                     <h3 class="text-base font-bold text-[#111827]">Buat Jurnal Manual</h3>
-                    <p class="text-xs text-[#7f837e]">Catat pemasukan atau pengeluaran operasional bisnis / outlet</p>
+                    <p class="text-xs text-[#7f837e]">Catat pemasukan atau pengeluaran Gudang Utama maupun Outlet</p>
                 </div>
                 <button type="button" @click="open = false" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
-            <form method="POST" action="{{ route('admin.reports.journals.store') }}" class="space-y-4 text-xs">
+            <form method="POST" action="{{ route('admin.reports.journals.store') }}" class="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-4 p-6 text-xs">
                 @csrf
-                <input type="hidden" name="filter_branch_id" value="{{ $selectedBranchId ?? 'all' }}">
+                <input type="hidden" name="filter_branch_id" value="{{ ($isWarehouse ?? false) ? 'warehouse' : ($selectedBranchId ?? 'all') }}">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                         <label for="journal-date" class="mb-1 block font-semibold text-[#53565a]">Tanggal Jurnal</label>
                         <input id="journal-date" type="date" name="entry_date" value="{{ $date }}" required class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
                     </div>
                     <div>
-                        <label for="journal-branch" class="mb-1 block font-semibold text-[#53565a]">Outlet / Cabang</label>
+                        <label for="journal-branch" class="mb-1 block font-semibold text-[#53565a]">Outlet / Gudang</label>
                         <select id="journal-branch" name="branch_id" class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
-                            <option value="">Pusat / Bisnis (Umum)</option>
+                            <option value="" @selected($isWarehouse ?? false)>Gudang Utama / Pusat (Di luar Outlet)</option>
                             @foreach(($branches ?? collect()) as $branch)
-                                <option value="{{ $branch->id }}" @selected(($selectedBranchId ?? null) === $branch->id)>{{ $branch->name }}</option>
+                                <option value="{{ $branch->id }}" @selected(! ($isWarehouse ?? false) && ($selectedBranchId ?? null) === $branch->id)>Outlet: {{ $branch->name }}</option>
                             @endforeach
                         </select>
                     </div>

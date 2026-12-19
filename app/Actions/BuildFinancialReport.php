@@ -49,16 +49,24 @@ class BuildFinancialReport
         return app(BranchContext::class)->id((int) $user->shop_id);
     }
 
+    /** @param array<string, mixed> $filters */
+    public function isWarehouseFilter(array $filters): bool
+    {
+        return ($filters['branch_id'] ?? null) === 'warehouse';
+    }
+
     private function query(User $user, array $filters): Builder
     {
         [, $period, $start, $end] = $this->range($filters);
         $channel = strtoupper((string) ($filters['channel'] ?? 'all'));
         $paymentMethod = strtoupper((string) ($filters['payment_method'] ?? 'all'));
-        $selectedBranchId = $this->resolveSelectedBranchId($user, $filters);
+        $isWarehouse = $this->isWarehouseFilter($filters);
+        $selectedBranchId = $isWarehouse ? null : $this->resolveSelectedBranchId($user, $filters);
 
         return Order::withoutGlobalScope('branch')
             ->where('shop_id', $user->shop_id)
-            ->when($selectedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $selectedBranchId))
+            ->when($isWarehouse, fn (Builder $q) => $q->whereRaw('1 = 0'))
+            ->when(! $isWarehouse && $selectedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $selectedBranchId))
             ->where('payment_status', 'PAID')
             ->whereNotIn('order_status', ['CANCELLED', 'Dibatalkan', 'Cancelled', 'VOIDED'])
             ->when($period !== 'all', fn (Builder $query) => $query->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$start, $end]))
@@ -82,7 +90,8 @@ class BuildFinancialReport
     {
         [$date, $period, $start, $end] = $this->range($filters);
         $timezone = config('attendance.timezone');
-        $selectedBranchId = $this->resolveSelectedBranchId($user, $filters);
+        $isWarehouse = $this->isWarehouseFilter($filters);
+        $selectedBranchId = $isWarehouse ? null : $this->resolveSelectedBranchId($user, $filters);
         $branches = $user->shop?->branches_enabled
             ? $user->shop->branches()->where('is_active', true)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'slug'])
             : collect();
@@ -119,7 +128,7 @@ class BuildFinancialReport
         $totalCashIn = 0.0;
         $totalCashOut = 0.0;
         $cashOutTransactions = new LengthAwarePaginator([], 0, 25, 1, ['pageName' => 'cash_out_page']);
-        if (Schema::hasTable('cash_drawer_transactions')) {
+        if (Schema::hasTable('cash_drawer_transactions') && ! $isWarehouse) {
             $cashOutBuilder = CashDrawerTransaction::whereIn('type', ['CASH_IN', 'CASH_OUT'])
                 ->whereNull('cancelled_at')
                 ->when($period !== 'all', fn ($q) => $q->whereBetween('created_at', [$start, $end]));
@@ -145,7 +154,7 @@ class BuildFinancialReport
         $manualExpenseTotal = 0.0;
         $manualJournals = new LengthAwarePaginator([], 0, 25, 1, ['pageName' => 'journal_page']);
         if (Schema::hasTable('financial_journals')) {
-            $journalBuilder = $this->journalQuery($user, $filters, $selectedBranchId);
+            $journalBuilder = $this->journalQuery($user, $filters, $selectedBranchId, $isWarehouse);
             $manualIncomeTotal = (float) (clone $journalBuilder)->where('type', FinancialJournal::TypeIncome)->sum('amount');
             $manualExpenseTotal = (float) (clone $journalBuilder)->where('type', FinancialJournal::TypeExpense)->sum('amount');
             $manualJournals = $journalBuilder->with(['branch:id,name', 'creator:id,name'])
@@ -158,7 +167,7 @@ class BuildFinancialReport
         $netOperatingProfit = $grossProfit + $manualIncomeTotal - $manualExpenseTotal - $totalCashOut;
 
         $outletBreakdown = collect();
-        if ($selectedBranchId === null && $branches->isNotEmpty()) {
+        if (! $isWarehouse && $selectedBranchId === null && $branches->isNotEmpty()) {
             $orderByBranch = (clone $query)
                 ->selectRaw('branch_id, COUNT(*) AS transactions_count, COALESCE(SUM(subtotal - discount_amount), 0) AS net_sales, COALESCE(SUM(total_cogs), 0) AS cogs_total'.$merchantFeeSelect)
                 ->groupBy('branch_id')
@@ -166,7 +175,7 @@ class BuildFinancialReport
                 ->keyBy('branch_id');
 
             $journalByBranch = Schema::hasTable('financial_journals')
-                ? $this->journalQuery($user, $filters, null)
+                ? $this->journalQuery($user, $filters, null, false)
                     ->selectRaw('branch_id, type, COALESCE(SUM(amount), 0) AS total')
                     ->groupBy('branch_id', 'type')
                     ->get()
@@ -198,6 +207,7 @@ class BuildFinancialReport
                 return [
                     'id' => $branch->id,
                     'name' => $branch->name,
+                    'is_warehouse' => false,
                     'transactions_count' => $txCount,
                     'net_sales' => $bNetSales,
                     'cogs' => $bCogs,
@@ -208,6 +218,22 @@ class BuildFinancialReport
                     'net_profit' => $bGrossProfit + $bManualIncome - $bManualExpense - $bCashOut,
                 ];
             })->values();
+
+            $wManualIncome = (float) ($journalByBranch->first(fn ($j) => $j->branch_id === null && $j->type === FinancialJournal::TypeIncome)?->total ?? 0);
+            $wManualExpense = (float) ($journalByBranch->first(fn ($j) => $j->branch_id === null && $j->type === FinancialJournal::TypeExpense)?->total ?? 0);
+            $outletBreakdown->push([
+                'id' => 'warehouse',
+                'name' => 'Gudang Utama / Pusat',
+                'is_warehouse' => true,
+                'transactions_count' => 0,
+                'net_sales' => 0.0,
+                'cogs' => 0.0,
+                'gross_profit' => 0.0,
+                'manual_income' => $wManualIncome,
+                'manual_expense' => $wManualExpense,
+                'cash_out' => 0.0,
+                'net_profit' => $wManualIncome - $wManualExpense,
+            ]);
         }
 
         return compact(
@@ -216,6 +242,7 @@ class BuildFinancialReport
             'channel',
             'paymentMethod',
             'selectedBranchId',
+            'isWarehouse',
             'branches',
             'transactionsCount',
             'grossSales',
@@ -242,14 +269,15 @@ class BuildFinancialReport
     }
 
     /** @param array<string, mixed> $filters */
-    private function journalQuery(User $user, array $filters, ?int $selectedBranchId): Builder
+    private function journalQuery(User $user, array $filters, ?int $selectedBranchId, bool $isWarehouse = false): Builder
     {
         [, $period, $start, $end] = $this->range($filters);
         $timezone = config('attendance.timezone');
         $paymentMethod = strtoupper((string) ($filters['payment_method'] ?? 'all'));
 
         return FinancialJournal::where('shop_id', $user->shop_id)
-            ->when($selectedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $selectedBranchId))
+            ->when($isWarehouse, fn (Builder $q) => $q->whereNull('branch_id'))
+            ->when(! $isWarehouse && $selectedBranchId !== null, fn (Builder $q) => $q->where('branch_id', $selectedBranchId))
             ->when($period !== 'all', fn (Builder $q) => $q
                 ->whereDate('entry_date', '>=', $start->timezone($timezone)->toDateString())
                 ->whereDate('entry_date', '<=', $end->timezone($timezone)->toDateString()))
@@ -278,7 +306,7 @@ class BuildFinancialReport
     {
         [, $period, $start, $end] = $this->range($filters);
 
-        if (! Schema::hasTable('cash_drawer_transactions')) {
+        if (! Schema::hasTable('cash_drawer_transactions') || $this->isWarehouseFilter($filters)) {
             return LazyCollection::empty();
         }
 
@@ -318,9 +346,10 @@ class BuildFinancialReport
             return LazyCollection::empty();
         }
 
-        $selectedBranchId = $this->resolveSelectedBranchId($user, $filters);
+        $isWarehouse = $this->isWarehouseFilter($filters);
+        $selectedBranchId = $isWarehouse ? null : $this->resolveSelectedBranchId($user, $filters);
 
-        return $this->journalQuery($user, $filters, $selectedBranchId)
+        return $this->journalQuery($user, $filters, $selectedBranchId, $isWarehouse)
             ->with(['branch:id,name', 'creator:id,name'])
             ->orderBy('entry_date')
             ->orderBy('id')
@@ -335,7 +364,7 @@ class BuildFinancialReport
                 return [
                     $journal->id,
                     $journal->entry_date?->format('Y-m-d') ?? '',
-                    $journal->branch?->name ?? 'Pusat / Bisnis',
+                    $journal->branch?->name ?? 'Gudang Utama / Pusat',
                     $typeLabel,
                     $journal->category,
                     $desc,
