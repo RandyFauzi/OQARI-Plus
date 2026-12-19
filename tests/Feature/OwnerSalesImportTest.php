@@ -115,9 +115,16 @@ class OwnerSalesImportTest extends TestCase
         $this->assertSame(4, Order::withoutGlobalScope('branch')->where('shop_id', $shop->id)->count());
         $this->assertSame(2, ActivityLog::withoutGlobalScope('branch')->where('shop_id', $shop->id)->where('action', 'legacy_sales.imported')->count());
 
-        // Appears in Financial Report (primary branch Burgerkat Pramuka: 2 sales = 49,000)
+        // Appears in Financial Report (all outlets combined: 3 sales = 236,000; primary branch Burgerkat Pramuka: 2 sales = 49,000)
+        $pramuka = Branch::query()->where('shop_id', $shop->id)->where('name', 'Burgerkat Pramuka')->firstOrFail();
         $this->actingAs($owner)
             ->get(route('admin.reports.index', ['period' => 'all']))
+            ->assertOk()
+            ->assertViewHas('transactionsCount', 3)
+            ->assertViewHas('netSales', 236000.0);
+
+        $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['period' => 'all', 'branch_id' => $pramuka->id]))
             ->assertOk()
             ->assertViewHas('transactionsCount', 2)
             ->assertViewHas('netSales', 49000.0);

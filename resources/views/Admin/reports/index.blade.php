@@ -2,17 +2,48 @@
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
             <h1 class="text-[25px] font-semibold tracking-tight">Laporan Keuangan</h1>
-            <p class="mt-1.5 text-[13px] text-[#7f837e]">Penjualan yang sudah dibayar dan HPP tersimpan · {{ $timezone }}</p>
+            <p class="mt-1.5 text-[13px] text-[#7f837e]">Penjualan yang sudah dibayar, HPP tersimpan, kas keluar & jurnal manual · {{ $timezone }}</p>
         </div>
-        <div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" @click="$dispatch('open-manual-journal-modal')" class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#df5826] bg-white hover:bg-[#fff0e6] px-4 py-2.5 text-xs font-bold text-[#df5826] shadow-xs transition cursor-pointer">
+                <i class="fas fa-book-medical text-xs" aria-hidden="true"></i>
+                <span>Buat Jurnal Manual</span>
+            </button>
             <button type="button" @click="$dispatch('open-cash-out-modal')" class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#df5826] hover:bg-[#c94d00] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer">
                 <i class="fas fa-plus-circle text-xs" aria-hidden="true"></i>
                 <span>Catat Mutasi Kas</span>
             </button>
         </div>
     </div>
+
+    @if(session('success'))
+        <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
+            <i class="fas fa-check-circle mr-1.5"></i>{{ session('success') }}
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
+            <ul class="list-disc pl-4 space-y-1">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form method="GET" action="{{ route('admin.reports.index') }}" class="mb-5 flex flex-wrap items-end gap-3 rounded-xl border border-[#e9ebf0] bg-white p-5">
         <input type="hidden" name="tab" :value="reportTab">
+        @if(($branches ?? collect())->isNotEmpty())
+            <div>
+                <label for="report-branch" class="mb-1.5 block text-xs text-[#53565a]">Outlet / Cabang</label>
+                <select id="report-branch" name="branch_id" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                    <option value="all" @selected(($selectedBranchId ?? null) === null)>Semua Outlet (Gabungan)</option>
+                    @foreach($branches as $branch)
+                        <option value="{{ $branch->id }}" @selected(($selectedBranchId ?? null) === $branch->id)>{{ $branch->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
         <div><label for="report-date" class="mb-1.5 block text-xs text-[#53565a]">Tanggal acuan</label><input id="report-date" type="date" name="date" value="{{ $date }}" required class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500"></div>
         <div><label for="report-period" class="mb-1.5 block text-xs text-[#53565a]">Periode</label><select id="report-period" name="period" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['daily' => 'Harian', 'weekly' => 'Mingguan', 'monthly' => 'Bulanan', 'all' => 'Semua periode'] as $key => $label)<option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>@endforeach</select></div>
         <div><label for="report-channel" class="mb-1.5 block text-xs text-[#53565a]">Sumber / Jenis</label><select id="report-channel" name="channel" class="h-11 rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">@foreach(['all' => 'Semua sumber', 'TAKEAWAY' => 'Takeaway', 'DINE_IN' => 'Dine In', 'DELIVERY' => 'Delivery', 'WEB' => 'Web / QR Storefront', 'GOJEK' => 'Gojek', 'SHOPEE' => 'Shopee', 'GRAB' => 'Grab'] as $key => $label)<option value="{{ $key }}" @selected(($channel ?? 'all') === $key)>{{ $label }}</option>@endforeach</select></div>
@@ -61,20 +92,80 @@
                 @endif
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Rata-rata transaksi</dt><dd class="font-medium">Rp {{ number_format($aov, 0, ',', '.') }}</dd></div>
                 <div class="flex justify-between"><dt class="text-[#7f837e]">Margin laba kotor</dt><dd class="font-medium">{{ $margin }}%</dd></div>
+                @if(($manualIncomeTotal ?? 0) > 0)
+                    <div class="flex justify-between"><dt class="text-[#7f837e]">Pemasukan jurnal manual</dt><dd class="font-medium text-emerald-700">+ Rp {{ number_format($manualIncomeTotal, 0, ',', '.') }}</dd></div>
+                @endif
+                @if(($manualExpenseTotal ?? 0) > 0)
+                    <div class="flex justify-between"><dt class="text-[#7f837e]">Pengeluaran jurnal manual</dt><dd class="font-medium text-red-600">- Rp {{ number_format($manualExpenseTotal, 0, ',', '.') }}</dd></div>
+                @endif
                 <div class="flex justify-between items-center border-t border-[#f0f0ee] pt-2">
                     <dt class="text-[#7f837e]">Laba bersih operasional</dt>
-                    <dd class="font-bold text-[#111827]">Rp {{ number_format($grossProfit - ($totalCashOut ?? 0), 0, ',', '.') }}</dd>
+                    <dd class="font-bold text-[#111827]">Rp {{ number_format($netOperatingProfit ?? ($grossProfit - ($totalCashOut ?? 0)), 0, ',', '.') }}</dd>
                 </div>
             </dl>
         </section>
         <section class="rounded-xl border border-[#e9ebf0] bg-white p-5"><h2 class="text-sm font-semibold">Penerimaan pembayaran</h2><div class="mt-4 space-y-3 text-xs">@forelse($payments as $method => $amount)<div class="flex justify-between gap-3"><span class="text-[#7f837e]">{{ $method }}</span><span class="font-medium">Rp {{ number_format($amount, 0, ',', '.') }}</span></div>@empty<p class="text-[#7f837e]">Belum ada pembayaran.</p>@endforelse</div></section>
         <section class="rounded-xl border border-[#e9ebf0] bg-white p-5"><h2 class="text-sm font-semibold">Menu terlaris</h2><div class="mt-4 space-y-3 text-xs">@forelse($bestSellers as $item)<div class="flex justify-between gap-3"><span class="text-[#53565a]">{{ $item->product_name }}</span><span class="whitespace-nowrap text-[#7f837e]">{{ $item->total_qty }} terjual</span></div>@empty<p class="text-[#7f837e]">Belum ada penjualan.</p>@endforelse</div></section>
     </div>
+
+    @if(($selectedBranchId ?? null) === null && ($outletBreakdown ?? collect())->isNotEmpty())
+        <section class="mb-5 overflow-hidden rounded-xl border border-[#e9ebf0] bg-white shadow-sm">
+            <div class="border-b border-[#e9ebf0] px-5 py-3.5 flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-semibold text-[#111827]">Laporan Keuangan per Outlet</h2>
+                    <p class="text-[11px] text-[#7f837e]">Perbandingan performa keuangan setiap cabang pada periode terpilih</p>
+                </div>
+                <span class="rounded-full bg-[#fff0e6] px-2.5 py-1 text-[10.5px] font-bold text-[#df5826]">{{ $outletBreakdown->count() }} Outlet</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[780px] text-left text-xs">
+                    <thead class="bg-[#f8f9fa] text-[10.5px] uppercase tracking-wider text-[#7f837e] border-b border-[#e9ebf0]">
+                        <tr>
+                            <th class="px-5 py-3 font-semibold">Outlet / Cabang</th>
+                            <th class="px-5 py-3 font-semibold text-right">Transaksi</th>
+                            <th class="px-5 py-3 font-semibold text-right">Penjualan Bersih</th>
+                            <th class="px-5 py-3 font-semibold text-right">HPP</th>
+                            <th class="px-5 py-3 font-semibold text-right">Laba Kotor</th>
+                            <th class="px-5 py-3 font-semibold text-right">Kas Keluar</th>
+                            <th class="px-5 py-3 font-semibold text-right">Jurnal (+/-)</th>
+                            <th class="px-5 py-3 font-semibold text-right">Laba Bersih</th>
+                            <th class="px-5 py-3 font-semibold text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#f0f0ee]">
+                        @foreach($outletBreakdown as $row)
+                            @php
+                                $journalNet = ($row['manual_income'] ?? 0) - ($row['manual_expense'] ?? 0);
+                            @endphp
+                            <tr class="hover:bg-gray-50/50 transition">
+                                <td class="px-5 py-3.5 font-semibold text-[#111827]">{{ $row['name'] }}</td>
+                                <td class="px-5 py-3.5 text-right text-[#53565a]">{{ $row['transactions_count'] }}</td>
+                                <td class="px-5 py-3.5 text-right font-medium">Rp {{ number_format($row['net_sales'], 0, ',', '.') }}</td>
+                                <td class="px-5 py-3.5 text-right text-[#7f837e]">Rp {{ number_format($row['cogs'], 0, ',', '.') }}</td>
+                                <td class="px-5 py-3.5 text-right font-medium text-emerald-700">Rp {{ number_format($row['gross_profit'], 0, ',', '.') }}</td>
+                                <td class="px-5 py-3.5 text-right text-[#df5826]">- Rp {{ number_format($row['cash_out'], 0, ',', '.') }}</td>
+                                <td class="px-5 py-3.5 text-right font-medium {{ $journalNet >= 0 ? 'text-emerald-700' : 'text-red-600' }}">
+                                    {{ $journalNet >= 0 ? '+' : '-' }} Rp {{ number_format(abs($journalNet), 0, ',', '.') }}
+                                </td>
+                                <td class="px-5 py-3.5 text-right font-bold text-[#111827]">Rp {{ number_format($row['net_profit'], 0, ',', '.') }}</td>
+                                <td class="px-5 py-3.5 text-right">
+                                    <a href="{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'branch_id' => $row['id']]) }}" class="inline-flex items-center gap-1 rounded-lg border border-[#e9ebf0] px-2.5 py-1 text-[11px] font-semibold text-[#53565a] hover:border-[#df5826] hover:text-[#df5826] transition">
+                                        <span>Detail</span>
+                                        <i class="fas fa-arrow-right text-[9px]"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
     
     {{-- TABBED DATA TABLES SECTION --}}
     <section id="report-tables-container" class="overflow-hidden rounded-xl border border-[#e9ebf0] bg-white shadow-sm">
         <div class="border-b border-[#e9ebf0] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-white">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <button type="button" @click="reportTab = 'orders'" 
                         class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
                         :class="reportTab === 'orders' ? 'bg-[#fff0e6] text-[#df5826] border border-[#ffd2b8] shadow-2xs font-bold' : 'text-[#7f837e] hover:text-[#111827] hover:bg-gray-50 border border-transparent'">
@@ -95,16 +186,30 @@
                         {{ $cashOutTransactions->total() }}
                     </span>
                 </button>
+                @php
+                    $journalsCount = isset($manualJournals) ? (method_exists($manualJournals, 'total') ? $manualJournals->total() : $manualJournals->count()) : 0;
+                @endphp
+                <button type="button" @click="reportTab = 'journals'" 
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
+                        :class="reportTab === 'journals' ? 'bg-[#fff0e6] text-[#df5826] border border-[#ffd2b8] shadow-2xs font-bold' : 'text-[#7f837e] hover:text-[#df5826] hover:bg-orange-50/50 border border-transparent'">
+                    <i class="fas fa-book" :class="reportTab === 'journals' ? 'text-[#df5826]' : 'text-gray-400'"></i>
+                    <span>Jurnal Manual</span>
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold transition"
+                          :class="reportTab === 'journals' ? 'bg-[#df5826] text-white' : 'bg-gray-100 text-[#53565a]'">
+                        {{ $journalsCount }}
+                    </span>
+                </button>
             </div>
             
             <div class="flex items-center gap-3.5 flex-wrap">
                 <div class="text-xs text-[#7f837e]">
                     <span x-show="reportTab === 'orders'">Total Penjualan Bersih: <strong class="text-[#111827]">Rp {{ number_format($netSales, 0, ',', '.') }}</strong></span>
                     <span x-show="reportTab === 'cash_out'">Total Kas Keluar: <strong class="text-[#df5826] font-bold">Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</strong></span>
+                    <span x-show="reportTab === 'journals'">Net Jurnal: <strong class="text-[#111827]">Rp {{ number_format(($manualIncomeTotal ?? 0) - ($manualExpenseTotal ?? 0), 0, ',', '.') }}</strong></span>
                 </div>
 
                 {{-- Secondary Action Button: Ekspor XLS --}}
-                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'format' => 'xls']) }}' + (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders')" 
+                <a :href="'{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'channel' => $channel ?? 'all', 'payment_method' => $paymentMethod ?? 'all', 'branch_id' => $selectedBranchId ?? 'all', 'format' => 'xls']) }}' + (reportTab === 'journals' ? '&type=journals' : (reportTab === 'cash_out' ? '&type=cash_out' : '&type=orders'))" 
                    class="inline-flex items-center gap-1.5 rounded-lg border border-[#e9ebf0] bg-white px-3 py-1.5 text-xs font-semibold text-[#53565a] hover:bg-gray-50 hover:text-[#111827] hover:border-gray-300 shadow-2xs transition cursor-pointer"
                    title="Unduh laporan dalam format file spreadsheet Excel (XLS)">
                     <i class="fas fa-file-excel text-emerald-600" aria-hidden="true"></i>
@@ -258,10 +363,167 @@
                 <div class="border-t border-[#e9ebf0] p-5">{{ $cashOutTransactions->links() }}</div>
             @endif
         </div>
+
+        {{-- TAB 3: JURNAL MANUAL --}}
+        <div x-show="reportTab === 'journals'" x-cloak>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[850px] text-left text-xs">
+                    <caption class="sr-only">Jurnal manual pemasukan dan pengeluaran</caption>
+                    <thead class="bg-[#f8f9fa] text-[10.5px] uppercase tracking-wider text-[#7f837e] border-b border-[#e9ebf0]">
+                        <tr>
+                            <th class="px-5 py-3.5 font-semibold">Tanggal</th>
+                            <th class="px-5 py-3.5 font-semibold">Outlet / Pusat</th>
+                            <th class="px-5 py-3.5 font-semibold">Kategori & Keterangan</th>
+                            <th class="px-5 py-3.5 font-semibold">Metode</th>
+                            <th class="px-5 py-3.5 font-semibold">Dicatat Oleh</th>
+                            <th class="px-5 py-3.5 font-semibold text-right">Nominal</th>
+                            <th class="px-5 py-3.5 font-semibold text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#f0f0ee]">
+                        @forelse(($manualJournals ?? collect()) as $journal)
+                            @php
+                                $isIncome = $journal->type === \App\Models\FinancialJournal::TypeIncome;
+                            @endphp
+                            <tr class="hover:bg-gray-50/50 transition">
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    <p class="font-semibold text-[#111827]">{{ $journal->entry_date?->format('d M Y') ?? '—' }}</p>
+                                    @if($journal->reference_no)
+                                        <p class="mt-0.5 text-[10.5px] text-[#7f837e]">Ref: {{ $journal->reference_no }}</p>
+                                    @endif
+                                </td>
+                                <td class="px-5 py-4 font-medium text-[#53565a]">
+                                    {{ $journal->branch?->name ?? 'Pusat / Bisnis' }}
+                                </td>
+                                <td class="px-5 py-4">
+                                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200' }}">
+                                        {{ $isIncome ? 'PEMASUKAN' : 'PENGELUARAN' }} · {{ $journal->category }}
+                                    </span>
+                                    <p class="mt-1 font-semibold text-[#111827]">{{ $journal->description }}</p>
+                                </td>
+                                <td class="px-5 py-4 text-[#53565a]">{{ $journal->payment_method }}</td>
+                                <td class="px-5 py-4 text-[#7f837e]">{{ $journal->creator?->name ?? 'Owner' }}</td>
+                                <td class="px-5 py-4 text-right font-bold text-sm {{ $isIncome ? 'text-emerald-700' : 'text-red-600' }}">
+                                    {{ $isIncome ? '+' : '-' }} Rp {{ number_format($journal->amount, 0, ',', '.') }}
+                                </td>
+                                <td class="px-5 py-4 text-right">
+                                    <form method="POST" action="{{ route('admin.reports.journals.destroy', $journal->id) }}" onsubmit="return confirm('Hapus jurnal manual ini?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition cursor-pointer">
+                                            <i class="fas fa-trash-alt text-[10px]"></i>
+                                            <span>Hapus</span>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-5 py-12 text-center text-[#7f837e]">
+                                    <div class="flex flex-col items-center justify-center gap-2">
+                                        <div class="w-10 h-10 rounded-full bg-[#fff0e6] text-[#df5826] flex items-center justify-center">
+                                            <i class="fas fa-book"></i>
+                                        </div>
+                                        <p class="font-semibold text-xs text-[#111827]">Belum ada jurnal manual pada periode ini.</p>
+                                        <p class="text-[11px] text-[#7f837e]">Klik tombol "Buat Jurnal Manual" di atas untuk mencatat pemasukan atau pengeluaran operasional di luar kasir.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if(isset($manualJournals) && method_exists($manualJournals, 'hasPages') && $manualJournals->hasPages())
+                <div class="border-t border-[#e9ebf0] p-5">{{ $manualJournals->links() }}</div>
+            @endif
+        </div>
     </section>
     
-    <p class="mt-4 text-[11px] leading-relaxed text-[#7f837e]">Periode penjualan mengikuti tanggal pesanan. Penerimaan mengikuti tanggal pembayaran. Transaksi batal dan pembayaran dibatalkan dikecualikan. HPP nol tetap ditampilkan nol; laba kotor belum dikurangi biaya operasional.</p>
+    <p class="mt-4 text-[11px] leading-relaxed text-[#7f837e]">Periode penjualan mengikuti tanggal pesanan. Penerimaan mengikuti tanggal pembayaran. Transaksi batal dan pembayaran dibatalkan dikecualikan. Laba bersih operasional menghitung laba kotor dikurangi kas keluar kasir serta ditambah/dikurangi jurnal manual.</p>
 
     {{-- POP-UP MODAL CATAT KAS KELUAR --}}
     <x-cash-out-modal />
+
+    {{-- POP-UP MODAL BUAT JURNAL MANUAL --}}
+    <div x-data="{ open: false }"
+         @open-manual-journal-modal.window="open = true"
+         @keydown.escape.window="open = false"
+         x-show="open"
+         x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div @click.outside="open = false" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div class="mb-4 flex items-center justify-between border-b border-[#e9ebf0] pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-[#111827]">Buat Jurnal Manual</h3>
+                    <p class="text-xs text-[#7f837e]">Catat pemasukan atau pengeluaran operasional bisnis / outlet</p>
+                </div>
+                <button type="button" @click="open = false" class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form method="POST" action="{{ route('admin.reports.journals.store') }}" class="space-y-4 text-xs">
+                @csrf
+                <input type="hidden" name="filter_branch_id" value="{{ $selectedBranchId ?? 'all' }}">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="journal-date" class="mb-1 block font-semibold text-[#53565a]">Tanggal Jurnal</label>
+                        <input id="journal-date" type="date" name="entry_date" value="{{ $date }}" required class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                    </div>
+                    <div>
+                        <label for="journal-branch" class="mb-1 block font-semibold text-[#53565a]">Outlet / Cabang</label>
+                        <select id="journal-branch" name="branch_id" class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                            <option value="">Pusat / Bisnis (Umum)</option>
+                            @foreach(($branches ?? collect()) as $branch)
+                                <option value="{{ $branch->id }}" @selected(($selectedBranchId ?? null) === $branch->id)>{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="journal-type" class="mb-1 block font-semibold text-[#53565a]">Jenis Jurnal</label>
+                        <select id="journal-type" name="type" required class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                            <option value="{{ \App\Models\FinancialJournal::TypeExpense }}">Pengeluaran (Beban)</option>
+                            <option value="{{ \App\Models\FinancialJournal::TypeIncome }}">Pemasukan (Pendapatan)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="journal-category" class="mb-1 block font-semibold text-[#53565a]">Kategori</label>
+                        <select id="journal-category" name="category" required class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                            @foreach(\App\Models\FinancialJournal::Categories as $category)
+                                <option value="{{ $category }}">{{ $category }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="journal-payment" class="mb-1 block font-semibold text-[#53565a]">Metode Pembayaran</label>
+                        <select id="journal-payment" name="payment_method" required class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                            <option value="CASH">Tunai (Cash)</option>
+                            <option value="TRANSFER">Transfer Bank</option>
+                            <option value="QRIS">QRIS</option>
+                            <option value="OTHER">Lainnya</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="journal-amount" class="mb-1 block font-semibold text-[#53565a]">Nominal (Rp)</label>
+                        <input id="journal-amount" type="number" name="amount" min="1" step="1" required placeholder="Contoh: 150000" class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                    </div>
+                </div>
+                <div>
+                    <label for="journal-desc" class="mb-1 block font-semibold text-[#53565a]">Keterangan / Deskripsi</label>
+                    <input id="journal-desc" type="text" name="description" maxlength="255" required placeholder="Contoh: Bayar listrik outlet bulan ini" class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label for="journal-ref" class="mb-1 block font-semibold text-[#53565a]">No. Referensi / Bukti (Opsional)</label>
+                    <input id="journal-ref" type="text" name="reference_no" maxlength="80" placeholder="Contoh: INV-2026-001" class="h-10 w-full rounded-lg border-[#e9ebf0] text-xs focus:border-orange-500 focus:ring-orange-500">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="open = false" class="rounded-xl border border-[#e9ebf0] px-4 py-2.5 text-xs font-semibold text-[#53565a] hover:bg-gray-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="rounded-xl bg-[#df5826] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#c94d00] cursor-pointer">Simpan Jurnal</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>

@@ -420,6 +420,8 @@ $operatingRoutes = function (): void {
     // Reporting & Analytics
     Route::middleware(['can:view-reports', 'schema:reports'])->group(function () {
         Route::get('/admin/reports', [ReportController::class, 'index'])->name('admin.reports.index');
+        Route::post('/admin/reports/journals', [ReportController::class, 'storeJournal'])->name('admin.reports.journals.store');
+        Route::delete('/admin/reports/journals/{id}', [ReportController::class, 'destroyJournal'])->whereNumber('id')->name('admin.reports.journals.destroy');
     });
 
     Route::get('/admin/api/logs', [DashboardController::class, 'getLogs'])->middleware(['can:view-reports', 'schema:audit'])->name('admin.logs.index');

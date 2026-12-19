@@ -34,12 +34,12 @@ $groups = [
         ['manage-crew', 'Jadwal Shift', 'fa-calendar-days', 'admin.shifts.index', 'images/sparta/nav-shift.svg'],
         ['view-own-schedule', 'Jadwal Saya', 'fa-calendar', 'admin.my-schedule', 'images/sparta/nav-jadwal-saya.svg'],
     ],
-    'Laporan' => [
+    'Laporan' => array_values(array_filter([
         ['view-customers', 'Pelanggan', 'fa-address-book', $showOwnerDashboard ? 'admin.owner.customers.index' : 'admin.customers.index', null],
         ['manage-settings', 'Kritik & Saran', 'fa-comment-dots', 'admin.feedbacks.index', null],
-        ['view-reports', 'Laporan Keuangan', 'fa-book', 'admin.reports.index', 'images/sparta/nav-laporan.svg'],
+        (! ($cafe?->branches_enabled && $activeBranch)) ? ['view-reports', 'Laporan Keuangan', 'fa-book', 'admin.reports.index', 'images/sparta/nav-laporan.svg'] : null,
         ['view-reports', 'Log Aktivitas', 'fa-clock-rotate-left', 'admin.activity-logs.index', 'images/sparta/nav-log.svg'],
-    ],
+    ])),
     'Pengaturan' => array_values(array_filter([
         ['manage-branch-tables', 'Meja & QR', 'fa-qrcode', 'admin.tables.index', 'images/sparta/nav-meja-qr.svg'],
         ['manage-settings', 'Toko Saya', 'fa-store', 'admin.settings.index', 'images/sparta/nav-toko.svg'],

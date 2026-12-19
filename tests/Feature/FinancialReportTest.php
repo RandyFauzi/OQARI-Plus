@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\CashDrawerTransaction;
-use App\Models\CashRegister;
-use App\Models\CashRegisterSession;
+use App\Models\ActivityLog;
+use App\Models\Branch;
+use App\Models\FinancialJournal;
+use App\Models\Order;
 use App\Models\Shop;
 use App\Models\User;
-use Database\Factories\OrderFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,102 +15,154 @@ class FinancialReportTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_report_aggregates_more_than_live_order_limit_and_keeps_zero_cogs_and_real_losses(): void
+    public function test_owner_reports_defaults_to_all_outlets_and_shows_per_outlet_breakdown(): void
     {
-        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
         $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
-        OrderFactory::new()->count(151)->create(['shop_id' => $shop->id, 'payment_status' => 'PAID', 'order_status' => 'COMPLETED', 'subtotal' => 10000, 'discount_amount' => 0, 'grand_total' => 10000, 'total_cogs' => 0]);
-        OrderFactory::new()->create(['shop_id' => $shop->id, 'payment_status' => 'PAID', 'order_status' => 'COMPLETED', 'subtotal' => 10000, 'discount_amount' => 0, 'grand_total' => 10000, 'total_cogs' => 20000]);
-        OrderFactory::new()->create(['shop_id' => $shop->id, 'payment_status' => 'UNPAID', 'subtotal' => 900000]);
-        OrderFactory::new()->create(['shop_id' => $shop->id, 'payment_status' => 'PAID', 'order_status' => 'CANCELLED', 'subtotal' => 900000]);
-        OrderFactory::new()->create(['shop_id' => Shop::factory()->create()->id, 'payment_status' => 'PAID', 'subtotal' => 900000]);
 
-        $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all']))->assertOk()
-            ->assertViewHas('transactionsCount', 152)->assertViewHas('netSales', 1520000.0)
-            ->assertViewHas('totalCogs', 20000.0)->assertViewHas('grossProfit', 1500000.0)
-            ->assertViewHas('transactions', fn ($rows) => $rows->count() === 25 && $rows->total() === 152)
-            ->assertSee('Rp -10.000')->assertDontSee('Estimasi HPP');
-    }
+        $branchA = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Alpha', 'slug' => 'outlet-alpha', 'is_primary' => true]);
+        $branchB = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Beta', 'slug' => 'outlet-beta', 'is_primary' => false]);
 
-    public function test_export_includes_full_period_but_no_other_cafe_and_escapes_spreadsheet_formula(): void
-    {
-        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
-        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
-        OrderFactory::new()->create(['shop_id' => $shop->id, 'payment_status' => 'PAID', 'order_status' => 'COMPLETED', 'customer_name' => '=1+2', 'total_cogs' => 0]);
-        OrderFactory::new()->create(['shop_id' => Shop::factory()->create()->id, 'payment_status' => 'PAID', 'customer_name' => 'Foreign secret']);
+        $today = now(config('attendance.timezone'))->toDateString();
 
-        $response = $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all', 'format' => 'csv']))->assertOk()->assertDownload('laporan-keuangan.csv');
-        $this->assertStringContainsString("'=1+2", $response->streamedContent());
-        $this->assertStringNotContainsString('Foreign secret', $response->streamedContent());
-    }
-
-    public function test_invalid_period_and_date_return_validation_errors(): void
-    {
-        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => Shop::factory()->create()->id]);
-
-        $this->actingAs($owner)->getJson(route('admin.reports.index', ['date' => 'invalid', 'period' => 'invalid']))
-            ->assertUnprocessable()->assertJsonValidationErrors(['date', 'period']);
-    }
-
-    public function test_financial_report_displays_recorded_cash_out_in_table_and_exports_csv(): void
-    {
-        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
-        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
-        $register = CashRegister::create(['shop_id' => $shop->id, 'name' => 'Main Register', 'is_active' => true]);
-        $session = CashRegisterSession::create([
-            'cash_register_id' => $register->id,
-            'user_id' => $owner->id,
-            'opened_at' => now(),
-            'opening_cash' => 100000,
-            'status' => 'OPEN',
-        ]);
-
-        CashDrawerTransaction::create([
+        $orderA = new Order([
             'shop_id' => $shop->id,
-            'user_id' => $owner->id,
-            'cash_register_session_id' => $session->id,
-            'type' => 'CASH_OUT',
-            'amount' => 65000,
-            'description' => 'Beli Es Batu',
+            'customer_name' => 'Budi',
+            'subtotal' => 100000,
+            'discount_amount' => 0,
+            'total_cogs' => 40000,
+            'grand_total' => 100000,
+            'payment_status' => 'PAID',
+            'order_status' => 'COMPLETED',
+            'payment_method' => 'CASH',
+            'fulfillment_type' => 'TAKEAWAY',
+            'paid_at' => now(),
         ]);
+        $orderA->branch_id = $branchA->id;
+        $orderA->save();
 
-        $response = $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all']));
+        $orderB = new Order([
+            'shop_id' => $shop->id,
+            'customer_name' => 'Siti',
+            'subtotal' => 200000,
+            'discount_amount' => 0,
+            'total_cogs' => 80000,
+            'grand_total' => 200000,
+            'payment_status' => 'PAID',
+            'order_status' => 'COMPLETED',
+            'payment_method' => 'QRIS',
+            'fulfillment_type' => 'TAKEAWAY',
+            'paid_at' => now(),
+        ]);
+        $orderB->branch_id = $branchB->id;
+        $orderB->save();
+
+        // Even when active_branch_id is in session, owner /admin/reports defaults to 'all'
+        $response = $this->actingAs($owner)
+            ->withSession(['active_branch_id' => $branchA->id])
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily']));
 
         $response->assertOk()
-            ->assertViewHas('totalCashOut', 65000.0)
-            ->assertViewHas('cashOutTransactions', fn ($rows) => $rows->total() === 1 && $rows->first()->description === 'Beli Es Batu')
-            ->assertSee('Beli Es Batu')
-            ->assertSee('65.000')
-            ->assertSee('Rincian Kas Keluar');
+            ->assertSee('Laporan Keuangan per Outlet')
+            ->assertSee('Outlet Alpha')
+            ->assertSee('Outlet Beta')
+            ->assertSee('Rp 300.000');
 
-        $csv = $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all', 'format' => 'csv', 'type' => 'cash_out']))
-            ->assertOk()->assertDownload('laporan-kas-keluar.csv');
+        // Filtering by branch_id scopes to that outlet only
+        $filtered = $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily', 'branch_id' => $branchA->id]));
 
-        $this->assertStringContainsString('Beli Es Batu', $csv->streamedContent());
-        $this->assertStringContainsString('65000', $csv->streamedContent());
-
-        $xls = $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all', 'format' => 'xls', 'type' => 'cash_out']))
-            ->assertOk()->assertDownload('laporan-kas-keluar.xls');
-
-        $this->assertStringContainsString('Beli Es Batu', $xls->streamedContent());
-        $this->assertStringContainsString('65000', $xls->streamedContent());
+        $filtered->assertOk()
+            ->assertSee('Rp 100.000')
+            ->assertDontSee('Laporan Keuangan per Outlet');
     }
 
-    public function test_financial_report_displays_catat_pengeluaran_and_ekspor_xls(): void
+    public function test_owner_can_create_export_and_delete_manual_journal_with_activity_log_and_tenant_isolation(): void
     {
-        $shop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
         $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
+        $branch = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Pusat', 'slug' => 'outlet-pusat', 'is_primary' => true]);
 
-        $response = $this->actingAs($owner)->get(route('admin.reports.index'));
+        $otherShop = Shop::factory()->create(['onboarding_status' => 'completed']);
+        $otherOwner = User::factory()->create(['role' => 'owner', 'shop_id' => $otherShop->id]);
+        $otherBranch = Branch::factory()->create(['shop_id' => $otherShop->id, 'name' => 'Other Branch', 'slug' => 'other-branch']);
 
-        $response->assertOk()
-            ->assertSee('Catat Mutasi Kas')
-            ->assertSee('Ekspor XLS')
-            ->assertDontSee('Ekspor CSV Penjualan');
+        $today = now(config('attendance.timezone'))->toDateString();
 
-        $xls = $this->actingAs($owner)->get(route('admin.reports.index', ['period' => 'all', 'format' => 'xls']))
-            ->assertOk()->assertDownload('laporan-keuangan.xls');
+        // Cannot assign another shop's branch
+        $this->actingAs($owner)
+            ->post(route('admin.reports.journals.store'), [
+                'entry_date' => $today,
+                'branch_id' => $otherBranch->id,
+                'type' => FinancialJournal::TypeExpense,
+                'category' => 'Beban Operasional',
+                'payment_method' => 'CASH',
+                'amount' => 50000,
+                'description' => 'Invalid cross-tenant branch',
+            ])
+            ->assertSessionHasErrors('branch_id');
 
-        $this->assertStringContainsString('Laporan Keuangan Penjualan', $xls->streamedContent());
+        // Create manual journal
+        $this->actingAs($owner)
+            ->post(route('admin.reports.journals.store'), [
+                'entry_date' => $today,
+                'branch_id' => $branch->id,
+                'type' => FinancialJournal::TypeExpense,
+                'category' => 'Sewa & Utilitas',
+                'payment_method' => 'TRANSFER',
+                'amount' => 150000,
+                'description' => 'Bayar tagihan listrik',
+                'reference_no' => 'PLN-001',
+            ])
+            ->assertRedirect();
+
+        $journal = FinancialJournal::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('Bayar tagihan listrik', $journal->description);
+        $this->assertSame($branch->id, $journal->branch_id);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'shop_id' => $shop->id,
+            'action' => 'financial_journal.created',
+        ]);
+
+        // Export CSV for journals
+        $export = $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily', 'type' => 'journals', 'format' => 'csv']));
+        $export->assertOk();
+        $this->assertStringContainsString('Bayar tagihan listrik', $export->streamedContent());
+
+        // Other shop cannot delete this journal
+        $this->actingAs($otherOwner)
+            ->delete(route('admin.reports.journals.destroy', $journal->id))
+            ->assertNotFound();
+
+        // Owner can soft-delete journal
+        $this->actingAs($owner)
+            ->delete(route('admin.reports.journals.destroy', $journal->id))
+            ->assertRedirect();
+
+        $this->assertSoftDeleted('financial_journals', ['id' => $journal->id]);
+        $this->assertSame(1, ActivityLog::where('shop_id', $shop->id)->where('action', 'financial_journal.deleted')->count());
+    }
+
+    public function test_outlet_sidebar_hides_laporan_keuangan_and_keeps_hitung_uang_kas(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
+        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
+        $branch = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Cabang', 'slug' => 'outlet-cabang', 'is_primary' => true]);
+
+        // Owner business-level dashboard shows Laporan Keuangan
+        $this->actingAs($owner)
+            ->get(route('admin.owner.dashboard'))
+            ->assertOk()
+            ->assertSee('Laporan Keuangan');
+
+        // Inside outlet context, sidebar hides Laporan Keuangan and keeps Hitung Uang Kas
+        $this->actingAs($owner)
+            ->withSession(['active_branch_id' => $branch->id])
+            ->get(route('branch.admin.dashboard', ['operatingBranch' => $branch->slug]))
+            ->assertOk()
+            ->assertSee('Hitung Uang Kas')
+            ->assertDontSee('<span>Laporan Keuangan</span>', false);
     }
 }

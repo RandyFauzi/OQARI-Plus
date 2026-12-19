@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\ActivityLogs\RecordActivityLog;
 use App\Actions\BuildFinancialReport;
 use App\Actions\RenderAdminPage;
 use App\Http\Controllers\Controller;
+use App\Models\FinancialJournal;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,28 +20,45 @@ class ReportController extends Controller
         $this->authorize('view-reports');
         abort_unless($request->user()->shop_id, 403);
         $filters = $request->validate([
-            'date' => ['nullable', 'date_format:Y-m-d'], 'period' => ['nullable', 'in:daily,weekly,monthly,all'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'period' => ['nullable', 'in:daily,weekly,monthly,all'],
             'channel' => ['nullable', 'in:all,DINE_IN,TAKEAWAY,DELIVERY,GOJEK,SHOPEE,GRAB,WEB'],
             'payment_method' => ['nullable', 'in:all,CASH,QRIS,TRANSFER,OTHER'],
-            'format' => ['nullable', 'in:csv,xls,xlsx'], 'page' => ['sometimes', 'integer', 'min:1'],
-            'cash_out_page' => ['sometimes', 'integer', 'min:1'], 'type' => ['nullable', 'in:orders,cash_out'],
+            'branch_id' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:csv,xls,xlsx'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'cash_out_page' => ['sometimes', 'integer', 'min:1'],
+            'journal_page' => ['sometimes', 'integer', 'min:1'],
+            'type' => ['nullable', 'in:orders,cash_out,journals'],
         ]);
+
+        if ($request->user()->role === 'owner' && ! $request->has('branch_id') && ! $request->route()?->named('branch.*')) {
+            $filters['branch_id'] = 'all';
+        }
 
         $format = $filters['format'] ?? null;
         if (in_array($format, ['csv', 'xls', 'xlsx'], true)) {
             $exportType = $filters['type'] ?? 'orders';
-            $isCashOut = $exportType === 'cash_out';
 
-            $headers = $isCashOut
-                ? ['ID', 'Waktu', 'Keperluan / Keterangan', 'Dicatat Oleh', 'Sesi Shift', 'Nominal Kas Keluar']
-                : ['ID', 'Waktu', 'Pelanggan', 'Sumber / Jenis', 'Pembayaran', 'Penjualan Bersih', 'HPP Tersimpan', 'Laba Kotor', 'Total Tagihan'];
-
-            $dataRows = $isCashOut
-                ? $report->cashOutRows($request->user(), $filters)
-                : $report->rows($request->user(), $filters);
+            if ($exportType === 'cash_out') {
+                $headers = ['ID', 'Waktu', 'Keperluan / Keterangan', 'Dicatat Oleh', 'Sesi Shift', 'Nominal Kas Keluar'];
+                $dataRows = $report->cashOutRows($request->user(), $filters);
+                $baseName = 'laporan-kas-keluar';
+                $sheetTitle = 'Laporan Kas Keluar';
+            } elseif ($exportType === 'journals') {
+                $headers = ['ID', 'Tanggal', 'Outlet / Pusat', 'Jenis', 'Kategori', 'Keterangan', 'Metode', 'Nominal', 'Dicatat Oleh'];
+                $dataRows = $report->journalRows($request->user(), $filters);
+                $baseName = 'jurnal-manual';
+                $sheetTitle = 'Jurnal Manual Keuangan';
+            } else {
+                $headers = ['ID', 'Waktu', 'Pelanggan', 'Sumber / Jenis', 'Pembayaran', 'Penjualan Bersih', 'HPP Tersimpan', 'Laba Kotor', 'Total Tagihan'];
+                $dataRows = $report->rows($request->user(), $filters);
+                $baseName = 'laporan-keuangan';
+                $sheetTitle = 'Laporan Keuangan Penjualan';
+            }
 
             if ($format === 'csv') {
-                $filename = $isCashOut ? 'laporan-kas-keluar.csv' : 'laporan-keuangan.csv';
+                $filename = $baseName.'.csv';
 
                 return response()->streamDownload(function () use ($headers, $dataRows): void {
                     $stream = fopen('php://output', 'w');
@@ -50,8 +71,7 @@ class ReportController extends Controller
                 }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
             }
 
-            $filename = $isCashOut ? 'laporan-kas-keluar.xls' : 'laporan-keuangan.xls';
-            $sheetTitle = $isCashOut ? 'Laporan Kas Keluar' : 'Laporan Keuangan Penjualan';
+            $filename = $baseName.'.xls';
 
             return response()->streamDownload(function () use ($sheetTitle, $headers, $dataRows): void {
                 echo '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
@@ -69,7 +89,7 @@ class ReportController extends Controller
                 foreach ($dataRows as $row) {
                     echo '<tr>';
                     foreach ($row as $idx => $cell) {
-                        $isNumeric = is_numeric($cell) && ! in_array($headers[$idx] ?? '', ['ID', 'Waktu'], true);
+                        $isNumeric = is_numeric($cell) && ! in_array($headers[$idx] ?? '', ['ID', 'Waktu', 'Tanggal'], true);
                         $class = $isNumeric ? ' class="num"' : '';
                         echo '<td'.$class.'>'.htmlspecialchars((string) $cell).'</td>';
                     }
@@ -83,5 +103,83 @@ class ReportController extends Controller
         }
 
         return $renderPage->execute($request->user(), 'report', $report->execute($request->user(), $filters));
+    }
+
+    public function storeJournal(Request $request, RecordActivityLog $activityLog): RedirectResponse
+    {
+        $this->authorize('view-reports');
+        abort_unless($request->user()->shop_id, 403);
+
+        $validated = $request->validate([
+            'entry_date' => ['required', 'date_format:Y-m-d'],
+            'branch_id' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('shop_id', $request->user()->shop_id)],
+            'type' => ['required', Rule::in([FinancialJournal::TypeIncome, FinancialJournal::TypeExpense])],
+            'category' => ['required', 'string', 'max:60'],
+            'payment_method' => ['required', Rule::in(['CASH', 'QRIS', 'TRANSFER', 'OTHER'])],
+            'amount' => ['required', 'numeric', 'min:1'],
+            'description' => ['required', 'string', 'max:255'],
+            'reference_no' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $journal = FinancialJournal::create([
+            'shop_id' => $request->user()->shop_id,
+            'branch_id' => ! empty($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+            'entry_date' => $validated['entry_date'],
+            'type' => $validated['type'],
+            'category' => $validated['category'],
+            'payment_method' => $validated['payment_method'],
+            'amount' => $validated['amount'],
+            'description' => $validated['description'],
+            'reference_no' => $validated['reference_no'] ?? null,
+            'created_by' => $request->user()->id,
+        ]);
+
+        $activityLog->execute(
+            'financial_journal.created',
+            'Jurnal manual '.($journal->type === FinancialJournal::TypeIncome ? 'pemasukan' : 'pengeluaran').' dicatat: '.$journal->description,
+            FinancialJournal::class,
+            $journal->id,
+            null,
+            [
+                'branch_id' => $journal->branch_id,
+                'type' => $journal->type,
+                'category' => $journal->category,
+                'amount' => (float) $journal->amount,
+            ],
+            $request->user(),
+        );
+
+        return redirect()->route('admin.reports.index', array_filter([
+            'branch_id' => $request->input('filter_branch_id'),
+            'tab' => 'journals',
+        ]))->with('success', 'Jurnal manual berhasil dicatat.');
+    }
+
+    public function destroyJournal(Request $request, int $id, RecordActivityLog $activityLog): RedirectResponse
+    {
+        $this->authorize('view-reports');
+        abort_unless($request->user()->shop_id, 403);
+
+        $journal = FinancialJournal::where('shop_id', $request->user()->shop_id)->findOrFail($id);
+
+        $activityLog->execute(
+            'financial_journal.deleted',
+            'Jurnal manual dihapus: '.$journal->description,
+            FinancialJournal::class,
+            $journal->id,
+            [
+                'branch_id' => $journal->branch_id,
+                'type' => $journal->type,
+                'category' => $journal->category,
+                'amount' => (float) $journal->amount,
+            ],
+            null,
+            $request->user(),
+        );
+
+        $journal->delete();
+
+        return redirect()->route('admin.reports.index', ['tab' => 'journals'])
+            ->with('success', 'Jurnal manual berhasil dihapus.');
     }
 }
