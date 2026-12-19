@@ -82,8 +82,21 @@
         }
 
         @keyframes arrive {
-            from { opacity: .65; transform: translateY(9px); }
+            from { opacity: 0; transform: translateY(16px); }
             to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes arrive-scale {
+            from { opacity: 0; transform: translateY(12px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes arrive-down {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes stamp-in {
+            0% { opacity: 0; transform: rotate(12deg) scale(0.6); }
+            70% { opacity: 1; transform: rotate(12deg) scale(1.06); }
+            100% { opacity: 1; transform: rotate(12deg) scale(1); }
         }
         @keyframes marquee {
             to { transform: translateX(-50%); }
@@ -93,8 +106,36 @@
             50% { transform: rotate(12deg) translateY(-6px); }
         }
 
+        .kat-enter {
+            animation: arrive 560ms cubic-bezier(.22, 1, .34, 1) both;
+            animation-delay: var(--kat-delay, 0ms);
+            will-change: transform, opacity;
+        }
+        .kat-enter-scale {
+            animation: arrive-scale 620ms cubic-bezier(.22, 1, .34, 1) both;
+            animation-delay: var(--kat-delay, 0ms);
+            will-change: transform, opacity;
+        }
+        .kat-enter-down {
+            animation: arrive-down 480ms cubic-bezier(.22, 1, .34, 1) both;
+            animation-delay: var(--kat-delay, 0ms);
+            will-change: transform, opacity;
+        }
+        .kat-btn-tactile {
+            transition: transform 180ms cubic-bezier(.22, 1, .34, 1), filter 180ms ease;
+        }
+        .kat-btn-tactile:hover {
+            transform: translateY(-2px);
+            filter: drop-shadow(0 6px 10px rgba(32, 24, 19, 0.14));
+        }
+        .kat-btn-tactile:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
         .animate-stamp {
-            animation: float-stamp 5s ease-in-out infinite;
+            animation:
+                stamp-in 600ms cubic-bezier(.22, 1, .34, 1) 460ms both,
+                float-stamp 5s ease-in-out 1060ms infinite;
         }
         .animate-marquee {
             animation: marquee 28s linear infinite;
@@ -103,6 +144,9 @@
             animation-play-state: paused;
         }
 
+        dialog.kat-dialog[open] {
+            animation: arrive-scale 260ms cubic-bezier(.22, 1, .34, 1) both;
+        }
         dialog.kat-dialog::backdrop {
             background: rgba(0, 0, 0, 0.65);
         }
@@ -172,7 +216,7 @@
     {{-- HEADER --}}
     <header class="relative z-40 border-b border-kat-ink/20">
         <div class="mx-auto flex min-h-[77px] max-w-[1520px] items-center justify-between gap-2 px-4 py-1.5 sm:min-h-[79px] sm:px-10 lg:px-[5%]">
-            <a href="#atas" aria-label="{{ $shop->name ?? 'Burgerkat' }} — ke atas" class="flex h-[49px] w-[clamp(105px,36vw,148px)] shrink-0 items-center overflow-hidden sm:w-[178px]">
+            <a href="#atas" aria-label="{{ $shop->name ?? 'Burgerkat' }} — ke atas" style="--kat-delay: 40ms;" class="kat-enter-down kat-btn-tactile flex h-[49px] w-[clamp(105px,36vw,148px)] shrink-0 items-center overflow-hidden sm:w-[178px]">
                 <img src="{{ $assetBase }}/88ea4dfbfec8c514.png" alt="{{ $shop->name ?? 'Burgerkat' }} — Bungkus Aja Bang" class="relative left-[-6%] w-[86%] max-w-none shrink-0 sm:w-[124%]" />
             </a>
             <div class="flex min-w-0 justify-end">
@@ -182,7 +226,8 @@
                     aria-label="Saran & Keluhan"
                     aria-haspopup="dialog"
                     onclick="katOpenDialog('feedback')"
-                    class="inline-grid min-h-11 max-w-full shrink-0 place-items-center cursor-pointer"
+                    style="--kat-delay: 100ms;"
+                    class="kat-enter-down kat-btn-tactile inline-grid min-h-11 max-w-full shrink-0 place-items-center cursor-pointer"
                 >
                     <img src="{{ $assetBase }}/saran-keluhan.png" alt="Saran & Keluhan" width="197" height="66" decoding="sync" class="block h-auto max-w-full w-[112px] sm:w-[136px]" />
                 </button>
@@ -205,25 +250,25 @@
             <div class="relative isolate flex h-full min-w-0 flex-col items-start justify-center px-5 pt-10 pb-9 sm:px-10 lg:pr-3 lg:pl-[min(5.2vw,92px)]">
                 <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 opacity-[.055] mix-blend-multiply" style="background-image: url('{{ $patternUrl }}'); background-size: 530px; background-position: center;"></div>
 
-                <p class="mb-4 inline-flex items-center gap-2 text-sm font-bold tracking-[.13em] text-kat-red sm:mb-6">
+                <p style="--kat-delay: 80ms;" class="kat-enter mb-4 inline-flex items-center gap-2 text-sm font-bold tracking-[.13em] text-kat-red sm:mb-6">
                     <svg viewBox="0 0 32 32" fill="currentColor" class="w-4 h-4" aria-hidden="true"><path d="M16 0 18.8 10.2 27.3 4.7 21.8 13.2 32 16 21.8 18.8 27.3 27.3 18.8 21.8 16 32 13.2 21.8 4.7 27.3 10.2 18.8 0 16 10.2 13.2 4.7 4.7 13.2 10.2Z" /></svg>
                     BUNGKUS AJA BANG
                 </p>
 
-                <h1 id="hero-title" class="w-[444px] max-w-full font-display text-[clamp(2rem,10vw,4rem)] leading-[.9] font-extrabold tracking-[-.065em]">100%<span class="text-kat-red">DAGING ASLI</span></h1>
+                <h1 id="hero-title" style="--kat-delay: 160ms;" class="kat-enter-scale w-[444px] max-w-full font-display text-[clamp(2rem,10vw,4rem)] leading-[.9] font-extrabold tracking-[-.065em]">100%<span class="text-kat-red">DAGING ASLI</span></h1>
 
-                <p class="mt-5 max-w-[463px] text-base leading-relaxed sm:mt-7 sm:text-lg">
+                <p style="--kat-delay: 240ms;" class="kat-enter mt-5 max-w-[463px] text-base leading-relaxed sm:mt-7 sm:text-lg">
                     Ayam crispy, patty juicy, dan keju lumer. Kenalan sama para jawara {{ $shop->name ?? 'Burgerkat' }}.
                 </p>
 
-                <div data-node-id="7:61" class="relative inset-0 mt-6 flex w-[447px] max-w-full flex-row flex-nowrap items-center justify-start gap-x-[7px] sm:mt-8">
+                <div data-node-id="7:61" style="--kat-delay: 320ms;" class="kat-enter relative inset-0 mt-6 flex w-[447px] max-w-full flex-row flex-nowrap items-center justify-start gap-x-[7px] sm:mt-8">
                     <button
                         type="button"
                         data-node-id="7:62"
                         aria-label="Pesan Sekarang"
                         aria-haspopup="dialog"
                         onclick="katOpenDialog('order')"
-                        class="inline-grid min-h-11 min-w-0 shrink place-items-center cursor-pointer"
+                        class="kat-btn-tactile inline-grid min-h-11 min-w-0 shrink place-items-center cursor-pointer"
                     >
                         <img src="{{ $assetBase }}/pesan-sekarang.png" alt="Pesan Sekarang" width="230" height="68" decoding="sync" class="block h-auto max-w-full w-[min(44vw,166px)] sm:w-[230px]" />
                     </button>
@@ -234,7 +279,7 @@
                         aria-label="Hubungi Kami"
                         aria-haspopup="dialog"
                         onclick="katOpenDialog('contact')"
-                        class="inline-grid min-h-11 min-w-0 max-w-[120%] shrink place-items-center cursor-pointer"
+                        class="kat-btn-tactile inline-grid min-h-11 min-w-0 max-w-[120%] shrink place-items-center cursor-pointer"
                     >
                         <img src="{{ $assetBase }}/hubungi-kami.png" alt="Hubungi Kami" width="211" height="68" decoding="sync" class="block h-auto max-w-full w-[min(40.4vw,152px)] sm:w-[211px]" />
                     </button>
@@ -247,7 +292,8 @@
                 role="region"
                 aria-roledescription="carousel"
                 aria-label="Menu pilihan Burgerkat"
-                class="relative isolate flex min-h-[385px] flex-col overflow-hidden bg-kat-red text-kat-cream sm:min-h-[480px] lg:min-h-0"
+                style="--kat-delay: 120ms;"
+                class="kat-enter-scale relative isolate flex min-h-[385px] flex-col overflow-hidden bg-kat-red text-kat-cream sm:min-h-[480px] lg:min-h-0"
             >
                 <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-10 mix-blend-multiply" style="background-image: url('{{ $patternUrl }}'); background-size: 630px; background-position: center;"></div>
                 <div aria-hidden="true" class="kat-rings pointer-events-none absolute inset-[9%_10%_17%] rounded-[50%] border border-kat-cream/20"></div>
@@ -275,7 +321,7 @@
                             <div class="absolute top-[61%] left-1/2 w-[69%] -translate-x-1/2 rotate-[-9deg] opacity-80">
                                 <img src="{{ $assetBase }}/17df6dd68d5f8b7e.svg" alt="" class="w-full" />
                             </div>
-                            <div class="relative z-10 mt-[8%] w-[74%] max-w-[570px] sm:w-[72%]">
+                            <div style="--kat-delay: 260ms;" class="kat-enter-scale relative z-10 mt-[8%] w-[74%] max-w-[570px] sm:w-[72%]">
                                 <div class="{{ $isFries ? 'mx-auto w-[59%] -rotate-90' : 'w-full' }}">
                                     <div class="relative" style="aspect-ratio: {{ $width }} / {{ $height }};">
                                         <img
@@ -307,7 +353,7 @@
                 </div>
 
                 {{-- CAROUSEL CONTROLS --}}
-                <div class="relative z-30 mx-4 flex min-h-[76px] flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-kat-cream/45 py-2 sm:mx-7">
+                <div style="--kat-delay: 360ms;" class="kat-enter relative z-30 mx-4 flex min-h-[76px] flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-kat-cream/45 py-2 sm:mx-7">
                     <div id="kat-carousel-status" aria-live="off" class="flex items-baseline gap-2 sm:gap-3">
                         <span id="kat-slide-number" class="text-xs font-bold tabular-nums text-kat-gold">01 / 05</span>
                         <span id="kat-slide-name" class="font-display text-base tracking-tight uppercase sm:text-2xl">Garuda</span>
@@ -329,7 +375,7 @@
         </section>
 
         {{-- GOLD MARQUEE STRIP --}}
-        <div class="overflow-hidden border-y-2 border-kat-ink bg-kat-gold">
+        <div style="--kat-delay: 420ms;" class="kat-enter overflow-hidden border-y-2 border-kat-ink bg-kat-gold">
             <div class="flex w-max items-center py-3 animate-marquee">
                 @for($g = 0; $g < 2; $g++)
                     <div @if($g === 1) aria-hidden="true" @endif class="flex shrink-0 items-center gap-5 pr-5 sm:gap-8 sm:pr-8">
