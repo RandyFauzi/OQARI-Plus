@@ -279,4 +279,40 @@ class CustomDomainTest extends TestCase
         $this->get('http://unregistered.kopicustom.test/.well-known/oqari-domain-verification')
             ->assertNotFound();
     }
+
+    public function test_owner_can_update_shop_name_via_custom_domain_and_reflects_on_storefront(): void
+    {
+        config(['custom_domains.enabled' => true]);
+
+        $shop = Shop::factory()->create([
+            'name' => 'Burgerkat',
+            'onboarding_status' => 'completed',
+        ]);
+        ShopDomain::create([
+            'shop_id' => $shop->id,
+            'domain' => 'burgerkat.id',
+            'status' => ShopDomain::STATUS_ACTIVE,
+            'verification_token' => 'tok-rename',
+            'verified_at' => now(),
+            'approved_at' => now(),
+        ]);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'role' => 'owner']);
+
+        $this->actingAs($owner)
+            ->postJson('http://burgerkat.id/admin/api/settings', [
+                'name' => 'Burgerkat Testing',
+                'slug' => $shop->slug,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('shop.name', 'Burgerkat Testing');
+
+        $this->assertSame('Burgerkat Testing', $shop->fresh()->name);
+
+        $this->actingAs($owner)
+            ->get('http://burgerkat.id/admin/settings')
+            ->assertOk()
+            ->assertSee('id="sidebar-shop-name"', false)
+            ->assertSee('Burgerkat Testing');
+    }
 }
