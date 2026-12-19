@@ -43,6 +43,41 @@ class StorefrontLandingAndFeedbackTest extends TestCase
             ->assertSee('rel="icon" href="'.$shop->logo_url.'"', false);
     }
 
+    public function test_burgerkat_custom_landing_template_renders_100_percent_design_with_live_links(): void
+    {
+        config(['custom_domains.enabled' => true]);
+
+        $shop = Shop::factory()->create([
+            'name' => 'Burgerkat',
+            'slug' => 'burgerkat',
+            'landing_page_settings' => [
+                'enabled' => true,
+                'template' => 'burgerkat',
+                'admin_whatsapp' => '085252035523',
+            ],
+        ]);
+
+        ShopDomain::create([
+            'shop_id' => $shop->id,
+            'domain' => 'burgerkat.id',
+            'status' => ShopDomain::STATUS_ACTIVE,
+            'verification_token' => 'tok-burgerkat',
+            'verified_at' => now(),
+            'approved_at' => now(),
+        ]);
+
+        $this->get('http://burgerkat.id/')
+            ->assertOk()
+            ->assertSee('DAGING ASLI')
+            ->assertSee('BUNGKUS<br />AJA BANG!', false)
+            ->assertSee('Garuda')
+            ->assertSee('Jawara Sultan')
+            ->assertSee('Kentangkat')
+            ->assertSee('http://burgerkat.id/menu')
+            ->assertSee('https://wa.me/6285252035523')
+            ->assertSee('http://burgerkat.id/kritik-saran');
+    }
+
     public function test_customer_can_submit_feedback_and_owner_can_manage_it_with_tenant_isolation(): void
     {
         config(['custom_domains.enabled' => true]);
