@@ -215,8 +215,8 @@
             </div>
 
             <div class="flex flex-wrap gap-2.5">
-                <button type="button" :disabled="pending" @click="printOrderReceipt()"
-                    class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] cursor-pointer disabled:opacity-50">
+                <button type="button" :disabled="pending || loading || !hasValidOrderId" @click="printOrderReceipt()"
+                    class="flex min-h-10 grow items-center justify-center gap-2 rounded-xl border border-[#d8dce2] px-3 text-sm font-semibold text-[#c94d00] hover:bg-[#fff6f0] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                     <img src="{{ asset('images/sparta/order-detail-print.svg') }}" class="h-4 w-4" alt=""> Cetak Struk
                 </button>
                 <button type="button" x-show="canVoidOrder && !voidPanel.open" :disabled="pending" @click="openVoidOrder()"

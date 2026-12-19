@@ -53,6 +53,10 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             return Boolean(this.order)
                 && !['VOIDED', 'CANCELLED'].includes(String(this.order.order_status || '').toUpperCase());
         },
+        get hasValidOrderId() {
+            const id = Number(this.order?.id);
+            return Number.isInteger(id) && id > 0;
+        },
         get selectedVoidReason() {
             return this.voidReasons.find(r => r.code === this.voidPanel.reasonCode) || null;
         },
@@ -267,7 +271,8 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
         },
 
         async printOrderReceipt() {
-            if (!this.order?.id || this.pending) return;
+            if (!this.hasValidOrderId || this.pending || this.loading) return;
+            const orderId = Number(this.order.id);
             const printer = window.oqariEscPosPrinter;
             let status = printer?.getStatus?.();
             const width = status?.settings?.paperWidth || '58mm';
@@ -282,7 +287,7 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
                 this.error = '';
                 this.printNotice = '';
                 try {
-                    const receiptData = await this.send('/admin/api/orders/' + this.order.id + '/receipt-data');
+                    const receiptData = await this.send('/admin/api/orders/' + orderId + '/receipt-data');
                     await printer.printReceipt(receiptData, { type: 'customer' });
                     this.printNotice = 'Struk berhasil dicetak langsung ke printer thermal!';
                     return;
@@ -294,9 +299,9 @@ export function orderDetailDialog({ canManagePayments, canManageOrders, canVoidO
             }
 
             if (typeof window.printReceiptSilently === 'function') {
-                window.printReceiptSilently('/admin/api/orders/' + this.order.id + '/print?type=customer&width=' + width);
+                window.printReceiptSilently('/admin/api/orders/' + orderId + '/print?type=customer&width=' + width);
             } else {
-                window.open(window.oqariBranchUrl('/admin/api/orders/' + this.order.id + '/print?type=customer&width=' + width), '_blank');
+                window.open(window.oqariBranchUrl('/admin/api/orders/' + orderId + '/print?type=customer&width=' + width), '_blank');
             }
         },
 

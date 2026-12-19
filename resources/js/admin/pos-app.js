@@ -1135,14 +1135,24 @@ export function posApp(customerScreen = null) {
             finally { this.paymentPending = false; }
         },
 
+        isValidOrderId(orderId) {
+            const id = Number(orderId);
+            return Number.isInteger(id) && id > 0;
+        },
+
+        canPrintSuccessReceipt() {
+            return (this.successScreen.isOffline && Boolean(this.successScreen.offlineReceipt))
+                || this.isValidOrderId(this.successScreen.orderId);
+        },
+
         printKitchenTicket(orderId) {
-            if (!orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=kitchen`);
+            if (!this.isValidOrderId(orderId)) return;
+            this.printReceiptSilently(`/admin/api/orders/${Number(orderId)}/print?type=kitchen`);
         },
 
         printTempBill(orderId) {
-            if (!orderId) return;
-            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=customer`);
+            if (!this.isValidOrderId(orderId)) return;
+            this.printReceiptSilently(`/admin/api/orders/${Number(orderId)}/print?type=customer`);
         },
 
         async cancelHeldBill(orderId) {
@@ -1400,7 +1410,8 @@ export function posApp(customerScreen = null) {
                 await this.printOfflineReceipt(this.successScreen.offlineReceipt, type);
                 return;
             }
-            if (!this.successScreen.orderId) return;
+            if (!this.isValidOrderId(this.successScreen.orderId)) return;
+            const orderId = Number(this.successScreen.orderId);
 
             const printer = window.oqariEscPosPrinter;
             let status = printer?.getStatus?.();
@@ -1412,7 +1423,7 @@ export function posApp(customerScreen = null) {
 
             if (printer && status?.connected && status.settings?.mode !== 'browser') {
                 try {
-                    const res = await window.oqariFetch(`/admin/api/orders/${this.successScreen.orderId}/receipt-data`, {
+                    const res = await window.oqariFetch(`/admin/api/orders/${orderId}/receipt-data`, {
                         headers: { Accept: 'application/json' },
                     });
                     if (res.ok) {
@@ -1426,7 +1437,7 @@ export function posApp(customerScreen = null) {
                 }
             }
 
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=${type}&width=${width}`);
+            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=${type}&width=${width}`);
         },
         async printOfflineReceipt(receipt, type = 'customer') {
             if (!receipt) return;
@@ -1469,7 +1480,8 @@ export function posApp(customerScreen = null) {
                 }, 800);
                 return;
             }
-            if (!this.successScreen.orderId) return;
+            if (!this.isValidOrderId(this.successScreen.orderId)) return;
+            const orderId = Number(this.successScreen.orderId);
             const printer = window.oqariEscPosPrinter;
             let status = printer?.getStatus?.();
             const width = status?.settings?.paperWidth || '58mm';
@@ -1484,8 +1496,8 @@ export function posApp(customerScreen = null) {
                 return;
             }
 
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=customer&width=${width}`);
-            this.printReceiptSilently(`/admin/api/orders/${this.successScreen.orderId}/print?type=kitchen&width=${width}`);
+            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=customer&width=${width}`);
+            this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=kitchen&width=${width}`);
         },
         ensureReceiptIframe() {
             let iframe = document.getElementById('receipt-print-iframe');

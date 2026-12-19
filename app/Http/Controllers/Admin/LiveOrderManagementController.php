@@ -92,6 +92,8 @@ class LiveOrderManagementController extends Controller
 
     public function printOrder(int $orderId, Request $request, BranchStorefrontResolver $storefront): View
     {
+        abort_if($orderId <= 0, 404);
+
         $order = Order::with('items.product.category', 'table', 'shop', 'branch')
             ->where('shop_id', Auth::user()->shop_id)
             ->findOrFail($orderId);

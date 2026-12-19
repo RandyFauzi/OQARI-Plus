@@ -3091,8 +3091,9 @@ const getCsrfToken = () =>
                                 confirmButtonColor: '#059669',
                                 cancelButtonColor: '#6b7280',
                             }).then((result) => {
-                                if (result.isConfirmed) {
-                                    this.printReceiptSilently(`/admin/api/orders/${data.order_id}/print?type=kitchen`);
+                                const orderId = Number(data.order_id);
+                                if (result.isConfirmed && Number.isInteger(orderId) && orderId > 0) {
+                                    this.printReceiptSilently(`/admin/api/orders/${orderId}/print?type=kitchen`);
                                 }
                             });
                         } else {
