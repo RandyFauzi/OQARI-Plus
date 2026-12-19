@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Inventory\ManagePurchasing;
+use App\Actions\Inventory\UpdateMaterial;
 use App\Models\ActivityLog;
 use App\Models\Branch;
 use App\Models\FinancialJournal;
@@ -310,5 +311,15 @@ class FinancialReportTest extends TestCase
             ->assertViewHas('manualExpenseTotal', 400000.0);
 
         $this->assertSame(1, FinancialJournal::where('shop_id', $shop->id)->count());
+
+        // Changing material price later does NOT alter historical PO or FinancialJournal
+        app(UpdateMaterial::class)->execute($owner, $material->id, [
+            'name' => 'Daging Burger',
+            'unit' => 'kg',
+            'cost_per_unit' => 120000,
+        ]);
+
+        $this->assertEquals(80000.0, (float) $poItem->fresh()->unit_cost);
+        $this->assertEquals(400000.0, (float) FinancialJournal::where('shop_id', $shop->id)->firstOrFail()->amount);
     }
 }

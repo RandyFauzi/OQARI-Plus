@@ -39,7 +39,7 @@ class SyncGoodsReceiptToJournal
         $entryDate = ($receipt->created_at ?? now())->timezone($timezone)->toDateString();
         $supplierName = $order->supplier?->name ?? 'Supplier';
 
-        return FinancialJournal::updateOrCreate(
+        return FinancialJournal::firstOrCreate(
             [
                 'shop_id' => $order->shop_id,
                 'source_type' => GoodsReceipt::class,
