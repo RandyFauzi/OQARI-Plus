@@ -33,7 +33,7 @@ class AdminPageController extends Controller
             return redirect()->route('superadmin.dashboard');
         }
 
-        if ($page === 'dashboard' && Auth::user()->homeRoute() !== 'admin.dashboard') {
+        if ($page === 'dashboard' && ! $request->routeIs('branch.*') && Auth::user()->homeRoute() !== 'admin.dashboard') {
             return redirect()->route(Auth::user()->homeRoute());
         }
 

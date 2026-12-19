@@ -165,4 +165,35 @@ class FinancialReportTest extends TestCase
             ->assertSee('Hitung Uang Kas')
             ->assertDontSee('<span>Laporan Keuangan</span>', false);
     }
+
+    public function test_owner_login_lands_on_owner_dashboard_and_can_filter_register_by_outlet(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
+        $owner = User::factory()->create([
+            'role' => 'owner',
+            'shop_id' => $shop->id,
+            'password' => bcrypt('password123'),
+        ]);
+        $branchA = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Satu', 'slug' => 'outlet-satu', 'is_primary' => true]);
+        $branchB = Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Dua', 'slug' => 'outlet-dua', 'is_primary' => false]);
+
+        $this->withSession(['url.intended' => '/cabang/outlet-satu/admin/dashboard'])
+            ->post('/admin/login', [
+                'email' => $owner->email,
+                'password' => 'password123',
+            ])
+            ->assertRedirect(route('admin.owner.dashboard', absolute: false));
+
+        $this->actingAs($owner)
+            ->get(route('admin.register.index'))
+            ->assertOk()
+            ->assertSee('Filter Kasir Outlet:')
+            ->assertSee('Outlet Satu')
+            ->assertSee('Outlet Dua');
+
+        $this->actingAs($owner)
+            ->get(route('admin.register.index', ['branch_id' => $branchB->id]))
+            ->assertOk()
+            ->assertSee('Outlet Dua');
+    }
 }

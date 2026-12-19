@@ -22,6 +22,7 @@ class RegisterHistoryRequest extends FormRequest
             'q' => ['nullable', 'string', 'max:100'],
             'tab' => ['nullable', 'string', 'in:hitung,petty,pendapatan,riwayat'],
             'shift' => ['nullable', 'integer', 'min:1'],
+            'branch_id' => ['nullable', 'string', 'max:20'],
         ];
     }
 }

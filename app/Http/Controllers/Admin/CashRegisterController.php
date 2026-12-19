@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CloseRegisterRequest;
 use App\Http\Requests\RegisterHistoryRequest;
 use App\Models\ActivityLog;
+use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashRegisterSession;
 use App\Models\Order;
@@ -129,7 +130,19 @@ class CashRegisterController extends Controller
         $user = $request->user();
         app(ExpireRegisterShifts::class)->execute((int) $user->shop_id);
         $filters = $request->validated();
-        $scope = CashRegisterSession::whereHas('register', fn ($query) => $query->where('shop_id', $user->shop_id));
+        $shop = $user->shop;
+        $contextBranch = app(BranchContext::class)->branch();
+        $branches = ($shop?->branches_enabled && $user->role === 'owner' && ! $contextBranch)
+            ? Branch::where('shop_id', $user->shop_id)->orderByDesc('is_primary')->orderBy('name')->get(['id', 'name', 'slug'])
+            : collect();
+        $selectedBranchId = $contextBranch?->id;
+        if ($selectedBranchId === null && is_numeric($filters['branch_id'] ?? null) && (int) $filters['branch_id'] > 0) {
+            $selectedBranchId = $branches->firstWhere('id', (int) $filters['branch_id'])?->id;
+        }
+
+        $scope = CashRegisterSession::whereHas('register', fn ($query) => $query
+            ->where('shop_id', $user->shop_id)
+            ->when($selectedBranchId !== null, fn ($q) => $q->where('branch_id', $selectedBranchId)));
         $displayTz = config('attendance.timezone') ?? config('app.timezone');
         $fromUtc = ! empty($filters['from'])
             ? CarbonImmutable::createFromFormat('Y-m-d', $filters['from'], $displayTz)->startOfDay()->utc()
@@ -140,10 +153,10 @@ class CashRegisterController extends Controller
 
         $canViewAllOutletSessions = $user->can('view-reports') || in_array($user->role, ['owner', 'outlet', 'admin', 'manager'], true);
         $closeable = (clone $scope)->when(! $canViewAllOutletSessions, fn ($query) => $query->where('user_id', $user->id));
-        $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])
+        $openSessions = (clone $closeable)->where('status', 'OPEN')->with(['register:id,name,branch_id', 'register.branch:id,name', 'user:id,name'])
             ->orderByRaw('CASE WHEN user_id = ? THEN 0 ELSE 1 END', [$user->id])->latest('id')->get();
         if ($openSessions->isEmpty() && ! isset($filters['shift'])) {
-            $openSessions = (clone $scope)->where('status', 'OPEN')->with(['register:id,name', 'user:id,name'])->latest('id')->limit(1)->get();
+            $openSessions = (clone $scope)->where('status', 'OPEN')->with(['register:id,name,branch_id', 'register.branch:id,name', 'user:id,name'])->latest('id')->limit(1)->get();
         }
         $activeSession = isset($filters['shift'])
             ? (clone $closeable)->whereKey($filters['shift'])
@@ -151,10 +164,10 @@ class CashRegisterController extends Controller
                     ->where('status', 'CLOSED')->whereNotNull('closed_at')->whereNull('actual_cash')->whereNull('difference')))
                 ->firstOrFail()
             : $openSessions->first();
-        $activeSession?->load(['register', 'user', 'transactions' => fn ($query) => $query->whereNull('cancelled_at')->latest('id')]);
+        $activeSession?->load(['register.branch:id,name', 'user', 'transactions' => fn ($query) => $query->whereNull('cancelled_at')->latest('id')]);
         $breakdown = $activeSession ? $calculateExpectedCash->execute($activeSession) : null;
         $history = (clone $scope)
-            ->with(['user', 'register'])
+            ->with(['user', 'register.branch:id,name'])
             ->withSum(['transactions as cash_in_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'CASH_IN')], 'amount')
             ->withSum(['transactions as cash_out_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'CASH_OUT')], 'amount')
             ->withSum(['transactions as void_refund_total' => fn ($q) => $q->whereNull('cancelled_at')->where('type', 'VOID_REFUND')], 'amount');
@@ -248,6 +261,8 @@ class CashRegisterController extends Controller
             'shiftOrders',
             'shiftVoids',
             'voidSummary',
+            'branches',
+            'selectedBranchId',
         ));
     }
 

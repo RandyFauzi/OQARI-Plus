@@ -1,8 +1,29 @@
-<div x-data="{ reportTab: '{{ request('tab', ($transactionsCount === 0 && ($totalCashOut ?? 0) > 0) ? 'cash_out' : 'orders') }}' }" class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white p-4 font-['DM_Sans',sans-serif] md:p-6 lg:p-7">
+@php
+    $selectedBranchObj = ($selectedBranchId ?? null) ? ($branches ?? collect())->firstWhere('id', $selectedBranchId) : null;
+@endphp
+<div x-data="{ reportTab: '{{ request('tab', ($transactionsCount === 0 && (($totalCashOut ?? 0) > 0 || ($totalCashIn ?? 0) > 0)) ? 'cash_out' : 'orders') }}' }" class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white p-4 font-['DM_Sans',sans-serif] md:p-6 lg:p-7">
     <div class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-            <h1 class="text-[25px] font-semibold tracking-tight">Laporan Keuangan</h1>
-            <p class="mt-1.5 text-[13px] text-[#7f837e]">Penjualan yang sudah dibayar, HPP tersimpan, kas keluar & jurnal manual · {{ $timezone }}</p>
+            <div class="mb-1.5 flex flex-wrap items-center gap-2">
+                @if($selectedBranchObj)
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                        <i class="fas fa-store text-[10px]"></i>
+                        <span>Laporan Outlet: {{ $selectedBranchObj->name }}</span>
+                    </span>
+                    <a href="{{ route('admin.reports.index', ['date' => $date, 'period' => $period, 'branch_id' => 'all']) }}" class="text-[11px] font-semibold text-[#df5826] hover:underline">
+                        &larr; Kembali ke Bisnis Utama
+                    </a>
+                @else
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#fff0e6] border border-[#ffd2b8] px-2.5 py-0.5 text-[11px] font-bold text-[#df5826]">
+                        <i class="fas fa-building text-[10px]"></i>
+                        <span>Laporan Bisnis Utama (Konsolidasi)</span>
+                    </span>
+                @endif
+            </div>
+            <h1 class="text-[25px] font-semibold tracking-tight">
+                {{ $selectedBranchObj ? 'Laporan Keuangan — '.$selectedBranchObj->name : 'Laporan Keuangan Bisnis Utama' }}
+            </h1>
+            <p class="mt-1.5 text-[13px] text-[#7f837e]">Penjualan dibayar, HPP, uang masuk & keluar kasir, serta jurnal manual · {{ $timezone }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
             <button type="button" @click="$dispatch('open-manual-journal-modal')" class="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-[#df5826] bg-white hover:bg-[#fff0e6] px-4 py-2.5 text-xs font-bold text-[#df5826] shadow-xs transition cursor-pointer">
@@ -179,8 +200,8 @@
                 <button type="button" @click="reportTab = 'cash_out'" 
                         class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
                         :class="reportTab === 'cash_out' ? 'bg-[#fff0e6] text-[#df5826] border border-[#ffd2b8] shadow-2xs font-bold' : 'text-[#7f837e] hover:text-[#df5826] hover:bg-orange-50/50 border border-transparent'">
-                    <i class="fas fa-arrow-up-from-bracket" :class="reportTab === 'cash_out' ? 'text-[#df5826]' : 'text-gray-400'"></i>
-                    <span>Rincian Kas Keluar</span>
+                    <i class="fas fa-arrow-right-arrow-left" :class="reportTab === 'cash_out' ? 'text-[#df5826]' : 'text-gray-400'"></i>
+                    <span>Uang Masuk & Keluar</span>
                     <span class="rounded-full px-2 py-0.5 text-[10px] font-bold transition"
                           :class="reportTab === 'cash_out' ? 'bg-[#df5826] text-white' : 'bg-gray-100 text-[#53565a]'">
                         {{ $cashOutTransactions->total() }}
@@ -204,7 +225,7 @@
             <div class="flex items-center gap-3.5 flex-wrap">
                 <div class="text-xs text-[#7f837e]">
                     <span x-show="reportTab === 'orders'">Total Penjualan Bersih: <strong class="text-[#111827]">Rp {{ number_format($netSales, 0, ',', '.') }}</strong></span>
-                    <span x-show="reportTab === 'cash_out'">Total Kas Keluar: <strong class="text-[#df5826] font-bold">Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</strong></span>
+                    <span x-show="reportTab === 'cash_out'">Masuk: <strong class="text-emerald-700 font-bold">+ Rp {{ number_format($totalCashIn ?? 0, 0, ',', '.') }}</strong> · Keluar: <strong class="text-[#df5826] font-bold">- Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</strong></span>
                     <span x-show="reportTab === 'journals'">Net Jurnal: <strong class="text-[#111827]">Rp {{ number_format(($manualIncomeTotal ?? 0) - ($manualExpenseTotal ?? 0), 0, ',', '.') }}</strong></span>
                 </div>
 
@@ -286,30 +307,37 @@
             @endif
         </div>
 
-        {{-- TAB 2: RINCIAN KAS KELUAR --}}
+        {{-- TAB 2: UANG MASUK & KELUAR KASIR --}}
         <div x-show="reportTab === 'cash_out'">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[850px] text-left text-xs">
-                    <caption class="sr-only">Daftar kas keluar operasional sesuai periode laporan</caption>
+                <table class="w-full min-w-[900px] text-left text-xs">
+                    <caption class="sr-only">Daftar uang masuk dan keluar kasir sesuai periode laporan</caption>
                     <thead class="bg-[#f8f9fa] text-[10px] uppercase tracking-wider text-[#7f837e]">
                         <tr>
                             <th scope="col" class="px-5 py-4">ID & Waktu</th>
+                            <th scope="col" class="px-5 py-4">Outlet / Cabang</th>
                             <th scope="col" class="px-5 py-4">Keperluan / Keterangan</th>
                             <th scope="col" class="px-5 py-4">Dicatat Oleh</th>
                             <th scope="col" class="px-5 py-4">Sesi Shift</th>
-                            <th scope="col" class="px-5 py-4">Status</th>
-                            <th scope="col" class="px-5 py-4 text-right">Nominal Kas Keluar</th>
+                            <th scope="col" class="px-5 py-4">Jenis</th>
+                            <th scope="col" class="px-5 py-4 text-right">Nominal</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#e9ebf0]">
                         @forelse($cashOutTransactions as $tx)
+                            @php
+                                $isCashIn = $tx->type === 'CASH_IN';
+                            @endphp
                             <tr class="hover:bg-gray-50/50 transition">
                                 <td class="px-5 py-4">
                                     <p class="font-semibold text-[#111827]">#{{ $tx->id }}</p>
                                     <p class="mt-1 text-[11px] text-[#7f837e]">{{ $tx->created_at ? $tx->created_at->timezone($timezone)->format('d M Y H:i') : '—' }}</p>
                                 </td>
+                                <td class="px-5 py-4 font-medium text-[#53565a]">
+                                    {{ $tx->session?->register?->branch?->name ?? 'Utama' }}
+                                </td>
                                 <td class="px-5 py-4">
-                                    <p class="font-semibold text-[#111827]">{{ $tx->description ?: 'Pengeluaran Kas' }}</p>
+                                    <p class="font-semibold text-[#111827]">{{ $tx->description ?: ($isCashIn ? 'Kas Masuk' : 'Pengeluaran Kas') }}</p>
                                 </td>
                                 <td class="px-5 py-4 text-[#53565a]">
                                     <div class="flex items-center gap-1.5">
@@ -324,23 +352,30 @@
                                     @endif
                                 </td>
                                 <td class="px-5 py-4">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fff0e6] text-[#df5826] border border-[#ffd2b8]">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-[#df5826]"></span>
-                                        KAS KELUAR
-                                    </span>
+                                    @if($isCashIn)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                            KAS MASUK
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#fff0e6] text-[#df5826] border border-[#ffd2b8]">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-[#df5826]"></span>
+                                            KAS KELUAR
+                                        </span>
+                                    @endif
                                 </td>
-                                <td class="px-5 py-4 text-right font-bold text-[#df5826] text-sm">
-                                    - Rp {{ number_format($tx->amount, 0, ',', '.') }}
+                                <td class="px-5 py-4 text-right font-bold text-sm {{ $isCashIn ? 'text-emerald-700' : 'text-[#df5826]' }}">
+                                    {{ $isCashIn ? '+' : '-' }} Rp {{ number_format($tx->amount, 0, ',', '.') }}
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-12 text-center text-[#7f837e]">
+                                <td colspan="7" class="px-5 py-12 text-center text-[#7f837e]">
                                     <div class="flex flex-col items-center justify-center gap-2">
                                         <div class="w-10 h-10 rounded-full bg-[#fff0e6] text-[#df5826] flex items-center justify-center">
-                                            <i class="fas fa-arrow-up-from-bracket"></i>
+                                            <i class="fas fa-arrow-right-arrow-left"></i>
                                         </div>
-                                        <p class="font-semibold text-xs text-[#111827]">Belum ada kas keluar tercatat pada periode ini.</p>
+                                        <p class="font-semibold text-xs text-[#111827]">Belum ada mutasi uang masuk atau keluar pada periode ini.</p>
                                         <p class="text-[11px] text-[#7f837e]">Gunakan tombol "Catat Mutasi Kas" di atas untuk mencatat kas masuk atau pengeluaran operasional.</p>
                                     </div>
                                 </td>
@@ -350,9 +385,11 @@
                     @if($cashOutTransactions->count() > 0)
                         <tfoot class="bg-[#f8f9fa] border-t-2 border-[#e9ebf0]">
                             <tr>
-                                <th colspan="5" class="px-5 py-3 text-xs font-bold text-[#53565a] uppercase">Total Kas Keluar Periode Ini</th>
-                                <th class="px-5 py-3 text-right text-xs font-black text-[#df5826]">
-                                    - Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}
+                                <th colspan="6" class="px-5 py-3 text-xs font-bold text-[#53565a] uppercase">Total Periode Ini (Kas Masuk / Kas Keluar)</th>
+                                <th class="px-5 py-3 text-right text-xs font-black">
+                                    <span class="text-emerald-700">+ Rp {{ number_format($totalCashIn ?? 0, 0, ',', '.') }}</span>
+                                    <span class="mx-1 text-gray-400">/</span>
+                                    <span class="text-[#df5826]">- Rp {{ number_format($totalCashOut ?? 0, 0, ',', '.') }}</span>
                                 </th>
                             </tr>
                         </tfoot>

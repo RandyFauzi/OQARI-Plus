@@ -41,10 +41,10 @@ class ReportController extends Controller
             $exportType = $filters['type'] ?? 'orders';
 
             if ($exportType === 'cash_out') {
-                $headers = ['ID', 'Waktu', 'Keperluan / Keterangan', 'Dicatat Oleh', 'Sesi Shift', 'Nominal Kas Keluar'];
+                $headers = ['ID', 'Waktu', 'Outlet / Cabang', 'Jenis', 'Keperluan / Keterangan', 'Dicatat Oleh', 'Sesi Shift', 'Nominal'];
                 $dataRows = $report->cashOutRows($request->user(), $filters);
-                $baseName = 'laporan-kas-keluar';
-                $sheetTitle = 'Laporan Kas Keluar';
+                $baseName = 'laporan-kas-masuk-keluar';
+                $sheetTitle = 'Laporan Uang Masuk & Keluar Kasir';
             } elseif ($exportType === 'journals') {
                 $headers = ['ID', 'Tanggal', 'Outlet / Pusat', 'Jenis', 'Kategori', 'Keterangan', 'Metode', 'Nominal', 'Dicatat Oleh'];
                 $dataRows = $report->journalRows($request->user(), $filters);

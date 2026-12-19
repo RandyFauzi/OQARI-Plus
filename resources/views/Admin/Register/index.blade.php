@@ -70,6 +70,28 @@
             </div>
         </div>
 
+        @if(($branches ?? collect())->isNotEmpty())
+            <form method="GET" action="{{ route('admin.register.index') }}" class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#e6e5e0] bg-[#fafaf9] px-4 py-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#18181b]">
+                        <i class="fas fa-store text-[#df5826]"></i>
+                        <span>Filter Kasir Outlet:</span>
+                    </span>
+                    <select name="branch_id" onchange="this.form.submit()" class="h-9 rounded-lg border-[#e6e5e0] bg-white text-xs font-medium text-[#18181b] focus:border-[#df5826] focus:ring-[#df5826]">
+                        <option value="all" @selected(($selectedBranchId ?? null) === null)>Semua Outlet</option>
+                        @foreach($branches as $branch)
+                            <option value="{{ $branch->id }}" @selected(($selectedBranchId ?? null) === $branch->id)>{{ $branch->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @if($activeSession?->register?->branch)
+                    <span class="text-[11px] text-[#71717a]">
+                        Shift aktif ditampilkan: <strong class="text-[#18181b]">{{ $activeSession->register->branch->name }}</strong>
+                    </span>
+                @endif
+            </form>
+        @endif
+
         {{-- ALERTS --}}
         @if(session('success'))
             <div role="status" class="bg-[#ecfdf5] border border-[#a7f3d0] text-[#059669] px-4 py-3 rounded-[12px] text-xs font-semibold flex items-center gap-2.5">

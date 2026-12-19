@@ -41,6 +41,7 @@ class ResolveBranch
         if ($slug === null && $user->role === 'owner' && $request->routeIs(
             'admin.purchases.*', 'admin.production.*', 'admin.menu.*', 'admin.addons.*', 'admin.hpp.*',
             'admin.users.*', 'admin.settings.*', 'admin.vouchers.*', 'admin.receipt-settings.*', 'admin.operating-hours.*', 'admin.attendance.*',
+            'admin.reports.*', 'admin.register.*',
         )) {
             return $next($request);
         }

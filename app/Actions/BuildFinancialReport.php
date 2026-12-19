@@ -116,10 +116,11 @@ class BuildFinancialReport
             )
             ->groupBy('product_name')->orderByDesc('total_qty')->limit(5)->get();
 
+        $totalCashIn = 0.0;
         $totalCashOut = 0.0;
         $cashOutTransactions = new LengthAwarePaginator([], 0, 25, 1, ['pageName' => 'cash_out_page']);
         if (Schema::hasTable('cash_drawer_transactions')) {
-            $cashOutBuilder = CashDrawerTransaction::where('type', 'CASH_OUT')
+            $cashOutBuilder = CashDrawerTransaction::whereIn('type', ['CASH_IN', 'CASH_OUT'])
                 ->whereNull('cancelled_at')
                 ->when($period !== 'all', fn ($q) => $q->whereBetween('created_at', [$start, $end]));
 
@@ -131,8 +132,9 @@ class BuildFinancialReport
                 $cashOutBuilder->whereHas('session.register', fn ($q) => $q->where('shop_id', $user->shop_id));
             }
 
-            $totalCashOut = (float) (clone $cashOutBuilder)->sum('amount');
-            $cashOutTransactions = $cashOutBuilder->with(['user:id,name', 'session.register:id,name,branch_id'])
+            $totalCashIn = (float) (clone $cashOutBuilder)->where('type', 'CASH_IN')->sum('amount');
+            $totalCashOut = (float) (clone $cashOutBuilder)->where('type', 'CASH_OUT')->sum('amount');
+            $cashOutTransactions = $cashOutBuilder->with(['user:id,name', 'session.register:id,name,branch_id', 'session.register.branch:id,name'])
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->paginate(25, ['*'], 'cash_out_page')
@@ -228,6 +230,7 @@ class BuildFinancialReport
             'transactions',
             'bestSellers',
             'timezone',
+            'totalCashIn',
             'totalCashOut',
             'cashOutTransactions',
             'manualIncomeTotal',
@@ -281,7 +284,7 @@ class BuildFinancialReport
 
         $selectedBranchId = $this->resolveSelectedBranchId($user, $filters);
 
-        $query = CashDrawerTransaction::where('type', 'CASH_OUT')
+        $query = CashDrawerTransaction::whereIn('type', ['CASH_IN', 'CASH_OUT'])
             ->whereNull('cancelled_at')
             ->when($period !== 'all', fn ($q) => $q->whereBetween('created_at', [$start, $end]));
 
@@ -293,7 +296,7 @@ class BuildFinancialReport
             $query->whereHas('session.register', fn ($q) => $q->where('shop_id', $user->shop_id));
         }
 
-        return $query->with(['user:id,name'])->orderBy('id')->cursor()->map(function (CashDrawerTransaction $tx): array {
+        return $query->with(['user:id,name', 'session.register.branch:id,name'])->orderBy('id')->cursor()->map(function (CashDrawerTransaction $tx): array {
             $time = $tx->created_at ? $tx->created_at->timezone(config('attendance.timezone'))->format('Y-m-d H:i:s') : '';
             $desc = (string) $tx->description;
             if (preg_match('/^[=+@\-\t\r\n]/', $desc)) {
@@ -301,8 +304,10 @@ class BuildFinancialReport
             }
             $userName = $tx->user?->name ?? 'Kasir';
             $session = 'Shift #'.$tx->cash_register_session_id;
+            $branchName = $tx->session?->register?->branch?->name ?? 'Utama';
+            $typeLabel = $tx->type === 'CASH_IN' ? 'Kas Masuk' : 'Kas Keluar';
 
-            return [$tx->id, $time, $desc, $userName, $session, (float) $tx->amount];
+            return [$tx->id, $time, $branchName, $typeLabel, $desc, $userName, $session, (float) $tx->amount];
         });
     }
 

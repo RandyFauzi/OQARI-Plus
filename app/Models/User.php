@@ -171,6 +171,9 @@ class User extends Authenticatable implements OAuthenticatable
         if ($this->role === 'owner' && ! $this->shop_id) {
             return 'admin.dashboard';
         }
+        if ($this->role === 'owner' && $this->shop?->branches_enabled && $this->shop?->onboarding_status === 'completed') {
+            return 'admin.owner.dashboard';
+        }
         if ($this->role === 'warehouse' && $this->can('access-warehouse')) {
             return 'admin.warehouse.index';
         }

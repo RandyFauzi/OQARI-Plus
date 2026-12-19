@@ -37,6 +37,13 @@ class LoginAdminController extends Controller
             return redirect($destination);
         }
 
+        if ($request->user()->role === 'owner' && $request->user()->shop?->branches_enabled) {
+            $intended = (string) $request->session()->get('url.intended', '');
+            if ($intended !== '' && (str_contains($intended, '/cabang/') || str_contains($intended, '/admin/outlet'))) {
+                $request->session()->forget('url.intended');
+            }
+        }
+
         return redirect()->intended($destination);
     }
 
