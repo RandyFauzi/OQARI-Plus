@@ -390,6 +390,13 @@
             </div>
         </div>
     </main>
+
+    <footer class="bg-kat-cream px-5 py-3 text-[11px] sm:px-10 lg:px-[5%]">
+        <div class="mx-auto flex max-w-[1520px] items-center justify-between" style="color: rgba(32, 24, 19, 0.45);">
+            <span>&copy; {{ date('Y') }} {{ $shop->name ?? 'Burgerkat' }}</span>
+            <a href="{{ route('login') }}" class="font-medium transition-colors hover:text-kat-ink hover:underline">Login Staf</a>
+        </div>
+    </footer>
 </div>
 
 {{-- DIALOG: PESAN SEKARANG --}}

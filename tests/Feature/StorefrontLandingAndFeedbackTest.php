@@ -75,7 +75,8 @@ class StorefrontLandingAndFeedbackTest extends TestCase
             ->assertSee('Kentangkat')
             ->assertSee('http://burgerkat.id/menu')
             ->assertSee('https://wa.me/6285252035523')
-            ->assertSee('http://burgerkat.id/kritik-saran');
+            ->assertSee('http://burgerkat.id/kritik-saran')
+            ->assertSee('Login Staf');
     }
 
     public function test_customer_can_submit_feedback_and_owner_can_manage_it_with_tenant_isolation(): void
