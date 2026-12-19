@@ -1315,10 +1315,10 @@
 {{-- PENGATURAN PRINTER MODAL (DIRECT THERMAL ESC/POS)           --}}
 {{-- ═══════════════════════════════════════════════════════════ --}}
 <div x-show="printerModal.show" x-cloak x-transition
-     class="fixed inset-0 z-[75] bg-[#1e211f]/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white border border-[#e6e5e0] rounded-[24px] p-6 max-w-md w-full shadow-2xl relative"
+     class="fixed inset-0 z-[75] bg-[#1e211f]/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white border border-[#e6e5e0] rounded-t-[24px] sm:rounded-[24px] max-w-md w-full max-h-[92dvh] sm:max-h-[90dvh] shadow-2xl relative flex flex-col overflow-hidden"
          @click.outside="printerModal.show = false">
-        <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="flex items-start justify-between gap-3 px-5 pt-5 pb-3.5 border-b border-[#f1f3f5] shrink-0">
             <div>
                 <h3 class="text-[18px] font-bold text-[#111827] leading-tight">Pengaturan Printer Kasir</h3>
                 <p class="text-[12px] text-[#53565a] mt-0.5">
@@ -1331,6 +1331,7 @@
             </button>
         </div>
 
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">
         {{-- Connection Status --}}
         <div :class="printerStatus.connected ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-[#f8f9fa] border-[#e6e5e0] text-[#1e211f]'"
              class="rounded-[14px] border p-3.5 mb-4 flex items-center justify-between gap-3">
@@ -1440,8 +1441,10 @@
             </div>
         </div>
 
+        </div>
+
         {{-- Footer Actions --}}
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2.5 px-5 py-3.5 border-t border-[#f1f3f5] bg-white shrink-0">
             <button type="button"
                     @click="testDirectPrint()"
                     :disabled="!printerStatus.connected || printerModal.busy"
