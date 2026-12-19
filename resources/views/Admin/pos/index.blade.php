@@ -17,8 +17,13 @@
             branchesEnabled: @js((bool) (auth()->user()?->shop?->branches_enabled))
         };
     </script>
-    <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#df5826">
+    @php
+        $pwaBranch = app(\App\Services\BranchContext::class)->branch();
+        $pwaIconUrl = ($shop ?? null)?->logo_url ?: asset('logo-oqari.webp');
+    @endphp
+    <link rel="manifest" href="{{ route('pwa.manifest', $pwaBranch ? ['branch' => $pwaBranch->slug] : [], false) }}">
+    <link rel="apple-touch-icon" href="{{ $pwaIconUrl }}">
+    <meta name="theme-color" content="{{ ($shop ?? null)?->primary_color ?: '#df5826' }}">
     @vite(['resources/css/app.css', 'resources/js/admin/pos-offline.js', 'resources/js/admin/escpos-printer.js', 'resources/js/admin/pos-app.js', 'resources/js/app.js'])
     <script>
         if ('serviceWorker' in navigator) {
@@ -1156,15 +1161,15 @@
         </div>
         </template>
         <div class="grid grid-cols-2 gap-2 mt-3">
-            <button type="button" @click="printReceipt('customer')" class="py-2.5 px-3 bg-[#f8f9fa] hover:bg-gray-200 border border-[#d8dce2] rounded-[10px] text-[12px] font-semibold text-[#111827] transition flex items-center justify-center gap-1.5">
+            <button type="button" :disabled="!canPrintSuccessReceipt()" @click="printReceipt('customer')" class="py-2.5 px-3 bg-[#f8f9fa] hover:bg-gray-200 border border-[#d8dce2] rounded-[10px] text-[12px] font-semibold text-[#111827] transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
                 <i class="fas fa-receipt text-[#df5826]"></i> Struk Pelanggan
             </button>
-            <button type="button" @click="printReceipt('kitchen')" class="py-2.5 px-3 bg-[#f8f9fa] hover:bg-gray-200 border border-[#d8dce2] rounded-[10px] text-[12px] font-semibold text-[#111827] transition flex items-center justify-center gap-1.5">
+            <button type="button" :disabled="!canPrintSuccessReceipt()" @click="printReceipt('kitchen')" class="py-2.5 px-3 bg-[#f8f9fa] hover:bg-gray-200 border border-[#d8dce2] rounded-[10px] text-[12px] font-semibold text-[#111827] transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
                 <i class="fas fa-utensils text-[#059669]"></i> Tiket Dapur
             </button>
         </div>
         <div class="flex gap-2 justify-center mt-2.5">
-            <button type="button" @click="printAll()" class="w-2/5 py-2.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-[10px] text-[11px] font-bold transition flex items-center justify-center gap-1">
+            <button type="button" :disabled="!canPrintSuccessReceipt()" @click="printAll()" class="w-2/5 py-2.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-[10px] text-[11px] font-bold transition flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
                 <i class="fas fa-print"></i> Cetak Semua
             </button>
             <button type="button" @click="newOrder()" class="flex-1 py-2.5 px-3 bg-gradient-to-b from-[#f06428] to-[#df5826] border border-[#df5826] rounded-[10px] text-white text-[12px] font-bold shadow-sm transition hover:opacity-95">

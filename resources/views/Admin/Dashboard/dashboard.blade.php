@@ -28,7 +28,12 @@
     </script>
     
     <!-- Vite Assets -->
-    <link rel="manifest" href="/manifest.webmanifest">
+    @php
+        $pwaBranch = app(\App\Services\BranchContext::class)->branch();
+        $pwaIconUrl = ($effectiveShop ?? $shop ?? null)?->logo_url ?: asset('logo-oqari.webp');
+    @endphp
+    <link rel="manifest" href="{{ route('pwa.manifest', $pwaBranch ? ['branch' => $pwaBranch->slug] : [], false) }}">
+    <link rel="apple-touch-icon" href="{{ $pwaIconUrl }}">
     @vite(['resources/css/app.css', 'resources/js/admin/escpos-printer.js', 'resources/js/admin/dashboard-app.js', 'resources/js/app.js'])
     <script>
         if ('serviceWorker' in navigator) {

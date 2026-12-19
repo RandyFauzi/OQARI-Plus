@@ -38,6 +38,7 @@ use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Admin\WarehouseController;
 use App\Http\Controllers\Admin\WhatsappIntegrationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PwaManifestController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\StorefrontLandingController;
@@ -53,6 +54,8 @@ use App\Models\ShopDomain;
 use App\Services\CustomDomain\CustomDomainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/app.webmanifest', PwaManifestController::class)->name('pwa.manifest');
 
 Route::get('/', function (Request $request) {
     if ($customShop = $request->attributes->get('custom_domain_shop')) {
@@ -239,7 +242,7 @@ $operatingRoutes = function (): void {
     Route::post('/admin/api/orders/{order}/status', [LiveOrderManagementController::class, 'updateOrderStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::post('/admin/api/orders/{order}/batch-status', [LiveOrderManagementController::class, 'updateBatchStatus'])->middleware(['can:manage-orders', 'schema:orders,location_inventory']);
     Route::get('/admin/api/orders/sample/test-print', [LiveOrderManagementController::class, 'testPrint'])->middleware(['can:manage-settings']);
-    Route::get('/admin/api/orders/{order}/print', [LiveOrderManagementController::class, 'printOrder'])->middleware(['can:view-orders', 'schema:orders']);
+    Route::get('/admin/api/orders/{order}/print', [LiveOrderManagementController::class, 'printOrder'])->whereNumber('order')->middleware(['can:view-orders', 'schema:orders']);
     Route::get('/admin/api/orders/{order}/receipt-data', [LiveOrderManagementController::class, 'receiptPayload'])->whereNumber('order')->middleware(['can:view-orders', 'schema:orders'])->name('admin.orders.receipt-data');
     Route::get('/admin/api/void-reasons', [OrderVoidController::class, 'reasons'])->middleware(['can:view-orders', 'schema:pos'])->name('admin.void.reasons');
     Route::post('/admin/api/orders/{order}/void', [OrderVoidController::class, 'voidOrder'])->whereNumber('order')->middleware(['can:view-orders', 'schema:pos'])->name('admin.orders.void');
