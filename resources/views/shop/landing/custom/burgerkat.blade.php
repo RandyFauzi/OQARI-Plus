@@ -391,10 +391,10 @@
         </div>
     </main>
 
-    <footer class="bg-kat-cream px-5 py-3 text-[11px] sm:px-10 lg:px-[5%]">
-        <div class="mx-auto flex max-w-[1520px] items-center justify-between" style="color: rgba(32, 24, 19, 0.45);">
+    <footer class="bg-kat-cream px-5 py-4 text-xs sm:px-10 sm:text-sm lg:px-[5%]">
+        <div class="mx-auto flex max-w-[1520px] items-center justify-between gap-4" style="color: rgba(32, 24, 19, 0.68);">
             <span>&copy; {{ date('Y') }} {{ $shop->name ?? 'Burgerkat' }}</span>
-            <a href="{{ route('login') }}" class="font-medium transition-colors hover:text-kat-ink hover:underline">Login Staf</a>
+            <a href="{{ route('login') }}" class="inline-flex min-h-10 items-center rounded-md border border-kat-ink/20 px-3.5 py-1.5 font-semibold transition-colors hover:border-kat-ink hover:bg-kat-gold hover:text-kat-ink">Login Staf</a>
         </div>
     </footer>
 </div>
