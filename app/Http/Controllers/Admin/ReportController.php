@@ -162,6 +162,11 @@ class ReportController extends Controller
 
         $journal = FinancialJournal::where('shop_id', $request->user()->shop_id)->findOrFail($id);
 
+        if ($journal->source_type !== null) {
+            return redirect()->route('admin.reports.index', ['tab' => 'journals'])
+                ->withErrors(['journal' => 'Jurnal otomatis dari penerimaan PO tidak dapat dihapus manual.']);
+        }
+
         $activityLog->execute(
             'financial_journal.deleted',
             'Jurnal manual dihapus: '.$journal->description,

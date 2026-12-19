@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Inventory\ManagePurchasing;
 use App\Models\ActivityLog;
 use App\Models\Branch;
 use App\Models\FinancialJournal;
+use App\Models\GoodsReceipt;
 use App\Models\Order;
+use App\Models\RawMaterial;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -246,5 +249,66 @@ class FinancialReportTest extends TestCase
             ->assertSee('Pembelian bahan baku gudang pusat')
             ->assertDontSee('Beban listrik outlet satu')
             ->assertViewHas('manualExpenseTotal', 500000.0);
+    }
+
+    public function test_po_goods_receipt_auto_syncs_and_backfills_into_gudang_utama_expenses(): void
+    {
+        $shop = Shop::factory()->create(['onboarding_status' => 'completed', 'branches_enabled' => true]);
+        $owner = User::factory()->create(['role' => 'owner', 'shop_id' => $shop->id]);
+        Branch::factory()->create(['shop_id' => $shop->id, 'name' => 'Outlet Satu', 'slug' => 'outlet-satu', 'is_primary' => true]);
+
+        $material = RawMaterial::create([
+            'shop_id' => $shop->id,
+            'name' => 'Daging Burger',
+            'unit' => 'kg',
+            'minimum_stock' => 5,
+            'cost_per_unit' => 80000,
+        ]);
+
+        $purchasing = app(ManagePurchasing::class);
+        $supplier = $purchasing->addSupplier($owner, 'PT Daging Segar', '08123456789');
+
+        $po = $purchasing->createOrder($owner, [
+            'supplier_id' => $supplier->id,
+            'request_id' => 'po-sync-test-1',
+            'items' => [
+                ['raw_material_id' => $material->id, 'quantity' => 10, 'unit_cost' => 80000],
+            ],
+        ]);
+        $purchasing->approve($owner, $po->id);
+
+        $poItem = $po->items()->firstOrFail();
+        $receipt = $purchasing->receive($owner, $po->id, [
+            'request_id' => 'gr-sync-test-1',
+            'delivery_reference' => 'SJ-TEST-001',
+            'items' => [
+                ['purchase_order_item_id' => $poItem->id, 'accepted_quantity' => 5, 'rejected_quantity' => 0],
+            ],
+        ]);
+
+        // Auto-synced to FinancialJournal on receive (5 * 80,000 = 400,000)
+        $journal = FinancialJournal::where('shop_id', $shop->id)
+            ->where('source_type', GoodsReceipt::class)
+            ->where('source_id', $receipt->id)
+            ->firstOrFail();
+
+        $this->assertNull($journal->branch_id);
+        $this->assertSame(FinancialJournal::TypeExpense, $journal->type);
+        $this->assertSame('Belanja Bahan', $journal->category);
+        $this->assertEquals(400000.0, (float) $journal->amount);
+
+        // Simulate a legacy receipt without a journal, verify backfill on report view
+        $journal->forceDelete();
+        $this->assertSame(0, FinancialJournal::where('shop_id', $shop->id)->count());
+
+        $today = now(config('attendance.timezone'))->toDateString();
+        $this->actingAs($owner)
+            ->get(route('admin.reports.index', ['date' => $today, 'period' => 'daily', 'branch_id' => 'warehouse']))
+            ->assertOk()
+            ->assertSee('SJ-TEST-001')
+            ->assertSee('AUTO · PO')
+            ->assertViewHas('manualExpenseTotal', 400000.0);
+
+        $this->assertSame(1, FinancialJournal::where('shop_id', $shop->id)->count());
     }
 }

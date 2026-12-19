@@ -37,6 +37,8 @@ class FinancialJournal extends Model
         'amount',
         'payment_method',
         'reference_no',
+        'source_type',
+        'source_id',
         'created_by',
     ];
 

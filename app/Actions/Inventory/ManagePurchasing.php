@@ -160,6 +160,7 @@ class ManagePurchasing
                 default => PurchaseOrder::Approved,
             };
             $order->update(['status' => $status]);
+            app(SyncGoodsReceiptToJournal::class)->execute($receipt);
             $this->log($actor, 'purchasing.goods_received', GoodsReceipt::class, $receipt->id, 'Mencatat penerimaan PO #'.$order->id.' · '.$reference);
 
             return $receipt;

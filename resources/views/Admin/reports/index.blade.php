@@ -453,9 +453,16 @@
                                     {{ $journal->branch?->name ?? 'Gudang Utama / Pusat' }}
                                 </td>
                                 <td class="px-5 py-4">
-                                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200' }}">
-                                        {{ $isIncome ? 'PEMASUKAN' : 'PENGELUARAN' }} · {{ $journal->category }}
-                                    </span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200' }}">
+                                            {{ $isIncome ? 'PEMASUKAN' : 'PENGELUARAN' }} · {{ $journal->category }}
+                                        </span>
+                                        @if($journal->source_type === \App\Models\GoodsReceipt::class)
+                                            <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[9.5px] font-bold text-amber-800">
+                                                <i class="fas fa-truck text-[8px]"></i> AUTO · PO
+                                            </span>
+                                        @endif
+                                    </div>
                                     <p class="mt-1 font-semibold text-[#111827]">{{ $journal->description }}</p>
                                 </td>
                                 <td class="px-5 py-4 text-[#53565a]">{{ $journal->payment_method }}</td>
@@ -464,14 +471,21 @@
                                     {{ $isIncome ? '+' : '-' }} Rp {{ number_format($journal->amount, 0, ',', '.') }}
                                 </td>
                                 <td class="px-5 py-4 text-right">
-                                    <form method="POST" action="{{ route('admin.reports.journals.destroy', $journal->id) }}" onsubmit="return confirm('Hapus jurnal manual ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition cursor-pointer">
-                                            <i class="fas fa-trash-alt text-[10px]"></i>
-                                            <span>Hapus</span>
-                                        </button>
-                                    </form>
+                                    @if($journal->source_type !== null)
+                                        <span class="inline-flex items-center gap-1 rounded-lg border border-[#e9ebf0] bg-[#f8f9fa] px-2.5 py-1 text-[10.5px] font-medium text-[#7f837e]">
+                                            <i class="fas fa-lock text-[9px]"></i>
+                                            <span>Otomatis PO</span>
+                                        </span>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.reports.journals.destroy', $journal->id) }}" onsubmit="return confirm('Hapus jurnal manual ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition cursor-pointer">
+                                                <i class="fas fa-trash-alt text-[10px]"></i>
+                                                <span>Hapus</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

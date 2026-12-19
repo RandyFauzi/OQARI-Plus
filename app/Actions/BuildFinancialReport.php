@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Actions\Inventory\SyncGoodsReceiptToJournal;
 use App\Models\Branch;
 use App\Models\CashDrawerTransaction;
 use App\Models\FinancialJournal;
@@ -88,6 +89,10 @@ class BuildFinancialReport
      */
     public function execute(User $user, array $filters): array
     {
+        if ($user->shop_id) {
+            app(SyncGoodsReceiptToJournal::class)->backfillShop((int) $user->shop_id);
+        }
+
         [$date, $period, $start, $end] = $this->range($filters);
         $timezone = config('attendance.timezone');
         $isWarehouse = $this->isWarehouseFilter($filters);
